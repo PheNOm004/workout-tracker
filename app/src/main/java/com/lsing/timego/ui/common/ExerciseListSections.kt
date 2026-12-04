@@ -66,6 +66,19 @@ import com.lsing.timego.ui.theme.Spacing
 fun formatEnumLabel(rawName: String): String =
     rawName.lowercase().split("_").joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
 
+/** Labels for the profile's range enums, where title-casing the name gives "18 24" or "Minutes 15 To 30". */
+fun profileLabel(value: Enum<*>): String {
+    val name = value.name
+    Regex("AGE_([0-9]+)_([0-9]+)").matchEntire(name)?.let { return "${it.groupValues[1]} to ${it.groupValues[2]}" }
+    Regex("MINUTES_([0-9]+)_TO_([0-9]+)").matchEntire(name)?.let { return "${it.groupValues[1]} to ${it.groupValues[2]} min" }
+    return when (name) {
+        "AGE_65_PLUS" -> "65+"
+        "MINUTES_60_PLUS" -> "60+ min"
+        "PREFER_NOT_TO_SAY" -> "Prefer not to say"
+        else -> formatEnumLabel(name)
+    }
+}
+
 /** "last 7 days" / "last 30 days" / "last 12 months" -- shared between the Progress screen's own
  *  Muscle Balance card and the Log landing page's, which has its own independent timeframe
  *  selection but needs identical labels. */

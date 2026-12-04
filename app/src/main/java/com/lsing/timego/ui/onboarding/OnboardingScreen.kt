@@ -50,6 +50,7 @@ import com.lsing.timego.profile.SessionDurationRange
 import com.lsing.timego.profile.TrainingGoal
 import com.lsing.timego.ui.common.SurfaceCard
 import com.lsing.timego.ui.common.formatEnumLabel
+import com.lsing.timego.ui.common.profileLabel
 import com.lsing.timego.ui.theme.Spacing
 
 @Composable
@@ -336,7 +337,7 @@ private fun optionDescription(value: Any): String? = when (value) {
 }
 
 private fun optionLabel(value: Any): String = when (value) {
-    is Enum<*> -> formatEnumLabel(value.name.removePrefix("AGE_"))
+    is Enum<*> -> profileLabel(value)
     else -> value.toString()
 }
 

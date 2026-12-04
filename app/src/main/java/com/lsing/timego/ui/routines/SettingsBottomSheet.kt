@@ -360,14 +360,14 @@ private fun SettingSwitch(label: String, supporting: String, checked: Boolean, o
 /** Read-only view of what TimeGo knows from the training profile (the private limitation note stays out of sight). */
 @Composable
 private fun TrainingProfileSummary(profile: TrainingProfile) {
-    fun label(value: Enum<*>) = formatEnumLabel(value.name.removePrefix("AGE_"))
+    fun label(value: Enum<*>) = com.lsing.timego.ui.common.profileLabel(value)
     val rows = listOfNotNull(
         profile.goal?.let { "Goal" to label(it) },
         profile.experience?.let { "Experience" to label(it) },
         profile.modality?.let { "Training style" to label(it) },
         profile.equipment.takeIf { it.isNotEmpty() }?.let { "Equipment" to it.joinToString(", ") { e -> label(e) } },
         profile.trainingDaysPerWeek?.let { "Days per week" to it.toString() },
-        profile.sessionDuration?.let { "Session length" to label(it).replace("Minutes ", "").replace(" To ", "-") + " min" },
+        profile.sessionDuration?.let { "Session length" to label(it) },
         profile.ageRange?.takeIf { it != com.lsing.timego.profile.AgeRange.PREFER_NOT_TO_SAY }?.let { "Age" to label(it) },
         profile.heightCm?.let { "Height" to "${it.toInt()} cm" },
         profile.weightKg?.let { "Weight" to "${"%.1f".format(it)} kg" },

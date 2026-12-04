@@ -1483,6 +1483,7 @@ private fun ExercisePickerContent(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
+                val dismissPickerKeyboard = com.lsing.timego.ui.common.rememberDismissKeyboard()
                 ExerciseSections(
                     exercises = exercises,
                     searchQuery = searchQuery,
@@ -1491,6 +1492,7 @@ private fun ExercisePickerContent(
                     listOrder = listOrder,
                     favoriteExerciseIds = favoriteExerciseIds,
                 ) { exercise ->
+                    androidx.compose.runtime.CompositionLocalProvider(LocalKeepCardHeaderVisible provides true) {
                     ExercisePickerRow(
                         exercise = exercise,
                         expanded = expandedExerciseId == exercise.id,
@@ -1505,6 +1507,8 @@ private fun ExercisePickerContent(
                         pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
                         onToggleFavorite = { onToggleFavorite(exercise.id) },
                         onToggle = {
+                            // The search keyboard would leave only a sliver of the card visible.
+                            dismissPickerKeyboard()
                             expandedExerciseId = if (expandedExerciseId == exercise.id) null else exercise.id
                         },
                         onLogStrength = { weight, reps, target, isWarmup, addedWeightKg, rpe, provenance ->
@@ -1522,6 +1526,7 @@ private fun ExercisePickerContent(
                         onStartTimer = { viewModel.startTimer(exercise.id) },
                         onCancelTimer = { viewModel.clearActiveTimer(exercise.id) },
                     )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(Spacing.ExtraLarge + 72.dp + bottomClearance))
@@ -1727,6 +1732,10 @@ private fun ExerciseRowHeader(
  * when collapsed, elevating to an active glowing instrument panel (RaisedFill, hero brass
  * sheen) when expanded, with TrainingPulse on set log.
  */
+/** True inside the exercise picker, where an opened card is scrolled to show its name first. */
+private val LocalKeepCardHeaderVisible = androidx.compose.runtime.compositionLocalOf { false }
+private val PICKER_VISIBLE_CARD_HEIGHT = 400.dp
+
 @Composable
 private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Composable () -> Unit) {
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -1739,6 +1748,8 @@ private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Compos
     val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
 
     val autoScroll = LocalAutoScrollExpandedCard.current
+    val keepHeader = LocalKeepCardHeaderVisible.current
+    val headerFirstPx = with(density) { PICKER_VISIBLE_CARD_HEIGHT.toPx() }
     LaunchedEffect(expanded, cardHeight, cardWidth, bottomClearancePx, windowHeightPx) {
         if (autoScroll && expanded && cardHeight > 0 && cardWidth > 0) {
             // Recenter after every animated size change using the actual window viewport. This
@@ -1749,8 +1760,10 @@ private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Compos
             // its top first when it is taller than the space left.
             val visiblePx = (windowHeightPx - bottomClearancePx - topChromePx).coerceAtLeast(1f)
             val top = if (cardHeight > visiblePx) cardHeight - visiblePx else -topGapPx
+            // The picker list is much shorter than the window, so bottom-aligning there scrolls the exercise name away.
             bringIntoViewRequester.bringIntoView(
-                androidx.compose.ui.geometry.Rect(
+                if (keepHeader) androidx.compose.ui.geometry.Rect(0f, 0f, cardWidth.toFloat(), minOf(cardHeight.toFloat(), headerFirstPx))
+                else androidx.compose.ui.geometry.Rect(
                     left = 0f,
                     top = top,
                     right = cardWidth.toFloat(),
@@ -1870,8 +1883,9 @@ private fun StrengthLogRow(
     val rpeFocus = remember { FocusRequester() }
     val logSet: () -> Unit = {
         if (useTarget && suggestion != null) {
-            val addedKg = if (isBodyweight) latestBodyWeightKg?.let { bw -> suggestion.weightKg - bw } ?: suggestion.weightKg else null
-            onLog(suggestion.weightKg, suggestion.reps, suggestion.reps, isWarmup, addedKg, rpe, targetProvenanceFor(true))
+            val addedKg = if (isBodyweight) com.lsing.timego.domain.targetAddedKg(suggestion.weightKg, latestBodyWeightKg) else null
+            val totalKg = if (addedKg != null) bodyWeight?.let { it + addedKg } ?: suggestion.weightKg else suggestion.weightKg
+            onLog(totalKg, suggestion.reps, suggestion.reps, isWarmup, addedKg, rpe, targetProvenanceFor(true))
             rpeText = ""
             isWarmup = false
             dismissKeyboard()
@@ -1896,7 +1910,7 @@ private fun StrengthLogRow(
     val visual = categoryVisual(category)
     val suggestionHint = suggestion?.let {
         if (isBodyweight) {
-            val addedK = latestBodyWeightKg?.let { bw -> it.weightKg - bw } ?: it.weightKg
+            val addedK = com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg)
             "${formatCalisthenicsWeight(addedK)} x ${it.reps}"
         } else {
             "${displayKg(it.weightKg)}kg x ${it.reps}"
@@ -1956,7 +1970,7 @@ private fun StrengthLogRow(
                 if (isBodyweight && it.addedWeightKg != null) it.addedWeightKg else displayKg(it.weightKg)
             }
             val targetKg = suggestion?.let {
-                if (isBodyweight) latestBodyWeightKg?.let { bw -> it.weightKg - bw } ?: it.weightKg else displayKg(it.weightKg)
+                if (isBodyweight) com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg) else displayKg(it.weightKg)
             }
             fun formatKg(value: Double) = "%.1f".format(value).trimEnd('0').trimEnd('.')
             val shownKg = enteredWeight ?: targetKg
