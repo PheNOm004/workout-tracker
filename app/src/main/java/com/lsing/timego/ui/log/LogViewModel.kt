@@ -843,6 +843,13 @@ class LogViewModel(
         // workout; a fresh session starts with a clean recommendation.
         _suggestionExclusions.value = emptySet()
         lastShownSuggestionId = null
+        // A new workout starts clean: a band/assist tag, a half-done left/right pair or a typed note from the
+        // last one must not silently attach to its first sets (tagged holds never count toward records).
+        _holdModifiers.value = emptyMap()
+        _draftSetNotes.value = emptyMap()
+        _nextSide.value = emptyMap()
+        pendingSide.clear()
+        _rpePromptSetId.value = null
         clearActiveTimer()
         viewModelScope.launch {
             val session = repository.startSession(routineId)

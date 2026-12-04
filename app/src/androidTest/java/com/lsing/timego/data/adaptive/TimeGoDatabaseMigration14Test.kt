@@ -5,9 +5,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.lsing.timego.data.Exercise
-import com.lsing.timego.data.MIGRATION_11_12
-import com.lsing.timego.data.MIGRATION_12_13
-import com.lsing.timego.data.MIGRATION_13_14
+import com.lsing.timego.data.ALL_MIGRATIONS
 import com.lsing.timego.data.SetLog
 import com.lsing.timego.data.TimeGoDatabase
 import com.lsing.timego.data.WorkoutSession
@@ -56,14 +54,7 @@ class TimeGoDatabaseMigration14Test {
         createLegacyDatabase(context, sourceVersion)
 
         val migrated = Room.databaseBuilder(context, TimeGoDatabase::class.java, TEST_DATABASE)
-            .addMigrations(
-                *when (sourceVersion) {
-                    11 -> arrayOf(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
-                    12 -> arrayOf(MIGRATION_12_13, MIGRATION_13_14)
-                    13 -> arrayOf(MIGRATION_13_14)
-                    else -> error("Unsupported legacy test schema $sourceVersion")
-                },
-            )
+            .addMigrations(*ALL_MIGRATIONS)
             .allowMainThreadQueries()
             .build()
         try {
