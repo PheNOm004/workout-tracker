@@ -226,7 +226,7 @@ private fun CompletedSetBadge(
                 if (set.isWarmup) MaterialTheme.colorScheme.surfaceVariant
                 else MaterialTheme.colorScheme.surfaceContainerHigh,
             )
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,

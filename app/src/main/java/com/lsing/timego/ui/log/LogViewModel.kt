@@ -632,7 +632,7 @@ class LogViewModel(
                                 } else {
                                     bottleneck.strengthAccessories.firstOrNull()?.name ?: bottleneck.calisthenicsAccessories.firstOrNull()?.name
                                 }
-                                val accHint = if (acc != null) " • Bottleneck: ${bottleneck.weakLinkMuscle}. Try: $acc" else ""
+                                val accHint = if (acc != null) "\nBottleneck: ${bottleneck.weakLinkMuscle}. Try: $acc" else ""
                                 "${baseSuggestion.note}$accHint"
                             } else {
                                 baseSuggestion.note
@@ -642,7 +642,7 @@ class LogViewModel(
                             if (upgrade != null) {
                                 val upgradeTarget = exerciseList.firstOrNull { it.catalogueKey == upgrade.recommendedCatalogueKey }?.name
                                     ?: upgrade.recommendedCatalogueKey
-                                "${baseSuggestion.note} • Ready for next level: $upgradeTarget"
+                                "${baseSuggestion.note}\nNext level: $upgradeTarget"
                             } else {
                                 baseSuggestion.note
                             }

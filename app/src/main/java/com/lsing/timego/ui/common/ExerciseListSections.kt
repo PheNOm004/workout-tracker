@@ -1,5 +1,7 @@
 package com.lsing.timego.ui.common
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.StarOutline
 import com.lsing.timego.ui.theme.TimeGoMotion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
@@ -301,9 +303,14 @@ internal fun boundedExerciseSearch(exercises: List<Exercise>, query: String): Li
         .toList()
 }
 
+/** Star for the favourites filter; null leaves every other option text-only. */
+fun favoriteIcon(option: MuscleFilterOption): (@Composable () -> Unit)? =
+    if (option != MuscleFilterOption.FAVORITES) null
+    else ({ Icon(Icons.Outlined.StarOutline, contentDescription = null, modifier = Modifier.size(18.dp)) })
+
 enum class MuscleFilterOption(val label: String) {
     ALL("All"),
-    FAVORITES("★ Favorites"),
+    FAVORITES("Favorites"),
     CHEST("Chest"),
     BACK("Back"),
     SHOULDERS("Shoulders"),
@@ -374,7 +381,7 @@ private fun AlphabeticalExerciseList(
                 .padding(end = 12.dp),
         ) {
             sections.forEach { (letter, sectionExercises) ->
-                item(key = "section-$letter") {
+                item(key = "section-$letter", contentType = "section") {
                     Text(
                         letter,
                         style = MaterialTheme.typography.labelLarge,
@@ -385,7 +392,7 @@ private fun AlphabeticalExerciseList(
                             .semantics { contentDescription = "Alphabetical section $letter" },
                     )
                 }
-                items(sectionExercises, key = { it.id }) { exercise ->
+                items(sectionExercises, key = { it.id }, contentType = { "exercise" }) { exercise ->
                     itemContent(exercise)
                 }
             }
@@ -525,6 +532,7 @@ fun ExerciseSections(
                 selected = currentFilter == option,
                 onClick = { setFilter(option) },
                 label = { Text(option.label) },
+                leadingIcon = favoriteIcon(option),
             )
         }
     }
@@ -541,7 +549,7 @@ fun ExerciseSections(
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 520.dp),
             ) {
-                items(matches, key = { it.id }) { exercise -> itemContent(exercise) }
+                items(matches, key = { it.id }, contentType = { "exercise" }) { exercise -> itemContent(exercise) }
             }
         }
         if (totalMatches > matches.size) {
@@ -577,7 +585,7 @@ fun ExerciseSections(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 520.dp),
                 ) {
                     bySubGroup.forEach { (subGroup, groupExercises) ->
-                        item(key = "filter-$subGroup") {
+                        item(key = "filter-$subGroup", contentType = "filter") {
                             Text(
                                 formatEnumLabel(subGroup),
                                 style = MaterialTheme.typography.labelLarge,
@@ -585,7 +593,7 @@ fun ExerciseSections(
                                 modifier = Modifier.padding(top = Spacing.Medium, bottom = Spacing.ExtraSmall),
                             )
                         }
-                        items(groupExercises, key = { it.id }) { exercise -> itemContent(exercise) }
+                        items(groupExercises, key = { it.id }, contentType = { "exercise" }) { exercise -> itemContent(exercise) }
                     }
                 }
             }
@@ -614,7 +622,7 @@ fun ExerciseSections(
         ExerciseCategory.entries.forEach { category ->
             val byMuscleGroup = byCategory[category.name] ?: return@forEach
             val expanded = category.name in expandedCategories
-            item(key = "category-${category.name}") {
+            item(key = "category-${category.name}", contentType = "category") {
                 val catChevronRotation by animateFloatAsState(
                     targetValue = if (expanded) 90f else 0f,
                     animationSpec = TimeGoMotion.rotate,
@@ -623,6 +631,7 @@ fun ExerciseSections(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .animateItem()
                         .fillMaxWidth()
                         .padding(top = Spacing.Large, bottom = Spacing.ExtraSmall)
                         .clickable { expandedCategories = if (expanded) expandedCategories - category.name else expandedCategories + category.name },
@@ -641,7 +650,7 @@ fun ExerciseSections(
             byMuscleGroup.forEach { (group, groupExercises) ->
                 val groupKey = "${category.name}:$group"
                 val groupExpanded = groupKey in expandedGroupKeys
-                item(key = "group-$groupKey") {
+                item(key = "group-$groupKey", contentType = "group") {
                     val groupChevronRotation by animateFloatAsState(
                         targetValue = if (groupExpanded) 90f else 0f,
                         animationSpec = TimeGoMotion.rotate,
@@ -650,6 +659,7 @@ fun ExerciseSections(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
+                            .animateItem()
                             .fillMaxWidth()
                             .padding(top = Spacing.Small)
                             .clickable { expandedGroupKeys = toggleExpandedExerciseGroupKeys(expandedGroupKeys, groupKey) },
@@ -668,7 +678,7 @@ fun ExerciseSections(
                     }
                 }
                 if (groupExpanded) {
-                    items(groupExercises, key = { "ex-${category.name}-${it.id}" }) { exercise -> itemContent(exercise) }
+                    items(groupExercises, key = { "ex-${category.name}-${it.id}" }, contentType = { "exercise" }) { exercise -> Box(Modifier.animateItem()) { itemContent(exercise) } }
                 }
             }
         }

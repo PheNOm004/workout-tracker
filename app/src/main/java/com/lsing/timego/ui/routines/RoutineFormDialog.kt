@@ -145,7 +145,7 @@ fun RoutineFormDialog(
                             )
                         }
                     } else null,
-                    modifier = Modifier.padding(end = 6.dp),
+                    modifier = Modifier.padding(end = 8.dp),
                 )
                 DayOfWeek.entries.forEach { day ->
                     val checked = day.name in selectedDays.value

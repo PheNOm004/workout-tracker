@@ -41,7 +41,7 @@ fun RecordsCard(entries: List<RecordEntry>, exercisesById: Map<Long, Exercise>) 
     var showAll by rememberSaveable { mutableStateOf(false) }
     val newCount = entries.count { it.isNew }
     SurfaceCard(modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall)) {
-        Column(modifier = Modifier.padding(Spacing.Medium), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(Spacing.Medium), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (newCount > 0) {
                 Text("$newCount new", style = MaterialTheme.typography.labelMedium, color = PlateYellow)
             }
@@ -49,7 +49,7 @@ fun RecordsCard(entries: List<RecordEntry>, exercisesById: Map<Long, Exercise>) 
             // An outline on every tile marks nothing out, so it only appears beside older records.
             val outlineNew = shown.any { !it.isNew }
             shown.chunked(2).forEach { pair ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { entry -> RecordTile(entry, exercisesById[entry.record.exerciseId]?.name.orEmpty(), outlineNew, Modifier.weight(1f)) }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }

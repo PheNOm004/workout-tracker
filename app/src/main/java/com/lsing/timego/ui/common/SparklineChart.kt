@@ -217,20 +217,20 @@ fun ChartSummary(
         (delta > 0) == higherIsBetter -> PlateGreen
         else -> PlateYellow
     }
-    Row(modifier = modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier = modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             fmt.format(latest) + " $unit",
             style = LedgerFigureHero.copy(fontSize = 26.sp, lineHeight = 30.sp),
             color = MaterialTheme.colorScheme.onSurface,
         )
         if (points.size > 1) {
-            Surface(shape = CircleShape, color = chipColor.copy(alpha = 0.16f), modifier = Modifier.padding(bottom = 3.dp)) {
+            Surface(shape = CircleShape, color = chipColor.copy(alpha = 0.16f), modifier = Modifier.padding(bottom = 4.dp)) {
                 Text(
                     (if (flat) "no change" else (if (delta > 0) "+" else "-") + fmt.format(kotlin.math.abs(delta))) +
                         " since " + points.first().first.format(AxisDate),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }

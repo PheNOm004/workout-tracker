@@ -48,7 +48,7 @@ fun PillSelector(
     val shape = RoundedCornerShape(26.dp)
     // Grow with the system font size so labels such as "Training" are not clipped at large text scales.
     val optionWidth = 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
-    Box(modifier = modifier.padding(5.dp)) {
+    Box(modifier = modifier.padding(4.dp)) {
         val indicatorX by animateDpAsState(
             targetValue = optionWidth * selectedIndex,
             animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),

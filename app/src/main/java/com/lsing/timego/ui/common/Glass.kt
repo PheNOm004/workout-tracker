@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lsing.timego.ui.theme.LocalTimeGoPalette
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
@@ -66,6 +67,7 @@ fun ScreenOverlay(content: @Composable BoxScope.() -> Unit) {
  * effect blur, so Haze draws only the tint, which is still a translucent, legible surface.
  */
 @Composable
+@OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
 fun Modifier.frosted(shape: Shape, blurRadius: Dp = GlassBlurRadius, borderWidth: Dp = 1.dp): Modifier {
     val palette = LocalTimeGoPalette.current
     val haze = LocalHazeState.current
@@ -81,6 +83,8 @@ fun Modifier.frosted(shape: Shape, blurRadius: Dp = GlassBlurRadius, borderWidth
         this.blurRadius = blurRadius
         tints = listOf(HazeTint(palette.glass))
         noiseFactor = 0f
+        // Haze samples a downscaled copy of the content: much cheaper, invisible under an 11 dp blur.
+        inputScale = HazeInputScale.Auto
         backgroundColor = baseColor
     }).border(borderWidth, palette.glassEdge, shape)
 }

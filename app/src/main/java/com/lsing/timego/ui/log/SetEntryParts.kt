@@ -1,5 +1,6 @@
 package com.lsing.timego.ui.log
 
+import com.lsing.timego.ui.theme.EyebrowStyle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,7 +87,7 @@ private fun NumberCell(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .border(if (selected || isError) 2.dp else 1.5.dp, outline, RoundedCornerShape(12.dp))
-                .padding(horizontal = 4.dp, vertical = 10.dp),
+                .padding(horizontal = 4.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             BasicTextField(
@@ -94,7 +95,7 @@ private fun NumberCell(
                 onValueChange = { onTextChange(filterInput(it)) },
                 singleLine = true,
                 textStyle = LedgerFigureValue.copy(
-                    fontSize = 48.sp,
+                    fontSize = 40.sp,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
@@ -112,7 +113,7 @@ private fun NumberCell(
                             Text(
                                 placeholder,
                                 style = LedgerFigureValue.copy(
-                                    fontSize = 48.sp,
+                                    fontSize = 40.sp,
                                     textAlign = TextAlign.Center,
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Light,
                                 ),
@@ -124,7 +125,7 @@ private fun NumberCell(
                 },
             )
         }
-        Text(unit.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(unit.uppercase(), style = EyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -163,7 +164,7 @@ fun SetEntryTile(
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .border(1.dp, Hairline, RoundedCornerShape(16.dp))
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -183,7 +184,7 @@ fun SetEntryTile(
                 filterInput = ::filterDecimal,
                 modifier = Modifier.weight(1f),
             )
-            Text(separator, style = LedgerFigureValue.copy(fontSize = 20.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp))
+            Text(separator, style = LedgerFigureValue.copy(fontSize = 20.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
             NumberCell(
                 unit = secondUnit,
                 text = repsText,
@@ -231,7 +232,7 @@ fun SingleEntryTile(
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .border(1.dp, Hairline, RoundedCornerShape(16.dp))
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

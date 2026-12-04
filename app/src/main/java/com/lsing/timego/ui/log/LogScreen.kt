@@ -1,5 +1,6 @@
 package com.lsing.timego.ui.log
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.ui.focus.focusRequester
@@ -259,7 +260,7 @@ private fun ProgramDiffSheet(programName: String, diff: com.lsing.timego.domain.
 
 @Composable
 private fun ProgramDiffRow(row: com.lsing.timego.domain.MuscleDelta, scale: Double) {
-    Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(formatEnumLabel(row.muscle), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Text(
@@ -696,7 +697,7 @@ private fun LogLandingContent(
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 )
                             }
                             if (isFlexible) {
@@ -1192,22 +1193,28 @@ private fun LoggingContent(
                 val readinessEnabled by viewModel.readinessEnabled.collectAsStateWithLifecycle()
                 val activeReadiness by viewModel.activeReadiness.collectAsStateWithLifecycle()
                 var readinessSkipped by rememberSaveable { mutableStateOf(false) }
-                Text(
-                    "Current session",
-                    style = MaterialTheme.typography.headlineSmall,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = Spacing.ExtraSmall, bottom = Spacing.Small),
-                )
+                ) {
+                    IconButton(onClick = onBackToLanding, modifier = Modifier.offset(x = (-12).dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to landing")
+                    }
+                    Text(
+                        "Current session",
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.offset(x = (-8).dp),
+                    )
+                }
                 SectionHeader(
                     "Active workout",
                     topPadding = Spacing.ExtraSmall,
                     trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onBackToLanding) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to landing")
-                            }
-                            TextButton(onClick = { showEndSessionConfirmation = true }) {
-                                Text("End session", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                        TextButton(
+                            onClick = { showEndSessionConfirmation = true },
+                            contentPadding = PaddingValues(start = 12.dp),
+                        ) {
+                            Text("End session", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     },
                 )
@@ -1685,8 +1692,8 @@ private fun ExerciseRowHeader(
             if (badgeValue != null) {
                 // FlowRow so the figure drops to its own line at large text sizes instead of being squeezed into a column.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Small), verticalArrangement = Arrangement.Center) {
-                    Text(badgeLabel!!, style = MaterialTheme.typography.labelSmall, color = badgeColor.copy(alpha = 0.75f))
-                    Text(badgeValue, style = LedgerFigureValue.copy(fontSize = 14.sp), color = badgeColor)
+                    Text(badgeLabel!!, style = com.lsing.timego.ui.theme.EyebrowStyle, color = badgeColor, modifier = Modifier.alignByBaseline())
+                    Text(badgeValue, style = LedgerFigureValue.copy(fontSize = 14.sp), color = badgeColor, modifier = Modifier.alignByBaseline())
                 }
             }
         }
@@ -1930,7 +1937,7 @@ private fun StrengthLogRow(
             if (suggestion != null) {
                 Text(
                     suggestion.note,
-                    style = LedgerFigureValue.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.padding(horizontal = Spacing.Medium),
                 )
@@ -2341,7 +2348,7 @@ private fun HoldLogRow(
             if (suggestion != null) {
                 Text(
                     suggestion.note,
-                    style = LedgerFigureValue.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.padding(horizontal = Spacing.Medium),
                 )

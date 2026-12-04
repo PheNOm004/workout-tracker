@@ -165,7 +165,7 @@ fun RestTimerBar(
         }
         if (onRateEffort != null) RepsLeftPrompt(onRateEffort)
         AnimatedVisibility(visible = expanded) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { onAdjust(-15) }, modifier = Modifier.weight(1f).height(44.dp)) { Text("-15s") }
                 FilledTonalButton(onClick = { onAdjust(15) }, modifier = Modifier.weight(1f).height(44.dp)) { Text("+15s") }
             }
@@ -199,7 +199,7 @@ internal fun RepsLeftPrompt(onRate: (Int) -> Unit) {
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(label, style = LedgerFigureEmphasis.copy(fontSize = 20.sp), color = MaterialTheme.colorScheme.onSurface)
-                    Box(modifier = Modifier.padding(top = 3.dp).size(width = 16.dp, height = 3.dp).clip(CircleShape).background(mark))
+                    Box(modifier = Modifier.padding(top = 4.dp).size(width = 16.dp, height = 3.dp).clip(CircleShape).background(mark))
                 }
             }
         }

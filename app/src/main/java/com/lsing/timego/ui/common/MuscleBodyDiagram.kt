@@ -497,7 +497,7 @@ private fun HeatLegend(detailColor: Color, periodLabel: String, modifier: Modifi
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(detailColor))
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text("Untrained · $periodLabel", style = MaterialTheme.typography.labelSmall, color = labelColor)
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
@@ -506,7 +506,7 @@ private fun HeatLegend(detailColor: Color, periodLabel: String, modifier: Modifi
                 modifier = Modifier
                     .weight(1f)
                     .height(8.dp)
-                    .padding(horizontal = 6.dp)
+                    .padding(horizontal = 8.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(Brush.horizontalGradient(gradientColors)),
             )

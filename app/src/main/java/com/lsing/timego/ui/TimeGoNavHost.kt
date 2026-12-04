@@ -352,7 +352,7 @@ private fun TimeGoBottomDock(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         BoxWithConstraints(
@@ -360,7 +360,7 @@ private fun TimeGoBottomDock(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .frosted(shape)
-                .padding(6.dp),
+                .padding(8.dp),
         ) {
             val tabWidth = maxWidth / destinations.size
             val indicatorX by animateDpAsState(

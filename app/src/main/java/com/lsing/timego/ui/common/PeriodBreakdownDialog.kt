@@ -93,7 +93,7 @@ fun PeriodBreakdownDialog(periodLabel: String, days: List<DayTrainingStats>, onD
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         days.forEachIndexed { index, day ->
                             if (index > 0) {

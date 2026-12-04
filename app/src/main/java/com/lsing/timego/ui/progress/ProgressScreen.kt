@@ -316,7 +316,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
 
             item {
                 SectionHeader("Exercise Performance", topPadding = Spacing.Small)
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     FilterChip(
                         selected = curveMode == CurveMode.EXERCISE,
                         onClick = { selectedExerciseId?.let { viewModel.selectExercise(it) } },
