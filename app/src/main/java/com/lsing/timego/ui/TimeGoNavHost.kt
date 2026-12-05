@@ -170,6 +170,16 @@ fun TimeGoNavHost() {
     val dockHeight = with(LocalDensity.current) { dockHeightPx.toDp() }
     // The rest timer belongs to the whole app, not the Log tab: full bar on Log, a corner circle elsewhere.
     val logViewModel: LogViewModel = viewModel()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, logViewModel) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                logViewModel.recheckSessionAutoClose()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val restTimer by logViewModel.restTimer.collectAsStateWithLifecycle()
     val rpePromptSetId by logViewModel.rpePromptSetId.collectAsStateWithLifecycle()
     var restExpandedOffLog by rememberSaveable { mutableStateOf(false) }
@@ -346,7 +356,8 @@ private fun TimeGoBottomDock(
     modifier: Modifier = Modifier,
 ) {
     val selectedIndex = destinations.indexOfRoute(selectedRoute).coerceAtLeast(0)
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(36.dp)
+    val pillShape = RoundedCornerShape(28.dp)
 
     Box(
         modifier = modifier
@@ -376,10 +387,9 @@ private fun TimeGoBottomDock(
                     .offset { IntOffset(indicatorX.roundToPx(), 0) }
                     .width(tabWidth)
                     .height(56.dp)
-                    .padding(horizontal = 4.dp)
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(pillShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(26.dp)),
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), pillShape),
             )
 
             Row(
@@ -397,8 +407,8 @@ private fun TimeGoBottomDock(
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .tactilePress(interactionSource, pressedScale = 0.94f)
+                            .clip(pillShape)
+                            .tactilePress(pressedScale = 0.94f)
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = null,

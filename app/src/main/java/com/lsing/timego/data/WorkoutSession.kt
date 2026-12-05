@@ -1,5 +1,6 @@
 package com.lsing.timego.data
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.time.LocalDate
@@ -10,6 +11,7 @@ import java.time.LocalDate
  *  one session should have a null [endEpochMillis] at a time (an app-level invariant, not a DB
  *  constraint -- enforced by the landing page being the only place a new session is created, and
  *  it only renders when no active session exists). */
+@Immutable
 @Entity(tableName = "workout_sessions")
 data class WorkoutSession(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

@@ -5,13 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lsing.timego.ui.theme.CardFill
+import com.lsing.timego.ui.theme.G2RoundedCornerShape
 import com.lsing.timego.ui.theme.Hairline
 import com.lsing.timego.ui.theme.RaisedFill
 
@@ -32,7 +32,7 @@ fun SurfaceCard(
     containerColor: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = G2RoundedCornerShape(cornerRadius)
     Box(
         modifier = Modifier
             .clip(shape)

@@ -4,11 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +29,7 @@ import com.lsing.timego.domain.PrType
 import com.lsing.timego.domain.RecordEntry
 import com.lsing.timego.domain.formatCalisthenicsWeight
 import com.lsing.timego.ui.common.SurfaceCard
+import com.lsing.timego.ui.theme.G2RoundedCornerShape
 import com.lsing.timego.ui.theme.LedgerFigureValue
 import com.lsing.timego.ui.theme.PlateYellow
 import com.lsing.timego.ui.theme.Spacing
@@ -41,7 +42,7 @@ fun RecordsCard(entries: List<RecordEntry>, exercisesById: Map<Long, Exercise>) 
     var showAll by rememberSaveable { mutableStateOf(false) }
     val newCount = entries.count { it.isNew }
     SurfaceCard(modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall)) {
-        Column(modifier = Modifier.padding(Spacing.Medium), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (newCount > 0) {
                 Text("$newCount new", style = MaterialTheme.typography.labelMedium, color = PlateYellow)
             }
@@ -55,7 +56,10 @@ fun RecordsCard(entries: List<RecordEntry>, exercisesById: Map<Long, Exercise>) 
                 }
             }
             if (entries.size > COLLAPSED_RECORDS) {
-                TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show fewer" else "Show all ${entries.size}") }
+                TextButton(
+                    onClick = { showAll = !showAll },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                ) { Text(if (showAll) "Show fewer" else "Show all ${entries.size}") }
             }
         }
     }
@@ -70,7 +74,7 @@ private fun RecordTile(entry: RecordEntry, name: String, outlineNew: Boolean, mo
         val weight = record.addedWeightKg?.let(::formatCalisthenicsWeight) ?: "%.1fkg".format(record.value)
         "$weight \u00d7 ${record.secondaryValue?.toInt() ?: 0}"
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = G2RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
             .clip(shape)

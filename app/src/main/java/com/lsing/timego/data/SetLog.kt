@@ -13,6 +13,7 @@ import androidx.room.PrimaryKey
  *  excluded from the overload suggester's working-set baseline (see [sessionWorkingSetHistory])
  *  -- only meaningful for WEIGHT_REPS/HOLD sets, which are the only logging types with a
  *  suggester; CARDIO/WARMUP-category sets never set it. */
+@androidx.compose.runtime.Immutable
 @Entity(
     tableName = "set_logs",
     // Schema-10 indices remain part of the migration contract. Session deletion uses sessionId;

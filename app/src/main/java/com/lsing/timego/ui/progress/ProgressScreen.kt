@@ -659,7 +659,6 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateContentSize(animationSpec = TimeGoMotion.expandEnter)
                             .combinedClickable(
                                 onClick = {},
                                 onLongClickLabel = "Delete entry",

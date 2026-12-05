@@ -32,6 +32,9 @@ interface RoutineDao {
     @Query("SELECT * FROM routines WHERE id = :id LIMIT 1")
     suspend fun getRoutineById(id: Long): Routine?
 
+    @Query("SELECT * FROM routines WHERE programId IS NULL AND LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
+    suspend fun findUserRoutineByName(name: String): Routine?
+
     /** Read once inside [WorkoutRepository.seedMissingRoutines] -- see [allRoutinesOnce]. */
     @Query("SELECT * FROM routine_exercises")
     suspend fun allRoutineExercisesOnce(): List<RoutineExercise>

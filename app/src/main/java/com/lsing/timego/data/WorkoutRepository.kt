@@ -82,7 +82,9 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
             LoggingType.WEIGHT_REPS.name
         }
         return db.withTransaction {
-            val id = db.exerciseDao().insert(Exercise(name = name, muscleGroups = muscleGroups, isCustom = true, category = category, loggingType = loggingType))
+            val cleanName = name.trim()
+            db.exerciseDao().findByName(cleanName)?.let { return@withTransaction it.id }
+            val id = db.exerciseDao().insert(Exercise(name = cleanName, muscleGroups = muscleGroups, isCustom = true, category = category, loggingType = loggingType))
             syncRepository.markPending("exercise", id)
             id
         }
@@ -460,7 +462,9 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
     }
 
     suspend fun createRoutine(name: String, exerciseIds: List<Long>, daysOfWeek: List<String>, notes: Map<Long, String> = emptyMap()): Long = db.withTransaction {
-        val routineId = db.routineDao().insertRoutine(Routine(name = name, daysOfWeek = daysOfWeek))
+        val cleanName = name.trim()
+        db.routineDao().findUserRoutineByName(cleanName)?.let { return@withTransaction it.id }
+        val routineId = db.routineDao().insertRoutine(Routine(name = cleanName, daysOfWeek = daysOfWeek))
         com.lsing.timego.domain.relinkRoutineExercises(routineId, emptyList(), exerciseIds, notes).forEach {
             db.routineDao().insertRoutineExercise(it)
         }

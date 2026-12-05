@@ -19,7 +19,9 @@ import com.lsing.timego.domain.exercisesRankedByFrequency
 import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
 import com.lsing.timego.domain.rankUntrainedMuscleGroups
 import com.lsing.timego.domain.untrainedMuscleGroups
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,7 @@ import java.time.LocalDate
 /** One closed past session, for the Routines page's deletable session-history list. Deliberately
  *  excludes the active session (endEpochMillis == null) -- see [WorkoutRepository.deleteSession]'s
  *  doc comment for why deleting an in-progress session isn't a supported case. */
+@androidx.compose.runtime.Immutable
 data class SessionHistoryEntry(val id: Long, val date: LocalDate, val setCount: Int)
 
 /** Outcome of the last export/restore action, shown once as a dialog then cleared. [message] is
@@ -112,29 +115,31 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
                                 repository.setLogs,
                                 repository.sessions,
                             ) { routines, routineExercises, exercises, setLogs, sessions ->
-                                val exercisesById = exercises.associateBy { it.id }
-                                val routineLinksById = routineExercises.groupBy { it.routineId }
+                                withContext(Dispatchers.Default) {
+                                    val exercisesById = exercises.associateBy { it.id }
+                                    val routineLinksById = routineExercises.groupBy { it.routineId }
 
-                                _routines.value = routines
-                                _routineNotesById.value = routineExercises.filter { !it.note.isNullOrBlank() }
-                                    .groupBy { it.routineId }
-                                    .mapValues { (_, links) -> links.associate { it.exerciseId to it.note!! } }
-                                _routineExercisesById.value = routines.associate { routine ->
-                                    routine.id to routineLinksById[routine.id].orEmpty()
-                                        .mapNotNull { exercisesById[it.exerciseId] }
+                                    _routines.value = routines
+                                    _routineNotesById.value = routineExercises.filter { !it.note.isNullOrBlank() }
+                                        .groupBy { it.routineId }
+                                        .mapValues { (_, links) -> links.associate { it.exerciseId to it.note!! } }
+                                    _routineExercisesById.value = routines.associate { routine ->
+                                        routine.id to routineLinksById[routine.id].orEmpty()
+                                            .mapNotNull { exercisesById[it.exerciseId] }
+                                    }
+                                    _exercises.value = exercisesRankedByFrequency(
+                                        exercises,
+                                        exerciseUsageFrequency(setLogs, exercisesById),
+                                    )
+                                    refreshUntrainedGroups(exercisesById, setLogs, sessions)
+
+                                    val countsBySession = setLogs.groupingBy { it.sessionId }.eachCount()
+                                    _sessionHistory.value = sessions
+                                        .filter { it.endEpochMillis != null }
+                                        .sortedByDescending { it.endEpochMillis }
+                                        .map { SessionHistoryEntry(it.id, it.date, countsBySession[it.id] ?: 0) }
+                                    _isHydrated.value = true
                                 }
-                                _exercises.value = exercisesRankedByFrequency(
-                                    exercises,
-                                    exerciseUsageFrequency(setLogs, exercisesById),
-                                )
-                                refreshUntrainedGroups(exercisesById, setLogs, sessions)
-
-                                val countsBySession = setLogs.groupingBy { it.sessionId }.eachCount()
-                                _sessionHistory.value = sessions
-                                    .filter { it.endEpochMillis != null }
-                                    .sortedByDescending { it.endEpochMillis }
-                                    .map { SessionHistoryEntry(it.id, it.date, countsBySession[it.id] ?: 0) }
-                                _isHydrated.value = true
                             }.collect {}
                         }
                         launch {

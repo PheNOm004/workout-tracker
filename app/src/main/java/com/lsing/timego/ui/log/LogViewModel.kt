@@ -1,5 +1,7 @@
 package com.lsing.timego.ui.log
 
+import kotlinx.coroutines.flow.flowOn
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -288,6 +290,7 @@ class LogViewModel(
                     .mapNotNull { (id, sets) -> com.lsing.timego.domain.asymmetryInsight(sets)?.let { id to it } }
                     .toMap()
             }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _latestBodyWeightKg = MutableStateFlow<Double?>(null)
@@ -343,6 +346,7 @@ class LogViewModel(
     private val _weightSteps = MutableStateFlow<Map<Long, Double>>(emptyMap())
     val weightSteps: StateFlow<Map<Long, Double>> = _weightSteps.asStateFlow()
     private var restAlertJob: kotlinx.coroutines.Job? = null
+    private var autoCloseJob: kotlinx.coroutines.Job? = null
     private var restExerciseId: Long? = null
     // ponytail: restores the countdown only; the end-of-rest buzz cannot fire while the process is dead (needs AlarmManager).
     private val restPrefs = application.getSharedPreferences("rest_timer", android.content.Context.MODE_PRIVATE)
@@ -657,6 +661,24 @@ class LogViewModel(
         _holdSuggestions.value = holdSuggestionMap
     }
 
+    private fun scheduleAutoCloseCheck(lastActivityTime: Long) {
+        autoCloseJob?.cancel()
+        val delayMs = (lastActivityTime + com.lsing.timego.domain.ONE_HOUR_MILLIS + 1_000L - System.currentTimeMillis()).coerceAtLeast(0L)
+        autoCloseJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(delayMs)
+            recheckSessionAutoClose()
+        }
+    }
+
+    /** Re-evaluates the 1-hour inactivity auto-close rule on foreground resume or deadline expiry. */
+    fun recheckSessionAutoClose() {
+        viewModelScope.launch {
+            if (latestSessions.any { it.endEpochMillis == null }) {
+                refreshSessionState(latestSessions, latestSetLogs, allExercises, exerciseUsageCounts)
+            }
+        }
+    }
+
     private suspend fun refreshSessionState(
         sessions: List<com.lsing.timego.data.WorkoutSession>,
         allSets: List<SetLog>,
@@ -669,15 +691,18 @@ class LogViewModel(
             _activeSessionSets.value = sets
             _activeSessionSetsByExercise.value = sets.groupBy { it.exerciseId }
             val lastSetTime = sets.maxOfOrNull { it.loggedAtEpochMillis }
-            val decision = if (lastSetTime != null) {
-                checkSessionAutoClose(lastSetTime, System.currentTimeMillis())
-            } else {
-                SessionAutoCloseDecision.STAY_ACTIVE // just started, nothing logged yet -- never auto-close an empty session
-            }
+            val lastActivityTime = lastSetTime ?: active.startEpochMillis
+            val decision = checkSessionAutoClose(lastActivityTime, System.currentTimeMillis())
             if (decision == SessionAutoCloseDecision.AUTO_CLOSE) {
-                repository.endSession(active.id, lastSetTime!!)
-                latestSessions = sessions.map { session ->
-                    if (session.id == active.id) session.copy(endEpochMillis = lastSetTime) else session
+                autoCloseJob?.cancel()
+                autoCloseJob = null
+                val discarded = repository.endOrDiscardSession(active.id, lastActivityTime)
+                latestSessions = if (discarded) {
+                    sessions.filterNot { it.id == active.id }
+                } else {
+                    sessions.map { session ->
+                        if (session.id == active.id) session.copy(endEpochMillis = lastActivityTime) else session
+                    }
                 }
                 refreshLandingSummary(exercises, allSets, latestSessions, usageCounts)
                 _activeSessionSets.value = emptyList()
@@ -685,10 +710,13 @@ class LogViewModel(
                 _sessionState.value = SessionUiState.NoActiveSession
                 return
             }
+            scheduleAutoCloseCheck(lastActivityTime)
             // After a process death the session survives in Room but the routine choice did not.
             if (_selectedRoutineId.value != active.routineId) selectRoutine(active.routineId)
             _sessionState.value = SessionUiState.Active(active.id)
         } else {
+            autoCloseJob?.cancel()
+            autoCloseJob = null
             _activeSessionSets.value = emptyList()
             _activeSessionSetsByExercise.value = emptyMap()
             _sessionState.value = SessionUiState.NoActiveSession

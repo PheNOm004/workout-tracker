@@ -606,21 +606,22 @@ private fun LogLandingContent(
             }
         }
     }
-    val todaysScheduledRoutine = remember(filteredRoutines) {
-        routinesForToday(filteredRoutines, LocalDate.now().dayOfWeek).firstOrNull()
+    val today = remember { LocalDate.now() }
+    val todaysScheduledRoutine = remember(filteredRoutines, today) {
+        routinesForToday(filteredRoutines, today.dayOfWeek).firstOrNull()
     }
     val flexibleRoutinesList = remember(filteredRoutines) {
         flexibleRoutines(filteredRoutines)
     }
     // One selectable list for the Today's Workout card: today's scheduled routine wins, otherwise the
     // flexible routine whose muscles are most recovered, otherwise the first routine of the program.
-    val defaultSuggestedRoutine = remember(filteredRoutines, todaysScheduledRoutine, flexibleRoutinesList, routineLastCompleted, routineExercisesById, summary.lastWorkedByGroup) {
+    val defaultSuggestedRoutine = remember(filteredRoutines, todaysScheduledRoutine, flexibleRoutinesList, routineLastCompleted, routineExercisesById, summary.lastWorkedByGroup, today) {
         todaysScheduledRoutine ?: nextFlexibleRoutineByRecovery(
             flexibleRoutinesList,
             routinePrimaryGroups = routineExercisesById.mapValues { (_, exercises) -> exercises.flatMapTo(mutableSetOf()) { primaryMuscleGroups(it) } },
             lastWorkedByGroup = summary.lastWorkedByGroup,
             routineLastCompleted = routineLastCompleted,
-            today = LocalDate.now(),
+            today = today,
         ) ?: filteredRoutines.firstOrNull()
     }
     var userSelectedRoutineId by remember(filteredRoutines) {
@@ -715,7 +716,7 @@ private fun LogLandingContent(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(top = Spacing.Small, bottom = Spacing.ExtraSmall),
                         )
-                        val lastTrainedStr = formatDaysSince(routineLastCompleted[activeRoutine.id], LocalDate.now())
+                        val lastTrainedStr = formatDaysSince(routineLastCompleted[activeRoutine.id], today)
                         Text(
                             "Last completed: $lastTrainedStr",
                             style = MaterialTheme.typography.bodySmall,
@@ -1671,7 +1672,7 @@ private fun ExerciseRowHeader(
     todaySummary: String? = null,
     todaySetCount: Int = 0,
 ) {
-    val starScale by animateFloatAsState(
+    val starScaleState = animateFloatAsState(
         targetValue = if (isFavorite) 1.2f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "starScale",
@@ -1717,8 +1718,9 @@ private fun ExerciseRowHeader(
                 contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
                 tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.graphicsLayer {
-                    scaleX = starScale
-                    scaleY = starScale
+                    val s = starScaleState.value
+                    scaleX = s
+                    scaleY = s
                 },
             )
         }
@@ -1777,7 +1779,6 @@ private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Compos
         hero = expanded,
         modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = TimeGoMotion.expandEnter)
             .bringIntoViewRequester(bringIntoViewRequester)
             .onSizeChanged {
                 cardWidth = it.width
@@ -2116,7 +2117,7 @@ private fun StrengthLogRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
-                        .tactilePress(logInteractionSource, pressedScale = 0.97f),
+                        .tactilePress(pressedScale = 0.97f),
                     onClick = logSet,
                 ) {
                     Text(
@@ -2251,7 +2252,7 @@ private fun CardioLogRow(
                             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                         interactionSource = cardioLogInteractionSource,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).tactilePress(cardioLogInteractionSource, pressedScale = 0.97f),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).tactilePress(pressedScale = 0.97f),
                         onClick = logCardio,
                     ) {
                         Text(
@@ -2469,7 +2470,7 @@ private fun HoldLogRow(
                             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                         interactionSource = holdLogInteractionSource,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).tactilePress(holdLogInteractionSource, pressedScale = 0.97f),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).tactilePress(pressedScale = 0.97f),
                         onClick = logHold,
                     ) {
                         val seconds = if (useHoldTarget) holdTarget else manualDuration

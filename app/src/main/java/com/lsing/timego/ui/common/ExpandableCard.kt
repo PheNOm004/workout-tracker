@@ -1,7 +1,6 @@
 package com.lsing.timego.ui.common
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,7 +30,7 @@ import com.lsing.timego.ui.theme.TimeGoMotion
  *  exercise list and the program lists animate identically. */
 @Composable
 fun ExpandChevron(expanded: Boolean, modifier: Modifier = Modifier) {
-    val rotation by animateFloatAsState(
+    val rotationState = animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
         animationSpec = TimeGoMotion.rotate,
         label = "chevronRotation",
@@ -39,7 +38,7 @@ fun ExpandChevron(expanded: Boolean, modifier: Modifier = Modifier) {
     Icon(
         Icons.AutoMirrored.Filled.KeyboardArrowRight,
         contentDescription = if (expanded) "Collapse" else "Expand",
-        modifier = modifier.graphicsLayer { rotationZ = rotation },
+        modifier = modifier.graphicsLayer { rotationZ = rotationState.value },
     )
 }
 
@@ -56,7 +55,6 @@ fun ExpandableCard(
         hero = expanded,
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = TimeGoMotion.expandEnter)
             .padding(vertical = 4.dp),
     ) {
         Column {
