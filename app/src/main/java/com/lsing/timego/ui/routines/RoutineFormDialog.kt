@@ -1,5 +1,8 @@
 package com.lsing.timego.ui.routines
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -189,17 +192,14 @@ fun RoutineFormDialog(
                 val checked = exercise.id in selectedExerciseIds.value
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
+                    // The whole row ticks the exercise, not just the small box.
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Checkbox) { isChecked ->
+                        selectedExerciseIds.value = if (isChecked) selectedExerciseIds.value + exercise.id else selectedExerciseIds.value - exercise.id
+                    },
                 ) {
                     Checkbox(
                         checked = checked,
-                        onCheckedChange = { isChecked ->
-                            selectedExerciseIds.value = if (isChecked) {
-                                selectedExerciseIds.value + exercise.id
-                            } else {
-                                selectedExerciseIds.value - exercise.id
-                            }
-                        },
+                        onCheckedChange = null,
                     )
                     Text(
                         exercise.name,

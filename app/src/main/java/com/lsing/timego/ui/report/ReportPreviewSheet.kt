@@ -23,7 +23,7 @@ fun ReportPreviewSheet(report: WorkoutReport, title: String, onDismiss: () -> Un
     TimeGoBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(Spacing.Large), verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
-            Text("${report.period.start} to ${report.period.endInclusive}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy").let { "${report.period.start.format(it)} to ${report.period.endInclusive.format(it)}" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Metric("Sessions", report.sessionCount.toString())
             Metric("Active days", report.activeDays.toString())
             Metric("Training time", "${report.durationMinutes} min")

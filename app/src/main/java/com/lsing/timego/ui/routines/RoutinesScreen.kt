@@ -84,7 +84,7 @@ import com.lsing.timego.ui.account.CloudBackupScreen
 import com.lsing.timego.ui.exercise.ExerciseDetailSheet
 import com.lsing.timego.ui.exercise.buildExerciseDetail
 
-private val SESSION_HISTORY_DATE_FORMATTER = DateTimeFormatter.ofPattern("MMM d, yyyy")
+private val SESSION_HISTORY_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 @Composable
 fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
@@ -134,6 +134,15 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             onBack = { showCloudBackup = false },
         )
         return
+    }
+
+    // These screens are plain state, not destinations, so system Back must be handled or it leaves the tab.
+    androidx.activity.compose.BackHandler(enabled = showAccount || showCloudBackup || showReports) {
+        when {
+            showReports -> showReports = false
+            showCloudBackup -> showCloudBackup = false
+            else -> showAccount = false
+        }
     }
 
     if (showReports) {

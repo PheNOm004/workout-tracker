@@ -35,7 +35,7 @@ fun buildExerciseDetail(
     return ExerciseDetailModel(
         title = exercise.name,
         subtitle = if (guidance.isReviewedComplete) "${guidance.difficulty.lowercase().replaceFirstChar(Char::uppercase)} • ${guidance.complexity.lowercase().replaceFirstChar(Char::uppercase)} complexity" else "Guidance in progress",
-        equipment = guidance.equipment,
+        equipment = guidance.equipment.map { it.replaceFirstChar(Char::uppercase) },
         purpose = guidance.purpose.ifBlank { null },
         setup = guidance.setup,
         steps = guidance.steps,

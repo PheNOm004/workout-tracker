@@ -192,13 +192,15 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
                                     }
 
                                     _volumeRatios.value = workoutVolumeRatios(sessions, allSets)
+                                    val loggedSessionIds = allSets.mapTo(hashSetOf()) { it.sessionId }
+                                    val loggedSessions = sessions.filter { it.id in loggedSessionIds }
                                     _trainingStats.value = trainingStats(
-                                        sessions,
+                                        loggedSessions,
                                         allSets,
                                         timeframe.sinceDate(today),
                                     )
                                     _periodBreakdown.value = trainingStatsByDay(
-                                        sessions,
+                                        loggedSessions,
                                         allSets,
                                         timeframe.sinceDate(today),
                                     )
@@ -329,14 +331,9 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
         _historyGroupedForSelectedDate.value = buildGroupedDayHistory(sets, exercisesById)
         _historyIntensities.value = com.lsing.timego.domain.muscleGroupIntensityForSets(sets, exercisesById)
         _historyLabel.value = sessionDayLabel(sets, exercisesById)
-        // Same span-of-logged-timestamps estimate trainingStats() uses, scoped to this one day's
-        // sessions -- a session with only one set contributes 0 (no span to measure).
         _historyDurationMinutes.value = sets.groupBy { it.sessionId }
-            .values
-            .sumOf { sessionSets ->
-                val timestamps = sessionSets.map { it.loggedAtEpochMillis }
-                ((timestamps.max() - timestamps.min()) / 60_000.0)
-            }
+            .entries
+            .sumOf { (id, sessionSets) -> com.lsing.timego.domain.sessionMinutes(latestSessions.firstOrNull { it.id == id }, sessionSets) }
             .takeIf { sets.isNotEmpty() }
     }
 }

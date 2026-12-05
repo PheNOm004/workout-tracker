@@ -26,7 +26,7 @@ import com.lsing.timego.ui.theme.EyebrowStyle
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
-private val BREAKDOWN_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy")
+private val BREAKDOWN_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy")
 
 /** Per-day breakdown behind tapping any of the Consistency stat tiles (Workouts/Duration/Volume/
  *  Sets) -- the same underlying [DayTrainingStats] list regardless of which tile was tapped, since
@@ -54,7 +54,7 @@ fun PeriodBreakdownDialog(periodLabel: String, days: List<DayTrainingStats>, onD
                 modifier = Modifier.padding(bottom = 2.dp),
             )
             Text(
-                text = periodLabel,
+                text = periodLabel.replaceFirstChar(Char::uppercase),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(bottom = 12.dp),

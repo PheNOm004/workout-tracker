@@ -193,10 +193,10 @@ fun WorkoutHistoryDialog(
 
             // Formatted date (HeatP style: EEEE, MMM d, yyyy)
             val formattedDateText = remember(title, date) {
-                date?.format(DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy"))
+                date?.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy"))
                     ?: runCatching {
                         val rawDate = if (title.startsWith("Workout on ")) title.removePrefix("Workout on ").trim() else title.trim()
-                        LocalDate.parse(rawDate).format(DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy"))
+                        LocalDate.parse(rawDate).format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy"))
                     }.getOrDefault(title)
             }
 

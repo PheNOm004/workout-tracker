@@ -109,6 +109,13 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
         }
     }
 
+    /** Ends a workout, or removes it when nothing was logged so it never counts as completed. True if it was removed. */
+    suspend fun endOrDiscardSession(sessionId: Long, endEpochMillis: Long): Boolean = db.withTransaction {
+        val empty = db.setLogDao().idsForSession(sessionId).isEmpty()
+        if (empty) deleteSession(sessionId) else endSession(sessionId, endEpochMillis)
+        empty
+    }
+
     /** Reopens a finished session so a forgotten exercise can be logged into it. */
     suspend fun reopenSession(sessionId: Long) {
         db.withTransaction {

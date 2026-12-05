@@ -706,9 +706,11 @@ class LogViewModel(
     ) {
         val trainingLean = _trainingLean.value
         val landingSummary = withContext(Dispatchers.Default) {
+            // Empty workouts already in the database are skipped too.
+            val loggedSessionIds = allSets.mapTo(hashSetOf()) { it.sessionId }
             val lastSession = sessions
                 .asSequence()
-                .filter { it.endEpochMillis != null }
+                .filter { it.endEpochMillis != null && it.id in loggedSessionIds }
                 .maxByOrNull { it.endEpochMillis!! }
             val summary = lastSession?.let { session ->
                 val sets = allSets.filter { it.sessionId == session.id }
@@ -886,7 +888,7 @@ class LogViewModel(
             val steps = _routineExercisesById.value.filterKeys { id -> group.any { it.id == id } }
             inferredRoutineLastDone(latestSessions, latestSetLogs, steps, exercisesById).entries
         }.associate { it.key to it.value }
-        _routineLastCompleted.value = (routineLastCompletedDates(latestSessions).entries + inferred.entries)
+        _routineLastCompleted.value = (routineLastCompletedDates(latestSetLogs.mapTo(hashSetOf()) { it.sessionId }.let { logged -> latestSessions.filter { it.id in logged } }).entries + inferred.entries)
             .groupBy({ it.key }, { it.value })
             .mapValues { (_, dates) -> dates.max() }
     }
@@ -898,9 +900,10 @@ class LogViewModel(
         dismissRest()
         viewModelScope.launch {
             val endedAt = System.currentTimeMillis()
-            repository.endSession(current.sessionId, endedAt)
-            latestSessions = latestSessions.map { session ->
-                if (session.id == current.sessionId) session.copy(endEpochMillis = endedAt) else session
+            latestSessions = if (repository.endOrDiscardSession(current.sessionId, endedAt)) {
+                latestSessions.filterNot { it.id == current.sessionId }
+            } else {
+                latestSessions.map { if (it.id == current.sessionId) it.copy(endEpochMillis = endedAt) else it }
             }
             refreshLandingSummary(allExercises, latestSetLogs, latestSessions)
             _sessionState.value = SessionUiState.NoActiveSession

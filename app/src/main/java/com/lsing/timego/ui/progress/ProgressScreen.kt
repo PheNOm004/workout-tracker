@@ -670,7 +670,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "${metric.date}",
+                            metric.date.format(METRIC_DATE_FORMATTER),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -716,7 +716,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
             },
         ) {
             Text(
-                "Removes the ${metric.date} entry from your metric history.",
+                "Removes the ${metric.date.format(METRIC_DATE_FORMATTER)} entry from your metric history.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -781,4 +781,5 @@ private fun AnimatedStrengthCurve(
     }
 }
 
-private val PR_DATE_FORMATTER = DateTimeFormatter.ofPattern("MMM d")
+private val METRIC_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM yyyy")
+private val PR_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM")
