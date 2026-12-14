@@ -69,4 +69,26 @@ class RestTimerTest {
         assertEquals(true, supportsBothSides("Standing Quad Stretch"))
         assertEquals(false, supportsBothSides("Plank"))
     }
+
+    @Test
+    fun `endAtMillis and chronometerBaseElapsed convert wall clock to elapsedRealtime`() {
+        assertEquals(121_000L, timer.endAtMillis)
+        assertEquals(550_000L, chronometerBaseElapsed(endAtMillis = 121_000L, nowWallMillis = 100_000L, nowElapsedMillis = 529_000L))
+    }
+
+    @Test
+    fun `shouldFireRestAlert deduplicates and rejects stale or premature alarms`() {
+        // On-time fire
+        assertEquals(true, shouldFireRestAlert(121_000L, 121_000L, 0L, 121_000L))
+        // Within 500ms tolerance
+        assertEquals(true, shouldFireRestAlert(121_000L, 121_000L, 0L, 120_600L))
+        // Already alerted for this endAtMillis (dedupe)
+        assertEquals(false, shouldFireRestAlert(121_000L, 121_000L, 121_000L, 121_000L))
+        // Stale alarm after +15s adjustment
+        assertEquals(false, shouldFireRestAlert(136_000L, 121_000L, 0L, 121_000L))
+        // Dismissed timer
+        assertEquals(false, shouldFireRestAlert(0L, 121_000L, 0L, 121_000L))
+        // Premature wakeup
+        assertEquals(false, shouldFireRestAlert(121_000L, 121_000L, 0L, 110_000L))
+    }
 }

@@ -1,0 +1,123 @@
+package com.lsing.timego.domain
+
+import com.lsing.timego.data.Exercise
+import com.lsing.timego.data.ExerciseCategory
+import com.lsing.timego.data.SetLog
+import com.lsing.timego.data.WorkoutSession
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.WeekFields
+
+/** Plate-colour region buckets used by home-screen widgets. */
+enum class WidgetPlateRegion(val label: String) {
+    CHEST("Chest"),
+    BACK("Back"),
+    SHOULDERS("Shoulders"),
+    LEGS("Legs"),
+    ARMS("Arms"),
+    CORE("Core"),
+}
+
+fun plateRegionForMuscleGroup(groupName: String): WidgetPlateRegion = when (groupName.uppercase()) {
+    "CHEST" -> WidgetPlateRegion.CHEST
+    "LATS", "UPPER_BACK", "LOWER_BACK", "TRAPS", "REAR_DELTS", "BACK" -> WidgetPlateRegion.BACK
+    "SHOULDERS", "FRONT_DELTS", "SIDE_DELTS" -> WidgetPlateRegion.SHOULDERS
+    "QUADS", "HAMSTRINGS", "GLUTES", "CALVES", "LEGS", "ADDUCTORS", "ABDUCTORS" -> WidgetPlateRegion.LEGS
+    "BICEPS", "TRICEPS", "FOREARMS", "ARMS" -> WidgetPlateRegion.ARMS
+    else -> WidgetPlateRegion.CORE
+}
+
+data class DayPlateSlot(
+    val date: LocalDate,
+    val dayLetter: String,
+    val isToday: Boolean,
+    val dominantRegion: WidgetPlateRegion?,
+)
+
+data class WeeklyStripSummary(
+    val days: List<DayPlateSlot>,
+    val sessionsThisWeek: Int,
+    val weekStreak: Int,
+)
+
+private val DAY_LETTERS = listOf("M", "T", "W", "T", "F", "S", "S")
+
+fun buildWeeklyStripSummary(
+    sessions: List<WorkoutSession>,
+    sets: List<SetLog>,
+    exercisesById: Map<Long, Exercise>,
+    today: LocalDate,
+): WeeklyStripSummary {
+    val monday = today.with(DayOfWeek.MONDAY)
+    val sessionsByDate = sessions.groupBy { it.date }
+    val setsBySessionId = sets.groupBy { it.sessionId }
+
+    val days = (0..6).map { offset ->
+        val date = monday.plusDays(offset.toLong())
+        val daySessions = sessionsByDate[date].orEmpty()
+        val dominant = if (daySessions.isEmpty()) {
+            null
+        } else {
+            val scores = mutableMapOf<WidgetPlateRegion, Double>()
+            for (session in daySessions) {
+                for (log in setsBySessionId[session.id].orEmpty()) {
+                    val exercise = exercisesById[log.exerciseId] ?: continue
+                    if (log.isWarmup || exercise.category == ExerciseCategory.WARMUP.name) continue
+                    if (exercise.category == ExerciseCategory.CARDIO.name) {
+                        scores[WidgetPlateRegion.CORE] = (scores[WidgetPlateRegion.CORE] ?: 0.0) + 0.5
+                        continue
+                    }
+                    for (group in exercise.muscleGroups) {
+                        val region = plateRegionForMuscleGroup(group)
+                        val weight = (exercise.muscleWeights[group] ?: 100) / 100.0
+                        scores[region] = (scores[region] ?: 0.0) + weight
+                    }
+                }
+            }
+            scores.maxByOrNull { it.value }?.key ?: WidgetPlateRegion.CORE
+        }
+        DayPlateSlot(
+            date = date,
+            dayLetter = DAY_LETTERS[offset],
+            isToday = date == today,
+            dominantRegion = dominant,
+        )
+    }
+
+    val sessionsThisWeek = days.count { it.dominantRegion != null }
+    val trainedWeeks = sessions.map { weekKey(it.date) }.toSet()
+    val currentWeek = weekKey(today)
+    var streak = 0
+    var cursor = if (currentWeek in trainedWeeks) today else today.minusWeeks(1)
+    while (weekKey(cursor) in trainedWeeks) {
+        streak += 1
+        cursor = cursor.minusWeeks(1)
+    }
+
+    return WeeklyStripSummary(
+        days = days,
+        sessionsThisWeek = sessionsThisWeek,
+        weekStreak = streak,
+    )
+}
+
+private fun weekKey(date: LocalDate): Int {
+    val wf = WeekFields.ISO
+    return date.get(wf.weekBasedYear()) * 100 + date.get(wf.weekOfWeekBasedYear())
+}
+
+/** Returns up to [limit] major muscle regions with the lowest 7-day load (preferring <= 0.25f). */
+fun freshMuscleRegionsSummary(
+    intensities: Map<String, Float>,
+    limit: Int = 2,
+): List<String> {
+    val maxByRegion = WidgetPlateRegion.entries.associateWith { 0f }.toMutableMap()
+    for ((group, value) in intensities) {
+        val region = plateRegionForMuscleGroup(group)
+        val current = maxByRegion[region] ?: 0f
+        if (value > current) maxByRegion[region] = value
+    }
+    val sorted = maxByRegion.entries.sortedBy { it.value }
+    val fresh = sorted.filter { it.value <= 0.25f }.map { it.key.label }
+    return (if (fresh.isNotEmpty()) fresh else sorted.map { it.key.label }).take(limit)
+}

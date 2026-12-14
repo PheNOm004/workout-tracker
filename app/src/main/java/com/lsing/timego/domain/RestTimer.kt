@@ -10,6 +10,26 @@ data class RestTimerState(val startedAtMillis: Long, val totalSeconds: Int)
 fun RestTimerState.remainingSeconds(nowMillis: Long): Int =
     totalSeconds - ((nowMillis - startedAtMillis) / 1000L).toInt()
 
+val RestTimerState.endAtMillis: Long
+    get() = startedAtMillis + totalSeconds * 1000L
+
+/** Converts a wall-clock [endAtMillis] into the SystemClock.elapsedRealtime() base required by RemoteViews.setChronometer. */
+fun chronometerBaseElapsed(endAtMillis: Long, nowWallMillis: Long, nowElapsedMillis: Long): Long =
+    nowElapsedMillis + (endAtMillis - nowWallMillis)
+
+/** True only when an end-of-rest alert should fire: matches the currently active timer end time,
+ *  has not already been delivered for this end time, and the clock has reached the target (within 500ms tolerance). */
+fun shouldFireRestAlert(
+    currentEndAtMillis: Long,
+    expectedEndAtMillis: Long,
+    alertedEndAtMillis: Long,
+    nowMillis: Long,
+): Boolean =
+    currentEndAtMillis > 0L &&
+        currentEndAtMillis == expectedEndAtMillis &&
+        alertedEndAtMillis != currentEndAtMillis &&
+        nowMillis >= currentEndAtMillis - 500L
+
 fun RestTimerState.adjusted(deltaSeconds: Int): RestTimerState =
     copy(totalSeconds = (totalSeconds + deltaSeconds).coerceAtLeast(MIN_REST_SECONDS))
 

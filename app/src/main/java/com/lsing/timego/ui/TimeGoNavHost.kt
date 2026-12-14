@@ -121,7 +121,10 @@ private val destinations = listOf(
 private const val EXIT_BACK_WINDOW_MILLIS = 2_000L
 
 @Composable
-fun TimeGoNavHost() {
+fun TimeGoNavHost(
+    requestedRoute: String? = null,
+    onConsumeRequestedRoute: () -> Unit = {},
+) {
     val context = LocalContext.current
     val profileRepository = remember { ProfileRepository(context.applicationContext) }
     // null until the saved profile has actually loaded. Defaulting to an empty TrainingProfile here made
@@ -149,6 +152,12 @@ fun TimeGoNavHost() {
     }
 
     var selectedRoute by rememberSaveable { mutableStateOf("log") }
+    LaunchedEffect(requestedRoute) {
+        if (requestedRoute != null) {
+            selectedRoute = requestedRoute
+            onConsumeRequestedRoute()
+        }
+    }
     BackHandler(enabled = selectedRoute != "log") { selectedRoute = "log" }
     // Registered before any screen's handler, so a deeper layer (e.g. Log's picker/session) always wins;
     // this only fires once the user is at the Log landing page. Two backs within 2s exit, like games.
@@ -175,6 +184,7 @@ fun TimeGoNavHost() {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
                 logViewModel.recheckSessionAutoClose()
+                logViewModel.onAppForegrounded()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

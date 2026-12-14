@@ -348,8 +348,7 @@ class LogViewModel(
     private var restAlertJob: kotlinx.coroutines.Job? = null
     private var autoCloseJob: kotlinx.coroutines.Job? = null
     private var restExerciseId: Long? = null
-    // ponytail: restores the countdown only; the end-of-rest buzz cannot fire while the process is dead (needs AlarmManager).
-    private val restPrefs = application.getSharedPreferences("rest_timer", android.content.Context.MODE_PRIVATE)
+    private var lastAdvancedEndAtMillis: Long = 0L
     private val _advanceToExercise = kotlinx.coroutines.flow.MutableSharedFlow<AdvanceRequest>(extraBufferCapacity = 1)
     val advanceToExercise: kotlinx.coroutines.flow.SharedFlow<AdvanceRequest> = _advanceToExercise
 
@@ -368,9 +367,15 @@ class LogViewModel(
     val setLoggedPulse: StateFlow<SetLoggedPulse?> = _setLoggedPulse.asStateFlow()
 
     init {
-        com.lsing.timego.domain.restorableRest(restPrefs.getLong("startedAt", 0L), restPrefs.getInt("total", 0), System.currentTimeMillis())?.let {
-            restExerciseId = restPrefs.getLong("exerciseId", -1L).takeIf { id -> id >= 0 }
-            setRest(it)
+        RestTimerPrefs.read(getApplication())?.let { saved ->
+            com.lsing.timego.domain.restorableRest(
+                saved.state.startedAtMillis,
+                saved.state.totalSeconds,
+                System.currentTimeMillis(),
+            )?.let { restored ->
+                restExerciseId = saved.exerciseId
+                setRest(restored)
+            }
         }
         viewModelScope.launch {
             repository.seedMissingExercises(SEED_EXERCISES)
@@ -1043,19 +1048,85 @@ class LogViewModel(
     }
 
     private fun setRest(state: com.lsing.timego.domain.RestTimerState?) {
+        val app = getApplication<Application>()
         restAlertJob?.cancel()
-        RestAlert.cancel(getApplication())
-        if (state == null) _rpePromptSetId.value = null
+        if (state == null) {
+            RestTimerPrefs.clear(app)
+            RestAlert.cancelAll(app)
+            _rpePromptSetId.value = null
+            _restTimer.value = null
+            com.lsing.timego.widget.TimeGoWidgets.refreshRestWidgets(app)
+            return
+        }
+
+        val exercise = restExerciseId?.let { id -> allExercises.firstOrNull { it.id == id } }
+        val exerciseName = exercise?.name
+        val setLabel = restExerciseId?.let { id ->
+            val done = _activeSessionSetsByExercise.value[id].orEmpty().count { !it.isWarmup }
+            val prescribed = exerciseName?.let { activePrescriptions.value[it]?.sets }
+            if (done <= 0) null else if (prescribed != null) "Set $done/$prescribed" else "Set $done"
+        }
+
         _restTimer.value = state
-        restPrefs.edit().apply {
-            if (state == null) clear()
-            else putLong("startedAt", state.startedAtMillis).putInt("total", state.totalSeconds).putLong("exerciseId", restExerciseId ?: -1L)
-        }.apply()
-        if (state != null) {
+        RestTimerPrefs.write(app, state, restExerciseId, exerciseName, setLabel)
+
+        val endAt = with(com.lsing.timego.domain.RestTimerState::class) { state.startedAtMillis + state.totalSeconds * 1000L }
+        val remainingMillis = endAt - System.currentTimeMillis()
+        if (remainingMillis > 0L) {
+            RestAlert.schedule(app, state, exerciseName, setLabel)
             restAlertJob = viewModelScope.launch {
-                val remainingMillis = state.totalSeconds * 1000L - (System.currentTimeMillis() - state.startedAtMillis)
-                kotlinx.coroutines.delay(remainingMillis.coerceAtLeast(0L))
-                RestAlert.finished(getApplication())
+                kotlinx.coroutines.delay(remainingMillis)
+                RestAlert.claimAndDeliverFinished(app, endAt)
+                if (lastAdvancedEndAtMillis != endAt) {
+                    lastAdvancedEndAtMillis = endAt
+                    emitAdvanceAfterRest(userInitiated = false)
+                }
+            }
+        } else {
+            RestAlert.cancelAll(app)
+            RestAlert.claimAndDeliverFinished(app, endAt)
+            if (lastAdvancedEndAtMillis != endAt) {
+                lastAdvancedEndAtMillis = endAt
+                emitAdvanceAfterRest(userInitiated = false)
+            }
+        }
+        com.lsing.timego.widget.TimeGoWidgets.refreshRestWidgets(app)
+    }
+
+    /** Syncs rest state when returning to the app (clears finished notifications and picks up lock-screen/widget +15s or Skip). */
+    fun onAppForegrounded() {
+        val app = getApplication<Application>()
+        RestAlert.cancelFinishedNotification(app)
+        val saved = RestTimerPrefs.read(app)
+        if (saved == null) {
+            if (_restTimer.value != null) {
+                restAlertJob?.cancel()
+                _rpePromptSetId.value = null
+                _restTimer.value = null
+            }
+            return
+        }
+        val now = System.currentTimeMillis()
+        val endAt = saved.state.startedAtMillis + saved.state.totalSeconds * 1000L
+        if (saved.state != _restTimer.value) {
+            restAlertJob?.cancel()
+            restExerciseId = saved.exerciseId
+            _restTimer.value = saved.state
+            if (endAt > now) {
+                restAlertJob = viewModelScope.launch {
+                    kotlinx.coroutines.delay(endAt - now)
+                    RestAlert.claimAndDeliverFinished(app, endAt)
+                    if (lastAdvancedEndAtMillis != endAt) {
+                        lastAdvancedEndAtMillis = endAt
+                        emitAdvanceAfterRest(userInitiated = false)
+                    }
+                }
+            }
+        }
+        if (endAt <= now && saved.alertedEndAt == endAt) {
+            RestAlert.cancelOngoingNotification(app)
+            if (lastAdvancedEndAtMillis != endAt) {
+                lastAdvancedEndAtMillis = endAt
                 emitAdvanceAfterRest(userInitiated = false)
             }
         }

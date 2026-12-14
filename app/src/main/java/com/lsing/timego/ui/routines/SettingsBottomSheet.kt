@@ -125,6 +125,45 @@ fun SettingsBottomSheet(
                     minusDescription = "Decrease rest time",
                     plusDescription = "Increase rest time",
                 )
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                    var exactAllowed by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf(com.lsing.timego.ui.log.RestAlert.canScheduleExactAlarms(context))
+                    }
+                    androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
+                        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                                exactAllowed = com.lsing.timego.ui.log.RestAlert.canScheduleExactAlarms(context)
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+                    SettingsDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { context.startActivity(com.lsing.timego.ui.log.RestAlert.exactAlarmSettingsIntent(context)) }
+                            .padding(vertical = Spacing.Small),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Exact rest alerts", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                if (exactAllowed) "Fires on time even when screen is off" else "Tap to allow Alarms & reminders for reliable lock-screen alerts",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            if (exactAllowed) "On" else "Allow",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (exactAllowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
                 SettingsDivider()
                 SettingSwitch(
                     label = "Adaptive rest",
