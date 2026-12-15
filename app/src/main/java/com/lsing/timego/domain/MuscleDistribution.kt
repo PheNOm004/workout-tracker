@@ -275,12 +275,12 @@ fun muscleGroupSetSummaryForTimeframe(
         val date = sessionDateById[log.sessionId] ?: continue
         if (date.isBefore(since)) continue
 
-        val volume = log.weightKg * log.reps
+        val score = estimatedOneRepMax(log.weightKg, log.reps)
         for (group in exercise.muscleGroups) {
             val acc = byGroup.getOrPut(group) { Acc() }
             acc.setCount++
-            if (volume > acc.bestVolume) {
-                acc.bestVolume = volume
+            if (score > acc.bestVolume) {
+                acc.bestVolume = score
                 acc.bestWeightKg = log.weightKg
                 acc.bestReps = log.reps
             }

@@ -9,6 +9,20 @@ import java.time.LocalDate
 
 class RoutineScheduleTest {
     @Test
+    fun `routinesForActiveProgram scopes to custom, selected program, or calisthenics tier`() {
+        val custom = Routine(id = 1, name = "Custom", programId = null)
+        val push = Routine(id = 2, name = "Push", programId = "ppl")
+        val upperA = Routine(id = 3, name = "Upper A", programId = "upper_lower")
+        val calBeg = Routine(id = 4, name = "Cal Beg", programId = "calisthenics_progression", tier = "BEGINNER")
+        val calAdv = Routine(id = 5, name = "Cal Adv", programId = "calisthenics_progression", tier = "ADVANCED")
+        val all = listOf(custom, push, upperA, calBeg, calAdv)
+
+        assertEquals(listOf(custom), routinesForActiveProgram(all, null, "BEGINNER"))
+        assertEquals(listOf(upperA), routinesForActiveProgram(all, "upper_lower", "BEGINNER"))
+        assertEquals(listOf(calAdv), routinesForActiveProgram(all, "calisthenics_progression", "ADVANCED"))
+    }
+
+    @Test
     fun `routinesForToday returns only routines scheduled for the given day`() {
         val pushDay = Routine(id = 1, name = "Push Day", daysOfWeek = listOf("WEDNESDAY", "SATURDAY"))
         val legDay = Routine(id = 2, name = "Leg Day", daysOfWeek = listOf("MONDAY"))

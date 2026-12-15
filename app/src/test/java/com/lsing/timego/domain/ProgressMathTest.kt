@@ -10,6 +10,28 @@ class ProgressMathTest {
     @Test
     fun `estimatedOneRepMax uses the Epley formula`() {
         assertEquals(70.0, estimatedOneRepMax(weightKg = 60.0, reps = 5), 0.001)
+        assertEquals(100.0, estimatedOneRepMax(weightKg = 100.0, reps = 1), 0.001)
+        assertEquals(0.0, estimatedOneRepMax(weightKg = 100.0, reps = 0), 0.001)
+    }
+
+    @Test
+    fun `rpeAdjustedOneRepMax adds RIR when RPE is 5 to 10`() {
+        // 100kg x 5 @ RPE 7 -> 3 RIR -> 8 effective reps -> 100 * (1 + 8/30) = 126.67
+        assertEquals(100.0 * (1 + 8 / 30.0), rpeAdjustedOneRepMax(100.0, 5, 7), 0.001)
+        // RPE 10 -> 0 RIR
+        assertEquals(100.0 * (1 + 5 / 30.0), rpeAdjustedOneRepMax(100.0, 5, 10), 0.001)
+        // null RPE -> 0 RIR
+        assertEquals(100.0 * (1 + 5 / 30.0), rpeAdjustedOneRepMax(100.0, 5, null), 0.001)
+    }
+
+    @Test
+    fun `repsToBeatOneRepMax finds smallest rep count beating best e1RM`() {
+        // Best e1RM = 100 * (1 + 5/30) = 116.67; at 100kg, 6 reps = 120.0 > 116.67
+        assertEquals(6, repsToBeatOneRepMax(weightKg = 100.0, bestOneRepMaxKg = 116.67))
+        // Weight already above best -> 1 rep beats it
+        assertEquals(1, repsToBeatOneRepMax(weightKg = 120.0, bestOneRepMaxKg = 116.67))
+        // Impossible within 30 reps -> null
+        assertEquals(null, repsToBeatOneRepMax(weightKg = 20.0, bestOneRepMaxKg = 200.0))
     }
 
     @Test

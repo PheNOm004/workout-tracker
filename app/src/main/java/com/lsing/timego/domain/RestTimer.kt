@@ -33,6 +33,19 @@ fun shouldFireRestAlert(
 fun RestTimerState.adjusted(deltaSeconds: Int): RestTimerState =
     copy(totalSeconds = (totalSeconds + deltaSeconds).coerceAtLeast(MIN_REST_SECONDS))
 
+/** Extends the rest timer by [deltaSeconds]. If the rest has already run out and [deltaSeconds] is positive,
+ *  starts a fresh countdown from [nowMillis] so it doesn't stay in the past and re-fire immediately. */
+fun RestTimerState.extendedBy(deltaSeconds: Int, nowMillis: Long): RestTimerState =
+    if (deltaSeconds > 0 && endAtMillis <= nowMillis) {
+        RestTimerState(startedAtMillis = nowMillis, totalSeconds = deltaSeconds.coerceAtLeast(MIN_REST_SECONDS))
+    } else {
+        adjusted(deltaSeconds)
+    }
+
+/** True when the rest period has elapsed or its completion alert has already been claimed. */
+fun isRestOver(endAtMillis: Long, alertedEndAtMillis: Long, nowMillis: Long): Boolean =
+    endAtMillis > 0L && (nowMillis >= endAtMillis || alertedEndAtMillis == endAtMillis)
+
 /** A rest saved before the process died, only while it still has time left: a finished one would buzz on launch.
  *  A start in the future means the clock moved, so it is dropped. */
 fun restorableRest(startedAtMillis: Long, totalSeconds: Int, nowMillis: Long): RestTimerState? =

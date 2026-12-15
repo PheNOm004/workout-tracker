@@ -138,21 +138,35 @@ object WidgetBitmapRenderer {
             color = Color.parseColor(if (darkTheme) "#1FF0F2F4" else "#1C14161A")
         }
         val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val seamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f
+            strokeJoin = Paint.Join.ROUND
+            color = Color.parseColor(if (darkTheme) "#14181E" else "#DDE2E8")
+        }
 
         for (shape in shapes) {
-            when {
-                shape.isOutline -> {
-                    canvas.drawPath(shape.path, outlineFill)
-                    canvas.drawPath(shape.path, outlineStroke)
-                }
-                shape.muscleGroup != null && shape.muscleGroup.name in activeGroups -> {
-                    val base = plateColorInt(plateRegionForMuscleGroup(shape.muscleGroup.name), darkTheme)
-                    activePaint.color = Color.argb(200, Color.red(base), Color.green(base), Color.blue(base))
-                    canvas.drawPath(shape.path, activePaint)
-                }
-                else -> canvas.drawPath(shape.path, neutralPaint)
+            if (shape.isOutline) {
+                canvas.drawPath(shape.path, outlineFill)
+                canvas.drawPath(shape.path, outlineStroke)
             }
         }
+        canvas.save()
+        shapes.firstOrNull { it.isOutline }?.let { canvas.clipPath(it.path) }
+        for (shape in shapes) {
+            if (shape.isOutline) continue
+            if (shape.muscleGroup != null && shape.muscleGroup.name in activeGroups) {
+                val base = plateColorInt(plateRegionForMuscleGroup(shape.muscleGroup.name), darkTheme)
+                activePaint.color = Color.argb(200, Color.red(base), Color.green(base), Color.blue(base))
+                canvas.drawPath(shape.path, activePaint)
+            } else {
+                canvas.drawPath(shape.path, neutralPaint)
+            }
+            if (shape.muscleGroup != null) {
+                canvas.drawPath(shape.path, seamPaint)
+            }
+        }
+        canvas.restore()
         canvas.restore()
 
         val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

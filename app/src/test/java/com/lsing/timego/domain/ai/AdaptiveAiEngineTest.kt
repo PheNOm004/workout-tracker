@@ -38,7 +38,22 @@ class AdaptiveAiEngineTest {
         val suggestion = suggester.suggestNext(history, emptyList(), weightIncrementKg = 2.5, repRange = repRange)
         assertNotNull(suggestion)
         assertEquals(52.5, suggestion!!.weightKg, 0.01)
+        assertEquals(8, suggestion.reps)
         assertEquals(PlateauStatus.PROGRESSING, suggestion.plateauStatus)
+    }
+
+    @Test
+    fun testAdaptiveOverloadSuggester_calisthenicsPartialHoldsInsteadOfAddingWeight() {
+        val suggester = AdaptiveOverloadSuggester()
+        val history = listOf(
+            SetPerformance(weightKg = 75.0, reps = 15, targetReps = 15, rpe = 8)
+        )
+        val repRange = RepRange(floor = 10, ceiling = 15)
+
+        val suggestion = suggester.suggestNext(history, emptyList(), weightIncrementKg = null, repRange = repRange)
+        assertNotNull(suggestion)
+        assertEquals(75.0, suggestion!!.weightKg, 0.01)
+        assertEquals(15, suggestion.reps)
     }
 
     @Test

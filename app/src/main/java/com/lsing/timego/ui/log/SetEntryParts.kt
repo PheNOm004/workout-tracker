@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,10 +50,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.lsing.timego.data.SetLog
+import com.lsing.timego.domain.PlateLoad
+import com.lsing.timego.domain.WarmupStep
 import com.lsing.timego.ui.theme.Hairline
 import com.lsing.timego.ui.theme.LedgerFigureValue
+import com.lsing.timego.ui.theme.OnPlateGreen
 import com.lsing.timego.ui.theme.PlateBlue
 import com.lsing.timego.ui.theme.PlateGreen
+import com.lsing.timego.ui.theme.PlateRed
 import com.lsing.timego.ui.theme.PlateYellow
 
 /** Which number the stepper strip is adjusting. */
@@ -377,6 +385,136 @@ fun RpeSlider(value: Int?, defaultValue: Int, onValueChange: (Int) -> Unit, onCl
                 inactiveTickColor = MaterialTheme.colorScheme.outline,
             ),
             modifier = Modifier.semantics { contentDescription = "RPE" },
+        )
+    }
+}
+
+private fun formatPlateKg(value: Double): String = "%.2f".format(value).trimEnd('0').trimEnd('.')
+
+/** Compact IPF-coloured per-side plate breakdown with a tappable bar-weight pill. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PlateLoadStrip(
+    load: PlateLoad,
+    onCycleBarWeight: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(1.dp, Hairline, RoundedCornerShape(8.dp))
+                .clickable(onClickLabel = "Change bar weight", onClick = onCycleBarWeight)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            Text(
+                "${formatPlateKg(load.barWeightKg)}kg bar",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        if (load.platesPerSide.isEmpty()) {
+            Text(
+                "Bar only",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            load.platesPerSide.forEach { plate ->
+                val (bg, fg, bordered) = when {
+                    plate >= 25.0 -> Triple(PlateRed, Color.White, false)
+                    plate >= 20.0 -> Triple(PlateBlue, Color.White, false)
+                    plate >= 15.0 -> Triple(PlateYellow, Color(0xFF14161A), false)
+                    plate >= 10.0 -> Triple(PlateGreen, OnPlateGreen, false)
+                    else -> Triple(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, true)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(bg)
+                        .then(if (bordered) Modifier.border(1.dp, Hairline, RoundedCornerShape(6.dp)) else Modifier)
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        formatPlateKg(plate),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = fg,
+                    )
+                }
+            }
+            Text(
+                "/ side" + if (load.remainderKg >= 0.05) " · ≈ ${formatPlateKg(load.achievedTotalKg)}kg" else "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Tappable warm-up ramp chips; tapping an unlogged step logs it as a warm-up set. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WarmupRampTray(
+    steps: List<WarmupStep>,
+    loggedWarmups: List<SetLog>,
+    displayKg: (Double) -> Double,
+    onLogWarmup: (WarmupStep) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        steps.forEach { step ->
+            val logged = loggedWarmups.any {
+                kotlin.math.abs(it.weightKg - step.weightKg) < 0.1 && it.reps == step.reps
+            }
+            FilterChip(
+                selected = logged,
+                onClick = { if (!logged) onLogWarmup(step) },
+                leadingIcon = if (logged) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                } else null,
+                label = {
+                    Text("${formatPlateKg(displayKg(step.weightKg))}kg × ${step.reps}")
+                },
+                modifier = Modifier.semantics {
+                    contentDescription = "${step.percentLabel} warm-up, ${formatPlateKg(displayKg(step.weightKg))} kg for ${step.reps} reps"
+                },
+            )
+        }
+    }
+}
+
+/** Live PR badge shown while logging a strength set. */
+@Composable
+fun LivePrBadge(
+    isNewPr: Boolean,
+    repsNeeded: Int?,
+    modifier: Modifier = Modifier,
+) {
+    if (!isNewPr && repsNeeded == null) return
+    val bg = if (isNewPr) PlateGreen else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fg = if (isNewPr) OnPlateGreen else MaterialTheme.colorScheme.onSurfaceVariant
+    val label = if (isNewPr) "★ NEW PR" else "PR target: ${repsNeeded}+ reps"
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .then(if (!isNewPr) Modifier.border(1.dp, Hairline, RoundedCornerShape(8.dp)) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = fg,
         )
     }
 }

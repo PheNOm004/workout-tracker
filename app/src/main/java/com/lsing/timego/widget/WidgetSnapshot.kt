@@ -1,6 +1,7 @@
 package com.lsing.timego.widget
 
 import android.content.Context
+import com.lsing.timego.data.SettingsRepository
 import com.lsing.timego.data.TimeGoDatabase
 import com.lsing.timego.domain.ProgressTimeframe
 import com.lsing.timego.domain.WeeklyStripSummary
@@ -9,13 +10,17 @@ import com.lsing.timego.domain.buildWeeklyStripSummary
 import com.lsing.timego.domain.flexibleRoutines
 import com.lsing.timego.domain.formatDaysSince
 import com.lsing.timego.domain.freshMuscleRegionsSummary
+import com.lsing.timego.domain.inferredRoutineLastDone
 import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
 import com.lsing.timego.domain.muscleDistributionForTimeframe
 import com.lsing.timego.domain.nextFlexibleRoutineByRecovery
 import com.lsing.timego.domain.plateRegionForMuscleGroup
+import com.lsing.timego.domain.primaryMuscleGroups
 import com.lsing.timego.domain.routineLastCompletedDates
+import com.lsing.timego.domain.routinesForActiveProgram
 import com.lsing.timego.domain.routinesForToday
 import com.lsing.timego.ui.log.RestTimerPrefs
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
 data class WidgetSnapshot(
@@ -45,24 +50,36 @@ object WidgetSnapshotLoader {
         val today = LocalDate.now()
         val activeRest = RestTimerPrefs.read(context)
 
-        val routineLastDone = routineLastCompletedDates(sessions)
+        val settings = SettingsRepository(context.applicationContext)
+        val activeProgramId = settings.activeProgramId.first()
+        val calisthenicsTier = settings.calisthenicsTier.first()
+        val scopedRoutines = routinesForActiveProgram(routines, activeProgramId, calisthenicsTier.name)
+
         val routineExercisesMap = routineExercises.groupBy { it.routineId }
             .mapValues { (_, list) -> list.mapNotNull { exercisesById[it.exerciseId] } }
         val routinePrimaryGroups = routineExercisesMap.mapValues { (_, list) ->
-            list.flatMap { it.muscleGroups }.toSet()
+            list.flatMapTo(mutableSetOf()) { primaryMuscleGroups(it) }
+        }
+        val scopedSteps = routineExercisesMap.filterKeys { id -> scopedRoutines.any { it.id == id } }
+        val inferred = inferredRoutineLastDone(sessions, sets, scopedSteps, exercisesById)
+        val routineLastDone = buildMap {
+            putAll(inferred)
+            routineLastCompletedDates(sessions).forEach { (id, date) ->
+                merge(id, date) { a, b -> maxOf(a, b) }
+            }
         }
         val sessionDateById = sessions.associate { it.id to it.date }
         val lastWorked = lastWorkedDatesByMuscleGroup(sets, exercisesById, sessionDateById)
 
-        val nextRoutine = routinesForToday(routines, today.dayOfWeek).firstOrNull()
+        val nextRoutine = routinesForToday(scopedRoutines, today.dayOfWeek).firstOrNull()
             ?: nextFlexibleRoutineByRecovery(
-                flexibleRoutines = flexibleRoutines(routines),
+                flexibleRoutines = flexibleRoutines(scopedRoutines),
                 routinePrimaryGroups = routinePrimaryGroups,
                 lastWorkedByGroup = lastWorked,
                 routineLastCompleted = routineLastDone,
                 today = today,
             )
-            ?: routines.firstOrNull()
+            ?: scopedRoutines.firstOrNull()
 
         val nextRoutineRegions = nextRoutine?.let { routine ->
             routinePrimaryGroups[routine.id].orEmpty()

@@ -19,6 +19,7 @@ class SeedExercisesTest {
         "Straddle L-Sit Hold", "Arch Body Hold", "Iron Cross Hold", "Inverted Cross Hold",
         "Maltese Hold", "Victorian Cross on Rings", "RTO Support Hold", "German Hang Hold",
         "Inverted Hang Hold", "Towel Grip Dead Hang",
+        "Isometric Bicep Hold", "Towel Grip Pull-Up Hang", "Captains of Crush Hold",
     )
 
     @Test

@@ -91,4 +91,18 @@ class RestTimerTest {
         // Premature wakeup
         assertEquals(false, shouldFireRestAlert(121_000L, 121_000L, 0L, 110_000L))
     }
+
+    @Test
+    fun `isRestOver returns true when alertedEndAt matches even if now is slightly early`() {
+        assertEquals(true, isRestOver(endAtMillis = 121_000L, alertedEndAtMillis = 121_000L, nowMillis = 120_600L))
+        assertEquals(false, isRestOver(endAtMillis = 121_000L, alertedEndAtMillis = 0L, nowMillis = 120_600L))
+    }
+
+    @Test
+    fun `extendedBy starts fresh countdown when rest is already over`() {
+        val over = RestTimerState(startedAtMillis = 1_000L, totalSeconds = 60)
+        val extended = over.extendedBy(15, nowMillis = 80_000L)
+        assertEquals(80_000L, extended.startedAtMillis)
+        assertEquals(15, extended.totalSeconds)
+    }
 }

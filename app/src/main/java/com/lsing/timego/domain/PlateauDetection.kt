@@ -33,5 +33,5 @@ fun classifyPlateauStatus(recentValues: List<Double>, hitTargetFlags: List<Boole
     val firstHalfAverage = window.take(halfSize).average()
     val secondHalfAverage = window.takeLast(halfSize).average()
     val trendingUp = secondHalfAverage > firstHalfAverage
-    return if (window.last() >= precedingAverage || trendingUp) PlateauStatus.PROGRESSING else PlateauStatus.PLATEAUING
+    return if (window.last() > precedingAverage || trendingUp) PlateauStatus.PROGRESSING else PlateauStatus.PLATEAUING
 }

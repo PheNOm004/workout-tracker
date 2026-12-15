@@ -106,7 +106,7 @@ private fun weekKey(date: LocalDate): Int {
     return date.get(wf.weekBasedYear()) * 100 + date.get(wf.weekOfWeekBasedYear())
 }
 
-/** Returns up to [limit] major muscle regions with the lowest 7-day load (preferring <= 0.25f). */
+/** Returns up to [limit] major muscle regions with the lowest 7-day load (preferring <= 0.5f, i.e. <=25% raw share). */
 fun freshMuscleRegionsSummary(
     intensities: Map<String, Float>,
     limit: Int = 2,
@@ -118,6 +118,6 @@ fun freshMuscleRegionsSummary(
         if (value > current) maxByRegion[region] = value
     }
     val sorted = maxByRegion.entries.sortedBy { it.value }
-    val fresh = sorted.filter { it.value <= 0.25f }.map { it.key.label }
+    val fresh = sorted.filter { it.value <= 0.5f }.map { it.key.label }
     return (if (fresh.isNotEmpty()) fresh else sorted.map { it.key.label }).take(limit)
 }

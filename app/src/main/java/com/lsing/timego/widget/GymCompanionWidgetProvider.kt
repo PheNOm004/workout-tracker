@@ -14,6 +14,7 @@ import com.lsing.timego.MainActivity
 import com.lsing.timego.R
 import com.lsing.timego.domain.chronometerBaseElapsed
 import com.lsing.timego.domain.endAtMillis
+import com.lsing.timego.domain.isRestOver
 import com.lsing.timego.ui.log.RestAlarmReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +78,7 @@ class GymCompanionWidgetProvider : AppWidgetProvider() {
 
                 val nowWall = System.currentTimeMillis()
                 val endAt = rest.state.endAtMillis
-                val isOver = nowWall >= endAt
+                val isOver = isRestOver(endAt, rest.alertedEndAt, nowWall)
 
                 views.setInt(
                     R.id.gym_rest_eyebrow,

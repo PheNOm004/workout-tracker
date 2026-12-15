@@ -2824,7 +2824,7 @@
       "key": "timego.seed.v1.hyperextension",
       "name": "Hyperextension",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "LOWER_BACK",
@@ -2866,7 +2866,7 @@
       "key": "timego.seed.v1.reverse-hyperextension",
       "name": "Reverse Hyperextension",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "GLUTES",
@@ -3887,7 +3887,7 @@
       "key": "timego.seed.v1.serratus-wall-slide",
       "name": "Serratus Wall Slide",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "UPPER_BACK",
@@ -6341,7 +6341,7 @@
       "key": "timego.seed.v1.bench-dip",
       "name": "Bench Dip",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "TRICEPS",
@@ -7031,8 +7031,8 @@
       "key": "timego.seed.v1.isometric-bicep-hold",
       "name": "Isometric Bicep Hold",
       "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
+      "category": "CALISTHENICS",
+      "loggingType": "HOLD",
       "muscleGroups": [
         "BICEPS",
         "FOREARMS"
@@ -7833,7 +7833,7 @@
       "key": "timego.seed.v1.step-down",
       "name": "Step-Down",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "QUADS",
@@ -8100,7 +8100,7 @@
       "key": "timego.seed.v1.frog-pump",
       "name": "Frog Pump",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "GLUTES",
@@ -10540,8 +10540,8 @@
       "key": "timego.seed.v1.towel-grip-pull-up-hang",
       "name": "Towel Grip Pull-Up Hang",
       "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
+      "category": "CALISTHENICS",
+      "loggingType": "HOLD",
       "muscleGroups": [
         "FOREARMS",
         "LATS"
@@ -10567,8 +10567,8 @@
       "key": "timego.seed.v1.captains-of-crush-hold",
       "name": "Captains of Crush Hold",
       "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
+      "category": "CALISTHENICS",
+      "loggingType": "HOLD",
       "muscleGroups": [
         "FOREARMS"
       ],
@@ -21947,7 +21947,7 @@
       "key": "timego.seed.v1.ghd-back-extension",
       "name": "GHD Back Extension",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "HAMSTRINGS",
@@ -21976,7 +21976,7 @@
       "key": "timego.seed.v1.ghd-sit-up",
       "name": "GHD Sit-Up",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "ABS",
@@ -22058,7 +22058,7 @@
       "key": "timego.seed.v1.patrick-step-up",
       "name": "Patrick Step-Up",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "QUADS",
@@ -22091,7 +22091,7 @@
       "key": "timego.seed.v1.poliquin-step-up",
       "name": "Poliquin Step-Up",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "QUADS",
@@ -22122,7 +22122,7 @@
       "key": "timego.seed.v1.peterson-step-up",
       "name": "Peterson Step-Up",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "QUADS",
@@ -22943,7 +22943,7 @@
       "key": "timego.seed.v1.ghd-hip-extension",
       "name": "GHD Hip Extension",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "GLUTES",
@@ -25779,7 +25779,7 @@
       "key": "timego.seed.v1.captain-s-chair-leg-raise",
       "name": "Captain's Chair Leg Raise",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "ABS",
@@ -25983,7 +25983,7 @@
       "key": "timego.seed.v1.roman-chair-side-crunch",
       "name": "Roman Chair Side Crunch",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "OBLIQUES"

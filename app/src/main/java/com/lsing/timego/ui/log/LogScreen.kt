@@ -163,6 +163,7 @@ import com.lsing.timego.ui.common.timeframeLabel
 import com.lsing.timego.ui.theme.LedgerFigureValue
 import com.lsing.timego.ui.theme.PlateBlue
 import com.lsing.timego.ui.theme.PlateGreen
+import com.lsing.timego.ui.theme.PlateYellow
 import com.lsing.timego.ui.theme.Spacing
 import com.lsing.timego.ui.exercise.ExerciseDetailSheet
 import com.lsing.timego.ui.exercise.buildExerciseDetail
@@ -298,6 +299,8 @@ private data class LogExtras(
     val asymmetries: Map<Long, com.lsing.timego.domain.AsymmetryInsight> = emptyMap(),
     val holdModifiers: Map<Long, com.lsing.timego.domain.LeverageModifier?> = emptyMap(),
     val onHoldModifierChange: ((Long, com.lsing.timego.domain.LeverageModifier?) -> Unit)? = null,
+    val bestOneRepMaxByExercise: Map<Long, Double> = emptyMap(),
+    val systemicFatigue: com.lsing.timego.domain.SystemicFatigueSignal? = null,
 )
 private val LocalLogExtras = androidx.compose.runtime.compositionLocalOf { LogExtras() }
 private const val EXPAND_FOLLOW_NANOS = 1_000_000_000L
@@ -332,7 +335,9 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val nextSides by viewModel.nextSide.collectAsStateWithLifecycle()
     val asymmetries by viewModel.asymmetryByExerciseId.collectAsStateWithLifecycle()
     val holdModifiers by viewModel.holdModifiers.collectAsStateWithLifecycle()
-    val logExtras = LogExtras(routineNotes, draftSetNotes, viewModel::setDraftSetNote, nextSides, viewModel::toggleNextSide, asymmetries, holdModifiers, viewModel::setHoldModifier)
+    val bestOneRepMaxByExercise by viewModel.bestOneRepMaxByExercise.collectAsStateWithLifecycle()
+    val systemicFatigue by viewModel.systemicFatigue.collectAsStateWithLifecycle()
+    val logExtras = LogExtras(routineNotes, draftSetNotes, viewModel::setDraftSetNote, nextSides, viewModel::toggleNextSide, asymmetries, holdModifiers, viewModel::setHoldModifier, bestOneRepMaxByExercise, systemicFatigue)
     var peekingLanding by rememberSaveable { mutableStateOf(false) }
     var expandedExerciseIds by rememberSaveable { mutableStateOf(listOf<Long>()) }
     var librarySearchQuery by rememberSaveable { mutableStateOf("") }
@@ -671,6 +676,25 @@ private fun LogLandingContent(
             }
         } else {
             // HERO: Today's Workout Command Center
+            val fatigue = LocalLogExtras.current.systemicFatigue
+            var fatigueDismissed by rememberSaveable { mutableStateOf(false) }
+            if (fatigue != null && !fatigueDismissed) {
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.Medium),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(fatigue.headline, style = MaterialTheme.typography.titleSmall, color = PlateYellow)
+                            Text(fatigue.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { fatigueDismissed = true }) { Text("Dismiss") }
+                    }
+                }
+            }
             SectionHeader("Today's Workout", topPadding = Spacing.ExtraSmall)
             if (activeRoutine != null) {
                 val isScheduledToday = activeRoutine.id == todaysScheduledRoutine?.id
@@ -1988,10 +2012,39 @@ private fun StrengthLogRow(
                 modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
                 verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
             ) {
+                val allPrescribedDone = prescription != null && workingDone >= prescription.sets
                 SetTimeline(done = workingDone, planned = prescription?.sets)
+                if (allPrescribedDone && prescription != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(PlateGreen)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            "✓ All ${prescription.sets} sets done",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = com.lsing.timego.ui.theme.OnPlateGreen,
+                        )
+                    }
+                }
+                val bestE1rm = extras.bestOneRepMaxByExercise[exerciseId]
+                if (!isBodyweight && bestE1rm != null && shownKg != null && !isWarmup) {
+                    val evalStoredKg = com.lsing.timego.domain.combinedEntryToStored(shownKg, combined)
+                    val evalReps = reps ?: (if (useTarget) suggestion?.reps else null)
+                    val isNewPr = evalReps != null && com.lsing.timego.domain.estimatedOneRepMax(evalStoredKg, evalReps) > bestE1rm + 0.05
+                    val repsNeeded = if (isNewPr) null else com.lsing.timego.domain.repsToBeatOneRepMax(evalStoredKg, bestE1rm)
+                    if (isNewPr || repsNeeded != null) {
+                        LivePrBadge(isNewPr = isNewPr, repsNeeded = repsNeeded)
+                    }
+                }
                 var selectedField by rememberSaveable(exerciseName) { mutableStateOf(EntryField.WEIGHT) }
                 val tileCaption = listOfNotNull(weightCaption, suggestion?.let { "target ${it.reps}" } ?: prescription?.let { "target ${it.repMin}-${it.repMax}" })
                     .joinToString("  \u00b7  ").ifEmpty { if (suggestion == null && prescription == null) "No history yet, enter your first set" else null }
+                var barWeightKg by rememberSaveable(exerciseName) {
+                    mutableStateOf(com.lsing.timego.domain.defaultBarWeightKg(exerciseName))
+                }
+                val isBarbell = !isBodyweight && !combined && com.lsing.timego.domain.isBarbellExercise(exerciseName)
                 SetEntryTile(
                     weightUnit = if (isBodyweight) "added kg" else if (combined) "kg (both)" else "kg",
                     weightText = weightText,
@@ -2012,6 +2065,15 @@ private fun StrengthLogRow(
                     weightFocus = weightFocus,
                     repsFocus = repsFocus,
                 )
+                if (isBarbell && shownKg != null) {
+                    val plateLoad = com.lsing.timego.domain.calculateBarbellPlates(shownKg, barWeightKg)
+                    if (plateLoad != null) {
+                        PlateLoadStrip(
+                            load = plateLoad,
+                            onCycleBarWeight = { barWeightKg = com.lsing.timego.domain.nextBarWeightKg(barWeightKg) },
+                        )
+                    }
+                }
                 StepperStrip(
                     adjusting = if (selectedField == EntryField.WEIGHT) "Adjusting kg" else "Adjusting reps",
                     step = if (selectedField == EntryField.WEIGHT) "${formatKg(stepKg)} kg" else "1 rep",
@@ -2047,6 +2109,17 @@ private fun StrengthLogRow(
                     )
                 }
                 var noteOpen by rememberSaveable(exerciseName) { mutableStateOf(false) }
+                var warmupRampOpen by rememberSaveable(exerciseName) { mutableStateOf(false) }
+                val workingStoredKg = if (!isBodyweight) {
+                    (enteredWeight ?: targetKg)?.let { com.lsing.timego.domain.combinedEntryToStored(it, combined) }
+                } else null
+                val warmupSteps = if (workingStoredKg != null) {
+                    com.lsing.timego.domain.generateWarmupSets(
+                        workingWeightKg = workingStoredKg,
+                        stepKg = handStepKg,
+                        barWeightKg = if (isBarbell) barWeightKg else null,
+                    )
+                } else emptyList()
                 val showNoteField = noteOpen || draftNote.isNotBlank()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Small), verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
                     FilterChip(
@@ -2054,6 +2127,13 @@ private fun StrengthLogRow(
                         onClick = { isWarmup = !isWarmup },
                         label = { Text("Warmup") },
                     )
+                    if (workingDone == 0 && warmupSteps.isNotEmpty()) {
+                        FilterChip(
+                            selected = warmupRampOpen,
+                            onClick = { warmupRampOpen = !warmupRampOpen },
+                            label = { Text("Warm-up ramp") },
+                        )
+                    }
                     if (!isBodyweight && (combined || com.lsing.timego.domain.supportsCombinedEntry(exerciseName))) {
                         FilterChip(
                             selected = combined,
@@ -2078,6 +2158,20 @@ private fun StrengthLogRow(
                     if (onDraftNoteChange != null && !showNoteField) {
                         FilterChip(selected = false, onClick = { noteOpen = true }, label = { Text("Add note") })
                     }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = warmupRampOpen && warmupSteps.isNotEmpty(),
+                    enter = androidx.compose.animation.expandVertically(TimeGoMotion.expandEnter) + androidx.compose.animation.fadeIn(TimeGoMotion.contentEnter),
+                    exit = androidx.compose.animation.shrinkVertically(TimeGoMotion.expandExit) + androidx.compose.animation.fadeOut(TimeGoMotion.contentExit),
+                ) {
+                    WarmupRampTray(
+                        steps = warmupSteps,
+                        loggedWarmups = currentSessionSets.filter { it.isWarmup },
+                        displayKg = ::displayKg,
+                        onLogWarmup = { step ->
+                            onLog(step.weightKg, step.reps, step.reps, true, null, null, TargetProvenance.UNKNOWN)
+                        },
+                    )
                 }
                 asymmetry?.let {
                     Text(
@@ -2124,6 +2218,7 @@ private fun StrengthLogRow(
                         when {
                             !canLog -> if (isBodyweight) "Enter reps" else "Enter weight and reps"
                             isWarmup -> "Log warmup set"
+                            allPrescribedDone -> "Log extra set ($workingSetNumber)"
                             useTarget && suggestion != null -> "Log set $workingSetNumber \u00b7 ${formatKg(targetKg ?: 0.0)} x ${suggestion.reps}"
                             else -> "Log set $workingSetNumber"
                         },

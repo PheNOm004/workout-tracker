@@ -14,16 +14,18 @@ object TimeGoWidgets {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun refreshRestWidgets(context: Context) {
+        scope.launch { refreshRestWidgetsSuspend(context) }
+    }
+
+    suspend fun refreshRestWidgetsSuspend(context: Context) {
         val appContext = context.applicationContext
         val manager = AppWidgetManager.getInstance(appContext) ?: return
         val ids = manager.getAppWidgetIds(ComponentName(appContext, GymCompanionWidgetProvider::class.java))
         if (ids.isEmpty()) return
-        scope.launch {
-            val snapshot = WidgetSnapshotLoader.load(appContext)
-            val dark = (appContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-            for (id in ids) {
-                manager.updateAppWidget(id, GymCompanionWidgetProvider.buildViews(appContext, snapshot, dark))
-            }
+        val snapshot = WidgetSnapshotLoader.load(appContext)
+        val dark = (appContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        for (id in ids) {
+            manager.updateAppWidget(id, GymCompanionWidgetProvider.buildViews(appContext, snapshot, dark))
         }
     }
 

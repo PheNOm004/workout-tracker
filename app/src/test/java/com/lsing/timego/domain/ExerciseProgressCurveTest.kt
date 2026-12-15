@@ -44,8 +44,8 @@ class ExerciseProgressCurveTest {
         val history = listOf(weighted(1, null, 8), weighted(2, 5.0, 8), weighted(3, 10.0, 6))
         val curve = exerciseProgressCurve(ex(ExerciseCategory.CALISTHENICS), history, dates)
         assertEquals("kg added", curve.unit)
-        assertEquals(estimatedOneRepMax(5.0, 8), curve.points[0].second, 1e-9)
-        assertEquals(estimatedOneRepMax(10.0, 6), curve.points[1].second, 1e-9)
+        assertEquals(estimatedOneRepMax(59.8 + 5.0, 8) - 59.8, curve.points[0].second, 1e-9)
+        assertEquals(estimatedOneRepMax(59.8 + 10.0, 6) - 59.8, curve.points[1].second, 1e-9)
     }
 
     @Test

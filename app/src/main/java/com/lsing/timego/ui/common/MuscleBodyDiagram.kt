@@ -44,8 +44,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -165,6 +169,7 @@ fun MuscleBodyDiagram(
     // light) or a fixed color (disappears against a same-toned background on one theme).
     val outlineColor = if (com.lsing.timego.ui.theme.LocalTimeGoDark.current) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline
     val detailColor = MaterialTheme.colorScheme.surfaceVariant
+    val seamColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF14181E) else Color(0xFFDDE2E8)
 
     val frontShapes = CACHED_FRONT_SHAPES
     val backShapes = CACHED_BACK_SHAPES
@@ -230,7 +235,19 @@ fun MuscleBodyDiagram(
             ) {
                 val scaleFactor = size.width / (FRONT_BODY_VIEWBOX[2] - FRONT_BODY_VIEWBOX[0])
                 scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
-                    frontShapes.forEach { drawPath(it.path, color = colorFor(it)) }
+                    frontShapes.filter { it.isOutline }.forEach { drawPath(it.path, color = colorFor(it)) }
+                    val outlinePath = frontShapes.firstOrNull { it.isOutline }?.path
+                    val drawInterior: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                        frontShapes.forEach { shape ->
+                            if (!shape.isOutline) {
+                                drawPath(shape.path, color = colorFor(shape))
+                                if (shape.muscleGroup != null) {
+                                    drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
+                                }
+                            }
+                        }
+                    }
+                    if (outlinePath != null) clipPath(outlinePath) { drawInterior() } else drawInterior()
                 }
             }
             Canvas(
@@ -249,7 +266,19 @@ fun MuscleBodyDiagram(
             ) {
                 val scaleFactor = size.width / (BACK_BODY_VIEWBOX[2] - BACK_BODY_VIEWBOX[0])
                 scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
-                    backShapes.forEach { drawPath(it.path, color = colorFor(it)) }
+                    backShapes.filter { it.isOutline }.forEach { drawPath(it.path, color = colorFor(it)) }
+                    val outlinePath = backShapes.firstOrNull { it.isOutline }?.path
+                    val drawInterior: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                        backShapes.forEach { shape ->
+                            if (!shape.isOutline) {
+                                drawPath(shape.path, color = colorFor(shape))
+                                if (shape.muscleGroup != null) {
+                                    drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
+                                }
+                            }
+                        }
+                    }
+                    if (outlinePath != null) clipPath(outlinePath) { drawInterior() } else drawInterior()
                 }
             }
         }
@@ -461,6 +490,7 @@ private fun CroppedMuscleHalf(
     val shapes = remember(specs, cropBox) {
         buildShapes(specs, cropBox)
     }
+    val seamColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF14181E) else Color(0xFFDDE2E8)
     val aspect = ((cropBox[2] - cropBox[0]) / (cropBox[3] - cropBox[1])).coerceAtLeast(0.05f)
 
     Canvas(modifier = modifier.aspectRatio(aspect, matchHeightConstraintsFirst = true)) {
@@ -484,6 +514,9 @@ private fun CroppedMuscleHalf(
                     )
                 }
                 drawPath(shape.path, color = color)
+                if (shape.muscleGroup != null) {
+                    drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
+                }
             }
         }
     }
@@ -522,5 +555,7 @@ private fun HeatLegend(detailColor: Color, periodLabel: String, modifier: Modifi
 fun MuscleHeatLegend(detailColor: Color, periodLabel: String, modifier: Modifier = Modifier) {
     HeatLegend(detailColor = detailColor, periodLabel = periodLabel, modifier = modifier)
 }
+
+private val MUSCLE_SEAM_STROKE = Stroke(width = 1.4f, join = StrokeJoin.Round)
 
 private val BACK_REGION_GROUPS = setOf(MuscleGroup.LATS.name, MuscleGroup.UPPER_BACK.name, MuscleGroup.LOWER_BACK.name, MuscleGroup.TRAPS.name)

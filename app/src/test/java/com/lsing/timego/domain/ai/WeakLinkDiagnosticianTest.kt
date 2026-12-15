@@ -90,4 +90,25 @@ class WeakLinkDiagnosticianTest {
         val diagnosis = diagnostician.diagnoseBottleneck(bicepCurl, listOf(bicepCurl), emptyList())
         assertNull("Isolation exercise with no synergists should not produce a weak link", diagnosis)
     }
+
+    @Test
+    fun `testDiagnoseBottleneck_handlesUnlistedPrimaryMoverInMuscleGroups`() {
+        val diagnostician = WeakLinkDiagnostician()
+        val seedBench = Exercise(
+            id = 10,
+            name = "Barbell Bench Press",
+            catalogueKey = "timego.seed.v1.barbell-bench-press",
+            muscleGroups = listOf(MuscleGroup.CHEST.name, MuscleGroup.TRICEPS.name, MuscleGroup.FRONT_DELTS.name),
+            isCustom = false,
+            category = ExerciseCategory.STRENGTH.name,
+            muscleWeights = mapOf(
+                MuscleGroup.TRICEPS.name to 65,
+                MuscleGroup.FRONT_DELTS.name to 40,
+            ),
+        )
+        val diagnosis = diagnostician.diagnoseBottleneck(seedBench, listOf(seedBench, tricepPushdown, dip, frontRaise), emptyList())
+        assertNotNull(diagnosis)
+        assertEquals("Chest", diagnosis!!.primeMover)
+        assertEquals("Triceps", diagnosis.weakLinkMuscle)
+    }
 }

@@ -107,7 +107,8 @@ object RestTimerPrefs {
 /** End-of-rest alarm scheduling, live lock-screen countdown notification, and foreground haptic alert. */
 object RestAlert {
     private const val LEGACY_CHANNEL_ID = "rest_timer"
-    private const val ALERT_CHANNEL_ID = "rest_timer_alert"
+    private const val LEGACY_ALERT_CHANNEL_ID = "rest_timer_alert"
+    private const val ALERT_CHANNEL_ID = "rest_timer_alert_v2"
     private const val ONGOING_CHANNEL_ID = "rest_timer_ongoing"
     private const val NOTIFICATION_ID_FINISHED = 4201
     private const val NOTIFICATION_ID_ONGOING = 4202
@@ -145,9 +146,14 @@ object RestAlert {
         if (alarmManager != null) {
             if (canScheduleExactAlarms(context)) {
                 try {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, state.endAtMillis, alarmIntent)
+                    val clockInfo = AlarmManager.AlarmClockInfo(state.endAtMillis, launchLogPendingIntent(context))
+                    alarmManager.setAlarmClock(clockInfo, alarmIntent)
                 } catch (_: SecurityException) {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, state.endAtMillis, alarmIntent)
+                    try {
+                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, state.endAtMillis, alarmIntent)
+                    } catch (_: SecurityException) {
+                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, state.endAtMillis, alarmIntent)
+                    }
                 }
             } else {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, state.endAtMillis, alarmIntent)
@@ -177,16 +183,20 @@ object RestAlert {
         context: Context,
         expectedEndAtMillis: Long,
         nowMillis: Long = System.currentTimeMillis(),
+        refreshWidgets: Boolean = true,
     ): Boolean {
         val claimed = RestTimerPrefs.claimAlert(context, expectedEndAtMillis, nowMillis) ?: return false
         cancelOngoingNotification(context)
 
         if (isAppVisibleToUser(context)) {
             vibrateForeground(context)
+            playForegroundChime(context)
         } else if (canNotify(context)) {
             postFinishedNotification(context, claimed.exerciseName)
         }
-        TimeGoWidgets.refreshRestWidgets(context)
+        if (refreshWidgets) {
+            TimeGoWidgets.refreshRestWidgets(context)
+        }
         return true
     }
 
@@ -260,10 +270,11 @@ object RestAlert {
 
     private fun ensureChannels(manager: NotificationManager) {
         manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+        manager.deleteNotificationChannel(LEGACY_ALERT_CHANNEL_ID)
         if (manager.getNotificationChannel(ALERT_CHANNEL_ID) == null) {
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             val audioAttrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             val alertChannel = NotificationChannel(
@@ -328,6 +339,18 @@ object RestAlert {
         } else {
             @Suppress("DEPRECATION")
             context.getSystemService(Vibrator::class.java)?.vibrate(effect)
+        }
+    }
+
+    private fun playForegroundChime(context: Context) {
+        runCatching {
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+            val ringtone = RingtoneManager.getRingtone(context, soundUri) ?: return
+            ringtone.audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            ringtone.play()
         }
     }
 

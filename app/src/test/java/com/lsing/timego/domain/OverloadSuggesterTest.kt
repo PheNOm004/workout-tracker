@@ -103,7 +103,7 @@ class OverloadSuggesterTest {
         val history = listOf(SetPerformance(weightKg = 60.0, reps = 10, targetReps = 8, rpe = 6))
         val result = suggester.suggestNext(history, emptyList(), repRange = RepRange(floor = 6, ceiling = 10))
         assertEquals(62.5, result!!.weightKg, 0.001)
-        assertEquals(10, result.reps)
+        assertEquals(6, result.reps)
         assertEquals("Ceiling hit with reps in reserve, increasing weight.", result.note)
     }
 

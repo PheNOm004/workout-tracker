@@ -34,21 +34,14 @@ class WeakLinkDiagnostician {
         allExercises: List<Exercise>,
         recentSets: List<SetLog>
     ): BottleneckDiagnosis? {
-        val weights = exercise.muscleWeights
-        if (weights.isEmpty() && exercise.muscleGroups.size <= 1) return null
+        val effectiveWeights = exercise.muscleGroups.associateWith { exercise.muscleWeights[it] ?: 100 } + exercise.muscleWeights
+        if (effectiveWeights.size <= 1) return null
 
         // 1. Determine Prime Mover and Limiting Synergists
-        val (primeMover, synergists) = if (weights.isNotEmpty()) {
-            val prime = weights.maxByOrNull { it.value }?.key ?: exercise.muscleGroups.first()
-            val syns = weights.filter { (muscle, weight) ->
-                muscle != prime && weight in 25..75
-            }.keys.toList()
-            prime to syns
-        } else {
-            val prime = exercise.muscleGroups.first()
-            val syns = exercise.muscleGroups.drop(1)
-            prime to syns
-        }
+        val primeMover = effectiveWeights.maxByOrNull { it.value }?.key ?: exercise.muscleGroups.first()
+        val synergists = effectiveWeights.filter { (muscle, weight) ->
+            muscle != primeMover && weight in 25..75
+        }.keys.toList()
 
         if (synergists.isEmpty()) return null
 
