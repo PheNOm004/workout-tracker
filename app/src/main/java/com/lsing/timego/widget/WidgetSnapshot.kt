@@ -22,6 +22,7 @@ import com.lsing.timego.domain.routinesForToday
 import com.lsing.timego.ui.log.RestTimerPrefs
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 data class WidgetSnapshot(
     val activeRest: RestTimerPrefs.SavedRest?,
@@ -35,6 +36,10 @@ data class WidgetSnapshot(
     val regionLoads: Map<WidgetPlateRegion, Float>,
     val freshRegions: List<String>,
     val lastSessionLabel: String,
+    /** Whole days since each region was last trained; null = never. */
+    val regionDaysSince: Map<WidgetPlateRegion, Int?>,
+    /** Whole days since the next routine was last done; null = never. */
+    val nextRoutineDaysSince: Int?,
 )
 
 object WidgetSnapshotLoader {
@@ -120,6 +125,12 @@ object WidgetSnapshotLoader {
             muscleIntensities.filterKeys { plateRegionForMuscleGroup(it) == region }.values.maxOrNull() ?: 0f
         }
 
+        fun daysSince(date: LocalDate): Int = ChronoUnit.DAYS.between(date, today).toInt().coerceAtLeast(0)
+        val regionDaysSince = WidgetPlateRegion.entries.associateWith { region ->
+            lastWorked.filterKeys { plateRegionForMuscleGroup(it) == region }.values.maxOrNull()?.let(::daysSince)
+        }
+        val nextRoutineDaysSince = nextRoutine?.let { routineLastDone[it.id] }?.let(::daysSince)
+
         return WidgetSnapshot(
             activeRest = activeRest,
             activeRestGroups = activeRestGroups,
@@ -132,6 +143,8 @@ object WidgetSnapshotLoader {
             regionLoads = regionLoads,
             freshRegions = freshRegions,
             lastSessionLabel = lastSessionLabel,
+            regionDaysSince = regionDaysSince,
+            nextRoutineDaysSince = nextRoutineDaysSince,
         )
     }
 }

@@ -63,8 +63,9 @@ class BodymapWidgetProvider : AppWidgetProvider() {
                 widthPx = 720,
                 heightPx = 720,
                 fadeTop = true,
+                regionLoads = snapshot.regionLoads,
             )
-            val matrixBmp = WidgetBitmapRenderer.renderPlateMatrix(snapshot.regionLoads, darkTheme)
+            val matrixBmp = WidgetBitmapRenderer.renderRegionLegend(snapshot.regionDaysSince, darkTheme)
             views.setImageViewUri(
                 R.id.bodymap_image,
                 WidgetBitmapRenderer.saveBitmapForWidget(context, "fresh", bodyBmp),

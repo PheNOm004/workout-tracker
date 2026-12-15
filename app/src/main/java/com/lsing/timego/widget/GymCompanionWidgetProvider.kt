@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.SystemClock
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -14,6 +17,7 @@ import com.lsing.timego.MainActivity
 import com.lsing.timego.R
 import com.lsing.timego.domain.chronometerBaseElapsed
 import com.lsing.timego.domain.endAtMillis
+import com.lsing.timego.domain.WidgetPlateRegion
 import com.lsing.timego.domain.isRestOver
 import com.lsing.timego.ui.log.RestAlarmReceiver
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +60,45 @@ class GymCompanionWidgetProvider : AppWidgetProvider() {
                 upperBackCount > 0 && "CHEST" !in active -> Triple(UPPER_BACK_CROP, true, Unit)
                 else -> Triple(UPPER_FRONT_CROP, false, Unit)
             }
+        }
+
+        /** A routine not done for this many days gets its "days ago" in the yellow used for plateau and attention. */
+        private const val STALE_DAYS = 7
+
+        /** "● Chest  ● Back": a plate-colour dot before each region name, so the words match the lit art. */
+        private fun regionDots(regions: List<WidgetPlateRegion>, darkTheme: Boolean): CharSequence {
+            if (regions.isEmpty()) return "Ready"
+            val text = SpannableStringBuilder()
+            regions.forEachIndexed { index, region ->
+                if (index > 0) text.append("   ")
+                val start = text.length
+                text.append("●")
+                text.setSpan(
+                    ForegroundColorSpan(WidgetBitmapRenderer.plateColorInt(region, darkTheme)),
+                    start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                text.append(" ").append(region.label)
+            }
+            return text
+        }
+
+        /** "Last · 42 days ago", with the number in yellow once it is stale. */
+        private fun lastDoneText(context: Context, snapshot: WidgetSnapshot): CharSequence {
+            val days = snapshot.nextRoutineDaysSince
+                ?: return "Last · ${snapshot.nextRoutineLastLabel}"
+            val label = when (days) {
+                0 -> "today"
+                1 -> "1 day ago"
+                else -> "$days days ago"
+            }
+            val text = SpannableStringBuilder("Last · ").append(label)
+            if (days >= STALE_DAYS) {
+                text.setSpan(
+                    ForegroundColorSpan(ContextCompat.getColor(context, R.color.widget_yellow)),
+                    text.length - label.length, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+            return text
         }
 
         fun buildViews(context: Context, snapshot: WidgetSnapshot, darkTheme: Boolean): RemoteViews {
@@ -107,6 +150,7 @@ class GymCompanionWidgetProvider : AppWidgetProvider() {
                     widthPx = 1080,
                     heightPx = 540,
                     fadeTop = false,
+                    regionLoads = snapshot.regionLoads,
                 )
                 views.setImageViewUri(R.id.gym_vec_bg, WidgetBitmapRenderer.saveBitmapForWidget(context, "gym", bmp))
 
@@ -128,11 +172,8 @@ class GymCompanionWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.gym_rest_container, View.GONE)
                 views.setViewVisibility(R.id.gym_idle_container, View.VISIBLE)
                 views.setTextViewText(R.id.gym_idle_routine, snapshot.nextRoutineName)
-                views.setTextViewText(
-                    R.id.gym_idle_regions,
-                    snapshot.nextRoutineRegions.joinToString(" · ") { it.label }.ifEmpty { "Ready" },
-                )
-                views.setTextViewText(R.id.gym_idle_last, "Last · ${snapshot.nextRoutineLastLabel}")
+                views.setTextViewText(R.id.gym_idle_regions, regionDots(snapshot.nextRoutineRegions, darkTheme))
+                views.setTextViewText(R.id.gym_idle_last, lastDoneText(context, snapshot))
                 views.setOnClickPendingIntent(R.id.gym_idle_start, openLogIntent)
 
                 val active = snapshot.nextRoutineGroups.toSet()
@@ -145,6 +186,7 @@ class GymCompanionWidgetProvider : AppWidgetProvider() {
                     widthPx = 1080,
                     heightPx = 540,
                     fadeTop = false,
+                    regionLoads = snapshot.regionLoads,
                 )
                 views.setImageViewUri(R.id.gym_vec_bg, WidgetBitmapRenderer.saveBitmapForWidget(context, "gym", bmp))
             }

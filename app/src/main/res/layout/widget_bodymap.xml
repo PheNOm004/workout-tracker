@@ -19,23 +19,14 @@
         android:padding="14dp">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:letterSpacing="0.1"
-            android:text="FRESHEST"
-            android:textAllCaps="true"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
             android:id="@+id/bodymap_fresh_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:maxLines="1"
+            android:shadowColor="@color/widget_text_shadow"
+            android:shadowDy="1"
+            android:shadowRadius="6"
             android:text="Legs"
             android:textColor="@color/widget_text_primary"
             android:textSize="22sp"
@@ -47,6 +38,9 @@
             android:layout_marginTop="2dp"
             android:fontFamily="monospace"
             android:letterSpacing="0.08"
+            android:shadowColor="@color/widget_text_shadow"
+            android:shadowDy="1"
+            android:shadowRadius="6"
             android:text="READY"
             android:textColor="@color/widget_green"
             android:textSize="10sp"
@@ -54,9 +48,9 @@
 
         <ImageView
             android:id="@+id/bodymap_matrix"
-            android:layout_width="124dp"
-            android:layout_height="36dp"
-            android:layout_marginTop="8dp"
+            android:layout_width="110dp"
+            android:layout_height="96dp"
+            android:layout_marginTop="10dp"
             android:contentDescription="@null"
             android:scaleType="fitStart" />
 
@@ -71,8 +65,11 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
+            android:shadowColor="@color/widget_text_shadow"
+            android:shadowDy="1"
+            android:shadowRadius="6"
             android:text="No recent sessions"
             android:textColor="@color/widget_text_secondary"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
     </LinearLayout>
 </FrameLayout>

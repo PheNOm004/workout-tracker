@@ -165,9 +165,10 @@ fun MuscleBodyDiagram(
     periodLabel: String = "this period",
     setSummaries: Map<String, MuscleSetSummary> = emptyMap(),
 ) {
-    // Theme-adaptive mid-grey rather than onSurface (too stark -- white on dark, black on
-    // light) or a fixed color (disappears against a same-toned background on one theme).
-    val outlineColor = if (com.lsing.timego.ui.theme.LocalTimeGoDark.current) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline
+    // Theme-adaptive rather than onSurface (too stark -- white on dark, black on light). On dark the silhouette
+    // is a barely-there 7% ink wash over the card: it still gives the neck, hands and feet a body, but it no
+    // longer reads as a grey slab showing through every gap and competing with the heat colours.
+    val outlineColor = if (com.lsing.timego.ui.theme.LocalTimeGoDark.current) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f) else MaterialTheme.colorScheme.outline
     val detailColor = MaterialTheme.colorScheme.surfaceVariant
     val seamColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF14181E) else Color(0xFFDDE2E8)
 

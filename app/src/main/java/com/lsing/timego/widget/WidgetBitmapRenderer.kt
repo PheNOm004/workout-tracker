@@ -14,6 +14,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.core.graphics.PathParser
@@ -58,6 +59,25 @@ object WidgetBitmapRenderer {
         }
     }
 
+    /** Alpha of the neutral ink per muscle group, so groups read as separate anatomical units (flat, no gradient). */
+    private val NEUTRAL_TONE = mapOf(
+        "CHEST" to 0.17f, "FRONT_DELTS" to 0.12f, "SIDE_DELTS" to 0.10f, "BICEPS" to 0.16f, "TRICEPS" to 0.11f,
+        "FOREARMS" to 0.14f, "ABS" to 0.17f, "OBLIQUES" to 0.11f, "QUADS" to 0.16f, "ADDUCTORS" to 0.10f,
+        "CALVES" to 0.14f, "LATS" to 0.16f, "UPPER_BACK" to 0.12f, "TRAPS" to 0.15f, "REAR_DELTS" to 0.11f,
+        "LOWER_BACK" to 0.13f, "GLUTES" to 0.16f, "HAMSTRINGS" to 0.14f,
+    )
+    private const val DEFAULT_TONE = 0.12f
+    private const val STRUCTURAL_TONE = 0.08f
+    /** Extra neutral alpha for a region worked in the last 7 days (brightness, never hue: the lit muscle stays the only colour). */
+    private const val LOAD_BRIGHTNESS = 0.12f
+    /** Sub-group strength inside a lit region (1 = full plate colour); lower steps toward the ground. */
+    private val ACTIVE_SHADE = mapOf(
+        "FOREARMS" to 0.70f, "TRICEPS" to 0.86f, "UPPER_BACK" to 0.84f, "TRAPS" to 0.68f, "REAR_DELTS" to 0.90f,
+        "SIDE_DELTS" to 0.90f,
+    )
+
+    private fun mixChannel(fg: Int, bg: Int, k: Float): Int = (fg * k + bg * (1f - k)).toInt().coerceIn(0, 255)
+
     fun plateColorInt(region: WidgetPlateRegion, darkTheme: Boolean): Int = when (region) {
         WidgetPlateRegion.CHEST -> Color.parseColor(if (darkTheme) "#BB8AEF" else "#7F36BC")
         WidgetPlateRegion.BACK -> Color.parseColor(if (darkTheme) "#65A7FA" else "#145EC1")
@@ -80,6 +100,7 @@ object WidgetBitmapRenderer {
         widthPx: Int,
         heightPx: Int,
         fadeTop: Boolean,
+        regionLoads: Map<WidgetPlateRegion, Float> = emptyMap(),
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -128,44 +149,50 @@ object WidgetBitmapRenderer {
             style = Paint.Style.FILL
             color = Color.parseColor(if (darkTheme) "#8C282B32" else "#A6D7DBE3")
         }
-        val outlineStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2.2f / scale
-            color = Color.parseColor(if (darkTheme) "#2EF0F2F4" else "#2E14161A")
-        }
-        val neutralPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = Color.parseColor(if (darkTheme) "#1FF0F2F4" else "#1C14161A")
-        }
+        val neutralPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        val seamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // Seams are gaps cut out of the muscle layer, not dark lines painted over it, so a lit muscle keeps
+        // its full colour to the edge and nothing bleeds onto a neighbour. The silhouette has no outline stroke.
+        val seamCut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1.4f
             strokeJoin = Paint.Join.ROUND
-            color = Color.parseColor(if (darkTheme) "#14181E" else "#DDE2E8")
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
         }
+        val ink = if (darkTheme) Color.parseColor("#F0F2F4") else Color.parseColor("#14161A")
+        val ground = if (darkTheme) Color.parseColor("#14181E") else Color.parseColor("#EFF0F3")
 
         for (shape in shapes) {
-            if (shape.isOutline) {
-                canvas.drawPath(shape.path, outlineFill)
-                canvas.drawPath(shape.path, outlineStroke)
-            }
+            if (shape.isOutline) canvas.drawPath(shape.path, outlineFill)
         }
         canvas.save()
         shapes.firstOrNull { it.isOutline }?.let { canvas.clipPath(it.path) }
+        val muscleLayer = canvas.saveLayer(0f, 0f, vbW, vbH, null)
         for (shape in shapes) {
             if (shape.isOutline) continue
-            if (shape.muscleGroup != null && shape.muscleGroup.name in activeGroups) {
-                val base = plateColorInt(plateRegionForMuscleGroup(shape.muscleGroup.name), darkTheme)
-                activePaint.color = Color.argb(200, Color.red(base), Color.green(base), Color.blue(base))
+            val group = shape.muscleGroup?.name
+            if (group != null && group in activeGroups) {
+                val base = plateColorInt(plateRegionForMuscleGroup(group), darkTheme)
+                val shade = ACTIVE_SHADE[group] ?: 1f
+                activePaint.color = Color.argb(
+                    200,
+                    mixChannel(Color.red(base), Color.red(ground), shade),
+                    mixChannel(Color.green(base), Color.green(ground), shade),
+                    mixChannel(Color.blue(base), Color.blue(ground), shade),
+                )
                 canvas.drawPath(shape.path, activePaint)
             } else {
+                val load = group?.let { regionLoads[plateRegionForMuscleGroup(it)] } ?: 0f
+                val tone = if (group == null) STRUCTURAL_TONE else NEUTRAL_TONE[group] ?: DEFAULT_TONE
+                val alpha = tone + LOAD_BRIGHTNESS * load.coerceIn(0f, 1f)
+                neutralPaint.color = Color.argb((alpha * 255f).toInt(), Color.red(ink), Color.green(ink), Color.blue(ink))
                 canvas.drawPath(shape.path, neutralPaint)
             }
-            if (shape.muscleGroup != null) {
-                canvas.drawPath(shape.path, seamPaint)
-            }
         }
+        for (shape in shapes) {
+            if (!shape.isOutline && shape.muscleGroup != null) canvas.drawPath(shape.path, seamCut)
+        }
+        canvas.restoreToCount(muscleLayer)
         canvas.restore()
         canvas.restore()
 
@@ -251,8 +278,9 @@ object WidgetBitmapRenderer {
         }
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
-            textSize = 40f
+            textSize = 44f
             isFakeBoldText = true
+            if (darkTheme) setShadowLayer(8f, 0f, 3f, Color.parseColor("#99000000"))
         }
 
         summary.days.forEachIndexed { index, day ->
@@ -269,17 +297,17 @@ object WidgetBitmapRenderer {
             }
             textPaint.color = when {
                 day.isToday -> Color.parseColor(if (darkTheme) "#F0F2F4" else "#14161A")
-                else -> Color.parseColor(if (darkTheme) "#B5B7BD" else "#4A4D54")
+                else -> Color.parseColor(if (darkTheme) "#D9DBE0" else "#4A4D54")
             }
             canvas.drawText(day.dayLetter, cx, 180f, textPaint)
         }
         return bitmap
     }
 
-    /** Crisp 2x2 Editorial Ledger Plate Matrix (480x140 px): solid dot = trained, hollow ring = fresh. */
-    fun renderPlateMatrix(regionLoads: Map<WidgetPlateRegion, Float>, darkTheme: Boolean): Bitmap {
-        val width = 480
-        val height = 140
+    /** Legend column (440x384 px, 110x96 dp): a plate dot, the region name and days since it was trained. */
+    fun renderRegionLegend(regionDaysSince: Map<WidgetPlateRegion, Int?>, darkTheme: Boolean): Bitmap {
+        val width = 440
+        val height = 384
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
@@ -289,32 +317,31 @@ object WidgetBitmapRenderer {
             WidgetPlateRegion.LEGS,
             WidgetPlateRegion.ARMS,
         )
+        val shadow = if (darkTheme) Color.parseColor("#99000000") else Color.TRANSPARENT
+        val textColor = Color.parseColor(if (darkTheme) "#D9DBE0" else "#4A4D54")
         val dotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        val dotRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 5f
-        }
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 36f
+        val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 52f
             isFakeBoldText = true
-            color = Color.parseColor(if (darkTheme) "#B5B7BD" else "#4A4D54")
+            color = textColor
+            setShadowLayer(8f, 0f, 3f, shadow)
+        }
+        val daysPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 44f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            color = textColor
+            setShadowLayer(8f, 0f, 3f, shadow)
         }
 
+        val rowHeight = height / regions.size.toFloat()
+        val daysX = 52f + regions.maxOf { namePaint.measureText(it.label) } + 28f
         regions.forEachIndexed { idx, region ->
-            val col = idx % 2
-            val row = idx / 2
-            val x = col * 240f + 16f
-            val y = row * 66f + 36f
-            val load = regionLoads[region] ?: 0f
-            val color = plateColorInt(region, darkTheme)
-            if (load <= 0.25f) {
-                dotRing.color = color
-                canvas.drawCircle(x, y, 10.5f, dotRing)
-            } else {
-                dotFill.color = color
-                canvas.drawCircle(x, y, 12f, dotFill)
-            }
-            canvas.drawText(region.label, x + 28f, y + 12f, textPaint)
+            val cy = idx * rowHeight + rowHeight / 2f
+            dotFill.color = plateColorInt(region, darkTheme)
+            canvas.drawCircle(18f, cy, 17f, dotFill)
+            canvas.drawText(region.label, 52f, cy + 18f, namePaint)
+            val days = regionDaysSince[region]
+            canvas.drawText(if (days == null) "-" else "${days}d", daysX, cy + 15f, daysPaint)
         }
         return bitmap
     }

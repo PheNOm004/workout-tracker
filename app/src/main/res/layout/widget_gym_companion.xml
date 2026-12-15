@@ -138,23 +138,14 @@
             android:visibility="visible">
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:letterSpacing="0.1"
-                android:text="NEXT IN ROTATION"
-                android:textAllCaps="true"
-                android:textColor="@color/widget_text_secondary"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
                 android:id="@+id/gym_idle_routine"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:maxLines="1"
+                android:shadowColor="@color/widget_text_shadow"
+                android:shadowDy="1"
+                android:shadowRadius="6"
                 android:text="Upper A"
                 android:textColor="@color/widget_text_primary"
                 android:textSize="22sp"
@@ -164,12 +155,15 @@
                 android:id="@+id/gym_idle_regions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="6dp"
                 android:ellipsize="end"
                 android:maxLines="1"
+                android:shadowColor="@color/widget_text_shadow"
+                android:shadowDy="1"
+                android:shadowRadius="6"
                 android:text="Chest · Back"
                 android:textColor="@color/widget_text_secondary"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -188,9 +182,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
                     android:background="@drawable/widget_btn_primary"
+                    android:drawablePadding="8dp"
+                    android:drawableStart="@drawable/ic_widget_play"
                     android:gravity="center"
                     android:paddingHorizontal="20dp"
-                    android:text="▶  Start"
+                    android:text="Start"
                     android:textColor="@color/widget_on_action_red"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -203,9 +199,12 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
+                    android:shadowColor="@color/widget_text_shadow"
+                    android:shadowDy="1"
+                    android:shadowRadius="6"
                     android:text="Last · 2d ago"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

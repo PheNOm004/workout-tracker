@@ -6,6 +6,7 @@
     <color name="widget_hairline">#CBCED3</color>
     <color name="widget_text_primary">#14161A</color>
     <color name="widget_text_secondary">#4A4D54</color>
+    <color name="widget_text_shadow">#00000000</color>
     <color name="widget_action_red">#BD2900</color>
     <color name="widget_on_action_red">#FFFBF9</color>
     <color name="widget_blue">#145EC1</color>
