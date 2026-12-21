@@ -6,12 +6,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,12 +34,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.lsing.timego.ui.theme.Hairline
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -119,14 +125,17 @@ fun HeatmapGrid(ratios: Map<LocalDate, Float>, lightColor: Color, darkColor: Col
 
             if (yearMounted) {
                 Column(modifier = Modifier.horizontalScroll(scrollState)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                        for (week in 0 until weeksInYear) {
-                            val weekStart = yearStartMonday.plusWeeks(week.toLong())
-                            Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                                HeatmapWeekDots(weekStart, today, ratios, lightColor, darkColor, Modifier.size(dotSize), onDateClick)
-                            }
-                        }
-                    }
+                    HeatmapDotsCanvas(
+                        startMonday = yearStartMonday,
+                        weeksCount = weeksInYear,
+                        today = today,
+                        ratios = ratios,
+                        lightColor = lightColor,
+                        darkColor = darkColor,
+                        dotSize = dotSize,
+                        spacing = spacing,
+                        onDateClick = onDateClick,
+                    )
                     AnimatedVisibility(
                         visible = showFullYear,
                         enter = fadeIn(glide) + expandVertically(sizeGlide),
@@ -156,63 +165,97 @@ fun HeatmapGrid(ratios: Map<LocalDate, Float>, lightColor: Color, darkColor: Col
                     }
                 }
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
-                ) {
-                    for (week in 0 until 18) {
-                        val weekStart = currentWeekMonday.minusWeeks(17).plusWeeks(week.toLong())
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                            HeatmapWeekDots(weekStart, today, ratios, lightColor, darkColor, Modifier.size(dotSize), onDateClick)
-                        }
-                    }
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    HeatmapDotsCanvas(
+                        startMonday = currentWeekMonday.minusWeeks(17),
+                        weeksCount = 18,
+                        today = today,
+                        ratios = ratios,
+                        lightColor = lightColor,
+                        darkColor = darkColor,
+                        dotSize = dotSize,
+                        spacing = spacing,
+                        onDateClick = onDateClick,
+                    )
                 }
             }
         }
     }
 }
 
-/** One dot per day of [weekStart]'s week -- color is a [darkColor]-to-[lightColor] lerp by that
- *  day's ratio (dark background: low value blends in, high value pops). A future date, a date
- *  absent from [ratios] (no session logged), or a real 0% ratio all render the same neutral gray.
+/** Single-Canvas heatmap grid: draws all [weeksCount] x 7 day dots without composing hundreds of
+ *  individual Box/border/clip/clickable nodes, while preserving exact dot sizing and tap hit-testing.
  *
- *  Every dot shares the same geometry (all callers pass the same [modifier]), but a bright
- *  fill on a dark ground reads as visibly larger than a dark fill of identical size -- the eye's
- *  own irradiation illusion, not a layout bug -- which is what made high-ratio dots look bigger
- *  than neutral ones. A shared hairline stroke anchors the true edge for every dot regardless of
- *  fill brightness, so the grid reads as uniform circles rather than illusion-skewed blobs. */
+ *  Every dot shares the same geometry, and a shared hairline stroke anchors the true edge regardless
+ *  of fill brightness so high-ratio dots don't suffer from the irradiation illusion. */
 @Composable
-private fun HeatmapWeekDots(
-    weekStart: LocalDate,
+private fun HeatmapDotsCanvas(
+    startMonday: LocalDate,
+    weeksCount: Int,
     today: LocalDate,
     ratios: Map<LocalDate, Float>,
     lightColor: Color,
     darkColor: Color,
-    modifier: Modifier = Modifier,
+    dotSize: Dp,
+    spacing: Dp,
     onDateClick: ((LocalDate) -> Unit)? = null,
 ) {
-    for (dayOffset in 0 until 7) {
-        val date = weekStart.plusDays(dayOffset.toLong())
-        val ratio = ratios[date]
-        val clickModifier = if (onDateClick != null && !date.isAfter(today)) {
-            Modifier.clickable { onDateClick(date) }
-        } else {
-            Modifier
+    val neutralColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    val hairlineColor = Hairline
+    val totalWidth = dotSize * weeksCount + spacing * (weeksCount - 1)
+    val totalHeight = dotSize * 7 + spacing * 6
+    val density = LocalDensity.current
+    val dotPx = with(density) { dotSize.toPx() }
+    val spacingPx = with(density) { spacing.toPx() }
+    val stepPx = dotPx + spacingPx
+    val edgeWidthPx = with(density) { 0.75.dp.toPx() }
+    val edgeStroke = remember(edgeWidthPx) { Stroke(width = edgeWidthPx) }
+
+    val tapModifier = if (onDateClick != null) {
+        Modifier.pointerInput(startMonday, weeksCount, today, dotPx, spacingPx, onDateClick) {
+            detectTapGestures { offset ->
+                val week = (offset.x / stepPx).toInt()
+                val day = (offset.y / stepPx).toInt()
+                if (week !in 0 until weeksCount || day !in 0 until 7) return@detectTapGestures
+                val localX = offset.x - week * stepPx
+                val localY = offset.y - day * stepPx
+                if (localX > dotPx || localY > dotPx) return@detectTapGestures
+                val date = startMonday.plusWeeks(week.toLong()).plusDays(day.toLong())
+                if (!date.isAfter(today)) {
+                    onDateClick(date)
+                }
+            }
         }
-        val edge = Modifier.border(0.75.dp, Hairline, CircleShape)
-        if (date.isAfter(today) || ratio == null || ratio <= 0f) {
-            Box(
-                modifier = modifier
-                    .clip(CircleShape)
-                    // Neutral still means no recorded training, never a failure; it is simply
-                    // lifted above the Backlit ground enough to make the calendar structure legible.
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
-                    .then(edge)
-                    .then(clickModifier),
-            )
-        } else {
-            val cellColor = lerp(darkColor, lightColor, ratio.coerceIn(0f, 1f))
-            Box(modifier = modifier.clip(CircleShape).background(cellColor).then(edge).then(clickModifier))
+    } else {
+        Modifier
+    }
+
+    Canvas(
+        modifier = Modifier
+            .size(width = totalWidth, height = totalHeight)
+            .semantics {
+                contentDescription = "Training consistency heatmap. Tap a day to view workout details."
+            }
+            .then(tapModifier),
+    ) {
+        val radius = dotPx / 2f
+        val strokeRadius = (radius - edgeWidthPx / 2f).coerceAtLeast(0f)
+        for (week in 0 until weeksCount) {
+            val weekStart = startMonday.plusWeeks(week.toLong())
+            val cx = week * stepPx + radius
+            for (dayOffset in 0 until 7) {
+                val date = weekStart.plusDays(dayOffset.toLong())
+                val cy = dayOffset * stepPx + radius
+                val ratio = ratios[date]
+                val fillColor = if (date.isAfter(today) || ratio == null || ratio <= 0f) {
+                    neutralColor
+                } else {
+                    lerp(darkColor, lightColor, ratio.coerceIn(0f, 1f))
+                }
+                val center = Offset(cx, cy)
+                drawCircle(color = fillColor, radius = radius, center = center)
+                drawCircle(color = hairlineColor, radius = strokeRadius, center = center, style = edgeStroke)
+            }
         }
     }
 }

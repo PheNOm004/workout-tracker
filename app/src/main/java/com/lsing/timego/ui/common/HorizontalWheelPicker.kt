@@ -78,7 +78,7 @@ fun HorizontalWheelPicker(
                 flingBehavior = flingBehavior,
                 contentPadding = PaddingValues(horizontal = sidePadding),
             ) {
-                itemsIndexed(items) { index, label ->
+                itemsIndexed(items, key = { index, label -> "$index:$label" }) { index, label ->
                     val isSelected = index == centeredIndex
                     val itemScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.12f else 0.88f,

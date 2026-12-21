@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
@@ -61,6 +63,7 @@ import com.lsing.timego.domain.MuscleSetSummary
 import com.lsing.timego.domain.diagramGroupsForHeatmap
 import com.lsing.timego.domain.diagramZoneIntensity
 import com.lsing.timego.domain.heatColor
+import com.lsing.timego.domain.heatColorRgb
 import com.lsing.timego.domain.heatStopHexes
 import com.lsing.timego.domain.recolorByLightness
 import com.lsing.timego.ui.theme.Spacing
@@ -144,8 +147,22 @@ private fun hexToColor(hex: String): Color {
 
 private val CACHED_FRONT_SHAPES by lazy { buildShapes(FRONT_BODY_PATHS, FRONT_BODY_VIEWBOX) }
 private val CACHED_BACK_SHAPES by lazy { buildShapes(BACK_BODY_PATHS, BACK_BODY_VIEWBOX) }
+private val CACHED_FRONT_OUTLINES by lazy { CACHED_FRONT_SHAPES.filter { it.isOutline } }
+private val CACHED_FRONT_INTERIORS by lazy { CACHED_FRONT_SHAPES.filter { !it.isOutline } }
+private val CACHED_FRONT_PRIMARY_OUTLINE by lazy { CACHED_FRONT_OUTLINES.firstOrNull()?.path }
+private val CACHED_BACK_OUTLINES by lazy { CACHED_BACK_SHAPES.filter { it.isOutline } }
+private val CACHED_BACK_INTERIORS by lazy { CACHED_BACK_SHAPES.filter { !it.isOutline } }
+private val CACHED_BACK_PRIMARY_OUTLINE by lazy { CACHED_BACK_OUTLINES.firstOrNull()?.path }
 private val CACHED_FRONT_REGIONS by lazy { buildGroupRegions(CACHED_FRONT_SHAPES, FRONT_BODY_VIEWBOX) }
 private val CACHED_BACK_REGIONS by lazy { buildGroupRegions(CACHED_BACK_SHAPES, BACK_BODY_VIEWBOX) }
+
+/** Warms the SVG path parse and hit-test region caches on a background thread during startup. */
+internal fun prewarmMuscleBodyGeometry() {
+    CACHED_FRONT_SHAPES
+    CACHED_BACK_SHAPES
+    CACHED_FRONT_REGIONS
+    CACHED_BACK_REGIONS
+}
 
 /** Front + back anatomy from the approved two-tone SVG in docs/design/bodymap, assigned to
  *  [MuscleGroup] zones (or left neutral for structural, tendon, head, hand and foot shapes that aren't a tracked
@@ -172,8 +189,12 @@ fun MuscleBodyDiagram(
     val detailColor = MaterialTheme.colorScheme.surfaceVariant
     val seamColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF14181E) else Color(0xFFDDE2E8)
 
-    val frontShapes = CACHED_FRONT_SHAPES
-    val backShapes = CACHED_BACK_SHAPES
+    val frontOutlines = CACHED_FRONT_OUTLINES
+    val frontInteriors = CACHED_FRONT_INTERIORS
+    val frontPrimaryOutline = CACHED_FRONT_PRIMARY_OUTLINE
+    val backOutlines = CACHED_BACK_OUTLINES
+    val backInteriors = CACHED_BACK_INTERIORS
+    val backPrimaryOutline = CACHED_BACK_PRIMARY_OUTLINE
     val frontRegions = CACHED_FRONT_REGIONS
     val backRegions = CACHED_BACK_REGIONS
     var heldGroup by remember { mutableStateOf<MuscleGroup?>(null) }
@@ -181,7 +202,7 @@ fun MuscleBodyDiagram(
     val frontAspect = (FRONT_BODY_VIEWBOX[2] - FRONT_BODY_VIEWBOX[0]) / (FRONT_BODY_VIEWBOX[3] - FRONT_BODY_VIEWBOX[1])
     val backAspect = (BACK_BODY_VIEWBOX[2] - BACK_BODY_VIEWBOX[0]) / (BACK_BODY_VIEWBOX[3] - BACK_BODY_VIEWBOX[1])
 
-    val animatedGroupIntensities = MuscleGroup.entries.associateWith { group ->
+    val animatedGroupIntensities: Map<MuscleGroup, State<Float>> = MuscleGroup.entries.associateWith { group ->
         androidx.compose.animation.core.animateFloatAsState(
             targetValue = diagramZoneIntensity(group, intensities),
             animationSpec = androidx.compose.animation.core.spring(
@@ -189,17 +210,17 @@ fun MuscleBodyDiagram(
                 stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
             ),
             label = "groupIntensity_${group.name}",
-        ).value
+        )
     }
 
     fun colorFor(shape: BuiltMuscleShape): Color = when {
         shape.isOutline -> outlineColor
         shape.muscleGroup != null -> {
-            val intensity = animatedGroupIntensities[shape.muscleGroup] ?: 0f
+            val intensity = animatedGroupIntensities[shape.muscleGroup]?.value ?: 0f
             if (intensity <= 0.01f) {
                 detailColor
             } else {
-                hexToColor(recolorByLightness(heatColor(intensity), shape.lightness))
+                Color(heatColorRgb(intensity, shape.lightness))
             }
         }
         else -> detailColor
@@ -236,19 +257,16 @@ fun MuscleBodyDiagram(
             ) {
                 val scaleFactor = size.width / (FRONT_BODY_VIEWBOX[2] - FRONT_BODY_VIEWBOX[0])
                 scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
-                    frontShapes.filter { it.isOutline }.forEach { drawPath(it.path, color = colorFor(it)) }
-                    val outlinePath = frontShapes.firstOrNull { it.isOutline }?.path
+                    frontOutlines.forEach { drawPath(it.path, color = outlineColor) }
                     val drawInterior: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
-                        frontShapes.forEach { shape ->
-                            if (!shape.isOutline) {
-                                drawPath(shape.path, color = colorFor(shape))
-                                if (shape.muscleGroup != null) {
-                                    drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
-                                }
+                        frontInteriors.forEach { shape ->
+                            drawPath(shape.path, color = colorFor(shape))
+                            if (shape.muscleGroup != null) {
+                                drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
                             }
                         }
                     }
-                    if (outlinePath != null) clipPath(outlinePath) { drawInterior() } else drawInterior()
+                    if (frontPrimaryOutline != null) clipPath(frontPrimaryOutline) { drawInterior() } else drawInterior()
                 }
             }
             Canvas(
@@ -267,19 +285,16 @@ fun MuscleBodyDiagram(
             ) {
                 val scaleFactor = size.width / (BACK_BODY_VIEWBOX[2] - BACK_BODY_VIEWBOX[0])
                 scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
-                    backShapes.filter { it.isOutline }.forEach { drawPath(it.path, color = colorFor(it)) }
-                    val outlinePath = backShapes.firstOrNull { it.isOutline }?.path
+                    backOutlines.forEach { drawPath(it.path, color = outlineColor) }
                     val drawInterior: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
-                        backShapes.forEach { shape ->
-                            if (!shape.isOutline) {
-                                drawPath(shape.path, color = colorFor(shape))
-                                if (shape.muscleGroup != null) {
-                                    drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
-                                }
+                        backInteriors.forEach { shape ->
+                            drawPath(shape.path, color = colorFor(shape))
+                            if (shape.muscleGroup != null) {
+                                drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
                             }
                         }
                     }
-                    if (outlinePath != null) clipPath(outlinePath) { drawInterior() } else drawInterior()
+                    if (backPrimaryOutline != null) clipPath(backPrimaryOutline) { drawInterior() } else drawInterior()
                 }
             }
         }
@@ -429,6 +444,9 @@ fun CroppedMuscleDiagram(
             if (frontSpecs.isNotEmpty()) {
                 CroppedMuscleHalf(
                     specs = frontSpecs,
+                    cachedShapes = CACHED_FRONT_SHAPES,
+                    sourceViewBox = FRONT_BODY_VIEWBOX,
+                    drawableGroups = drawableGroups,
                     highlightGroups = drawableHighlightGroups,
                     highlightStrengths = highlightStrengths,
                     showNeutralContext = showNeutralContext,
@@ -442,6 +460,9 @@ fun CroppedMuscleDiagram(
             if (backSpecs.isNotEmpty()) {
                 CroppedMuscleHalf(
                     specs = backSpecs,
+                    cachedShapes = CACHED_BACK_SHAPES,
+                    sourceViewBox = BACK_BODY_VIEWBOX,
+                    drawableGroups = drawableGroups,
                     highlightGroups = drawableHighlightGroups,
                     highlightStrengths = highlightStrengths,
                     showNeutralContext = showNeutralContext,
@@ -475,6 +496,9 @@ internal fun muscleCropBounds(specs: List<MusclePathSpec>, padding: Float = 20f)
 @Composable
 private fun CroppedMuscleHalf(
     specs: List<MusclePathSpec>,
+    cachedShapes: List<BuiltMuscleShape>,
+    sourceViewBox: FloatArray,
+    drawableGroups: Set<String>,
     highlightGroups: Set<String>,
     highlightStrengths: Map<String, Float>,
     showNeutralContext: Boolean,
@@ -488,8 +512,8 @@ private fun CroppedMuscleHalf(
 
     if (cropBox == null) return
 
-    val shapes = remember(specs, cropBox) {
-        buildShapes(specs, cropBox)
+    val shapes = remember(cachedShapes, drawableGroups) {
+        cachedShapes.filter { it.muscleGroup != null && it.muscleGroup.name in drawableGroups }
     }
     val seamColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF14181E) else Color(0xFFDDE2E8)
     val aspect = ((cropBox[2] - cropBox[0]) / (cropBox[3] - cropBox[1])).coerceAtLeast(0.05f)
@@ -497,26 +521,28 @@ private fun CroppedMuscleHalf(
     Canvas(modifier = modifier.aspectRatio(aspect, matchHeightConstraintsFirst = true)) {
         val scaleFactor = size.height / (cropBox[3] - cropBox[1])
         scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
-            shapes.forEach { shape ->
-                val isHighlighted = shape.muscleGroup?.name in highlightGroups
-                val intensity = shape.muscleGroup?.name?.let(intensities::get)
-                val color = when {
-                    !isHighlighted && showNeutralContext -> neutralColor
-                    !isHighlighted -> return@forEach
-                    intensity != null && intensity > 0f && shape.muscleGroup?.name in groupColors ->
-                        groupColors.getValue(shape.muscleGroup!!.name).copy(alpha = (0.4f + 0.6f * intensity).coerceIn(0.4f, 1f))
-                    intensity != null && intensity > 0f ->
-                        hexToColor(recolorByLightness(heatColor(intensity), shape.lightness))
-                    else -> (shape.muscleGroup?.name?.let(groupColors::get) ?: accentColor).copy(
-                        alpha = (
-                            (0.55f + shape.lightness * 0.45f) *
-                                (shape.muscleGroup?.name?.let(highlightStrengths::get) ?: 1f)
-                            ).coerceIn(0.35f, 1f),
-                    )
-                }
-                drawPath(shape.path, color = color)
-                if (shape.muscleGroup != null) {
-                    drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
+            translate(left = sourceViewBox[0] - cropBox[0], top = sourceViewBox[1] - cropBox[1]) {
+                shapes.forEach { shape ->
+                    val isHighlighted = shape.muscleGroup?.name in highlightGroups
+                    val intensity = shape.muscleGroup?.name?.let(intensities::get)
+                    val color = when {
+                        !isHighlighted && showNeutralContext -> neutralColor
+                        !isHighlighted -> return@forEach
+                        intensity != null && intensity > 0f && shape.muscleGroup?.name in groupColors ->
+                            groupColors.getValue(shape.muscleGroup!!.name).copy(alpha = (0.4f + 0.6f * intensity).coerceIn(0.4f, 1f))
+                        intensity != null && intensity > 0f ->
+                            Color(heatColorRgb(intensity, shape.lightness))
+                        else -> (shape.muscleGroup?.name?.let(groupColors::get) ?: accentColor).copy(
+                            alpha = (
+                                (0.55f + shape.lightness * 0.45f) *
+                                    (shape.muscleGroup?.name?.let(highlightStrengths::get) ?: 1f)
+                                ).coerceIn(0.35f, 1f),
+                        )
+                    }
+                    drawPath(shape.path, color = color)
+                    if (shape.muscleGroup != null) {
+                        drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
+                    }
                 }
             }
         }

@@ -96,7 +96,10 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     private val _isHydrated = MutableStateFlow(false)
     val isHydrated: StateFlow<Boolean> = _isHydrated.asStateFlow()
 
-    suspend fun clearLocalWorkoutData() = repository.clearLocalWorkoutData()
+    suspend fun clearLocalWorkoutData() {
+        repository.clearLocalWorkoutData()
+        com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
+    }
 
     init {
         viewModelScope.launch {
@@ -295,7 +298,10 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun deleteSession(sessionId: Long) {
-        viewModelScope.launch { repository.deleteSession(sessionId) }
+        viewModelScope.launch {
+            repository.deleteSession(sessionId)
+            com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
+        }
     }
 
     fun exportBackup(destination: Uri) {
@@ -310,7 +316,10 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     fun restoreBackup(source: Uri) {
         viewModelScope.launch {
             backupManager.restore(source).fold(
-                onSuccess = { summary -> _backupResult.value = BackupResult(summary.toMessage(), isError = false) },
+                onSuccess = { summary ->
+                    _backupResult.value = BackupResult(summary.toMessage(), isError = false)
+                    com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
+                },
                 onFailure = { e -> _backupResult.value = BackupResult(e.backupMessage("That file could not be restored. Pick a backup made by TimeGo."), isError = true) },
             )
         }

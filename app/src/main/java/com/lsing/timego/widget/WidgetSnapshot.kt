@@ -109,7 +109,7 @@ object WidgetSnapshotLoader {
         )
         val freshRegions = freshMuscleRegionsSummary(muscleIntensities, limit = 2)
 
-        val lastClosed = sessions.filter { it.endEpochMillis != null }.maxByOrNull { it.date }
+        val lastClosed = sessions.filter { it.endEpochMillis != null }.maxByOrNull { it.endEpochMillis ?: it.startEpochMillis }
         val lastSessionLabel = if (lastClosed == null) {
             "No sessions yet"
         } else {

@@ -95,7 +95,7 @@ private fun NumberCell(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .border(if (selected || isError) 2.dp else 1.5.dp, outline, RoundedCornerShape(12.dp))
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .padding(horizontal = 4.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center,
         ) {
             BasicTextField(
@@ -103,7 +103,7 @@ private fun NumberCell(
                 onValueChange = { onTextChange(filterInput(it)) },
                 singleLine = true,
                 textStyle = LedgerFigureValue.copy(
-                    fontSize = 40.sp,
+                    fontSize = 32.sp,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
@@ -121,11 +121,11 @@ private fun NumberCell(
                             Text(
                                 placeholder,
                                 style = LedgerFigureValue.copy(
-                                    fontSize = 40.sp,
+                                    fontSize = 32.sp,
                                     textAlign = TextAlign.Center,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Light,
+                                    fontWeight = if (placeholderIsTarget) androidx.compose.ui.text.font.FontWeight.Normal else androidx.compose.ui.text.font.FontWeight.Light,
                                 ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                color = if (placeholderIsTarget) PlateBlue.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                             )
                         }
                         inner()
@@ -165,55 +165,68 @@ fun SetEntryTile(
     secondUnit: String = "reps",
     secondDecimal: Boolean = false,
     separator: String = "x",
+    stepper: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .border(1.dp, Hairline, RoundedCornerShape(16.dp))
-            .padding(horizontal = 8.dp, vertical = 12.dp),
+            .border(1.dp, Hairline, RoundedCornerShape(14.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            NumberCell(
-                unit = weightUnit,
-                text = weightText,
-                onTextChange = onWeightChange,
-                placeholder = weightPlaceholder,
-                placeholderIsTarget = placeholderIsTarget,
-                selected = selected == EntryField.WEIGHT,
-                onFocused = { onSelect(EntryField.WEIGHT) },
-                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
-                keyboardActions = weightKeyboardActions,
-                focusRequester = weightFocus,
-                isError = weightError,
-                filterInput = ::filterDecimal,
-                modifier = Modifier.weight(1f),
-            )
-            Text(separator, style = LedgerFigureValue.copy(fontSize = 20.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
-            NumberCell(
-                unit = secondUnit,
-                text = repsText,
-                onTextChange = onRepsChange,
-                placeholder = repsPlaceholder,
-                placeholderIsTarget = placeholderIsTarget,
-                selected = selected == EntryField.REPS,
-                onFocused = { onSelect(EntryField.REPS) },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (secondDecimal) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Number,
-                    imeAction = androidx.compose.ui.text.input.ImeAction.Done,
-                ),
-                keyboardActions = repsKeyboardActions,
-                focusRequester = repsFocus,
-                isError = repsError,
-                filterInput = if (secondDecimal) ::filterDecimal else { raw -> filterWholeNumber(raw) },
-                modifier = Modifier.weight(1f),
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = if (stepper != null) 8.dp else 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (stepper != null) 4.dp else 8.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                NumberCell(
+                    unit = weightUnit,
+                    text = weightText,
+                    onTextChange = onWeightChange,
+                    placeholder = weightPlaceholder,
+                    placeholderIsTarget = placeholderIsTarget,
+                    selected = selected == EntryField.WEIGHT,
+                    onFocused = { onSelect(EntryField.WEIGHT) },
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+                    keyboardActions = weightKeyboardActions,
+                    focusRequester = weightFocus,
+                    isError = weightError,
+                    filterInput = ::filterDecimal,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(separator, style = LedgerFigureValue.copy(fontSize = 20.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+                NumberCell(
+                    unit = secondUnit,
+                    text = repsText,
+                    onTextChange = onRepsChange,
+                    placeholder = repsPlaceholder,
+                    placeholderIsTarget = placeholderIsTarget,
+                    selected = selected == EntryField.REPS,
+                    onFocused = { onSelect(EntryField.REPS) },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (secondDecimal) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Number,
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                    ),
+                    keyboardActions = repsKeyboardActions,
+                    focusRequester = repsFocus,
+                    isError = repsError,
+                    filterInput = if (secondDecimal) ::filterDecimal else { raw -> filterWholeNumber(raw) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (caption != null) {
+                Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.Center) {
+                    Text(caption, style = MaterialTheme.typography.labelSmall, color = captionColor)
+                }
+            }
         }
-        Box(modifier = Modifier.height(20.dp), contentAlignment = Alignment.Center) {
-            if (caption != null) Text(caption, style = MaterialTheme.typography.labelMedium, color = captionColor)
+        if (stepper != null) {
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+            stepper()
         }
     }
 }
@@ -276,31 +289,41 @@ fun StepperStrip(
     plusDescription: String,
     modifier: Modifier = Modifier,
     onStepClick: (() -> Unit)? = null,
+    fused: Boolean = false,
 ) {
-    Row(
-        modifier = modifier
+    val barHeight = if (fused) 42.dp else 56.dp
+    val rowModifier = if (fused) {
+        modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(barHeight)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+    } else {
+        modifier
+            .fillMaxWidth()
+            .height(barHeight)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, Hairline, RoundedCornerShape(12.dp)),
+            .border(1.dp, Hairline, RoundedCornerShape(12.dp))
+    }
+    Row(
+        modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onMinus, modifier = Modifier.weight(1f).height(56.dp)) {
+        IconButton(onClick = onMinus, modifier = Modifier.weight(1f).height(barHeight)) {
             Icon(Icons.Filled.Remove, contentDescription = minusDescription)
         }
-        Box(modifier = Modifier.width(1.dp).height(56.dp).background(Hairline))
+        Box(modifier = Modifier.width(1.dp).height(barHeight).background(Hairline))
         Column(
-            modifier = Modifier.weight(1.4f).height(56.dp)
+            modifier = Modifier.weight(1.4f).height(barHeight)
                 .then(if (onStepClick != null) Modifier.clickable(onClickLabel = "Change step size", onClick = onStepClick) else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Text(adjusting, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(step, style = LedgerFigureValue.copy(fontSize = 15.sp), color = MaterialTheme.colorScheme.onSurface)
+            Text(step, style = LedgerFigureValue.copy(fontSize = if (fused) 14.sp else 15.sp), color = MaterialTheme.colorScheme.onSurface)
         }
-        Box(modifier = Modifier.width(1.dp).height(56.dp).background(Hairline))
-        IconButton(onClick = onPlus, modifier = Modifier.weight(1f).height(56.dp)) {
+        Box(modifier = Modifier.width(1.dp).height(barHeight).background(Hairline))
+        IconButton(onClick = onPlus, modifier = Modifier.weight(1f).height(barHeight)) {
             Icon(Icons.Filled.Add, contentDescription = plusDescription)
         }
     }
@@ -316,6 +339,36 @@ fun filterDecimal(raw: String): String {
     val single = if (point < 0) cleaned else cleaned.substring(0, point + 1) + cleaned.substring(point + 1).replace(".", "")
     val limited = if (point < 0) single else single.substring(0, minOf(single.length, point + 3))
     return limited.take(6)
+}
+
+/** Compact dot sequence for the Draft D telemetry strip (16.dp circles, 8.dp connectors). */
+@Composable
+fun SetTimelineDots(done: Int, planned: Int?, modifier: Modifier = Modifier) {
+    val total = maxOf(planned ?: (done + 1), done + 1)
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        repeat(total) { index ->
+            if (index > 0) {
+                Box(
+                    modifier = Modifier
+                        .width(8.dp)
+                        .height(2.dp)
+                        .background(if (index <= done) PlateGreen else Hairline),
+                )
+            }
+            val dotModifier = Modifier.size(16.dp)
+            when {
+                index < done -> Box(
+                    modifier = dotModifier.clip(CircleShape).background(PlateGreen),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(10.dp)) }
+                index == done -> Box(
+                    modifier = dotModifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface)) }
+                else -> Box(modifier = dotModifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
+            }
+        }
+    }
 }
 
 /** One line of dots for the sets of this exercise: done (green tick), the one you are on (ring), and the rest of the plan (dashed). */

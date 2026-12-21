@@ -14,8 +14,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.lsing.timego.data.SettingsRepository
 import com.lsing.timego.data.ThemeMode
+import androidx.lifecycle.lifecycleScope
 import com.lsing.timego.ui.TimeGoNavHost
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import com.lsing.timego.ui.theme.TimeGoTheme
 
@@ -36,6 +39,9 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         val settings = SettingsRepository(applicationContext)
+        lifecycleScope.launch(Dispatchers.Default) {
+            com.lsing.timego.ui.common.prewarmMuscleBodyGeometry()
+        }
         // Read once up front (a few bytes from DataStore) so a light-mode user never sees a dark flash.
         val initialMode = runBlocking { settings.themeMode.first() }
         setContent {

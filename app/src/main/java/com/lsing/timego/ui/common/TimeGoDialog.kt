@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -102,7 +103,7 @@ fun TimeGoDialog(
         }
     }
 
-    val scrimAlpha by animateFloatAsState(
+    val scrimAlphaState = animateFloatAsState(
         targetValue = if (transitionState.targetState) 1f else 0f,
         animationSpec = tween(durationMillis = 200),
         label = "dialogScrimAlpha",
@@ -117,11 +118,14 @@ fun TimeGoDialog(
         properties = properties,
     ) {
         BlurBehindWindow()
+        val scrimColor = LocalTimeGoPalette.current.scrim
         CompositionLocalProvider(LocalTimeGoDialogDismiss provides animateAndDismiss) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(LocalTimeGoPalette.current.scrim.copy(alpha = LocalTimeGoPalette.current.scrim.alpha * scrimAlpha))
+                    .drawBehind {
+                        drawRect(scrimColor.copy(alpha = scrimColor.alpha * scrimAlphaState.value))
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

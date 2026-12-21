@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.combinedClickable
@@ -728,14 +730,15 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
     ScreenOverlay {
         // Rides above the dock and, when the rest bar is up, above that too; the spring makes it glide as the
         // bar expands or collapses.
-        val lift by animateDpAsState(LocalRestClearance.current, TimeGoMotion.liftSpec, label = "selectorLift")
+        val liftState = animateDpAsState(LocalRestClearance.current, TimeGoMotion.liftSpec, label = "selectorLift")
         PillSelector(
             options = ProgressSegment.entries.map { it.label },
             selectedIndex = selectedSegment.ordinal,
             onSelect = { viewModel.selectSegment(ProgressSegment.entries[it]) },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = LocalDockHeight.current + lift + 8.dp)
+                .padding(bottom = LocalDockHeight.current + 8.dp)
+                .offset { IntOffset(0, -liftState.value.roundToPx()) }
                 .frosted(RoundedCornerShape(32.dp)),
         )
     }

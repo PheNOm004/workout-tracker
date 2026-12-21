@@ -3,6 +3,7 @@ package com.lsing.timego.ui.log
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import com.lsing.timego.ui.common.rememberDismissKeyboard
@@ -49,7 +50,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -311,6 +314,8 @@ private data class LogExtras(
 private val LocalLogExtras = androidx.compose.runtime.compositionLocalOf { LogExtras() }
 private const val EXPAND_FOLLOW_NANOS = 1_000_000_000L
 private const val EXPAND_FOLLOW_FRACTION = 0.25f
+private const val AUTO_COLLAPSE_ARM_FRACTION = 0.50f
+private const val AUTO_COLLAPSE_VISIBLE_FRACTION = 0.30f
 
 /** ExerciseCard recentres itself in its scroll parent when expanded; the active-session list scrolls to
  *  each card itself (see LoggingContent), so it turns this off. */
@@ -1133,7 +1138,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
 }
 
 @Composable
-private fun LoggingContent(
+@OptIn(ExperimentalFoundationApi::class) private fun LoggingContent(
     sessionId: Long,
     viewModel: LogViewModel,
     activeTimer: ActiveTimer?,
@@ -1179,7 +1184,9 @@ private fun LoggingContent(
         }
     }
     var showEndSessionConfirmation by remember { mutableStateOf(false) }
-    val activeListState = rememberLazyListState()
+    val activeListState = rememberLazyListState(
+        cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f),
+    )
     val exercisesById = remember(libraryExercises) { libraryExercises.associateBy { it.id } }
     val selectedExercises = remember(selectedExerciseIds, swaps, activeSessionSetsByExercise, exercisesById) {
         (com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys) + activeSessionSetsByExercise.keys)
@@ -1196,6 +1203,7 @@ private fun LoggingContent(
     val allRoutines by viewModel.routines.collectAsStateWithLifecycle()
     val variantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
     val lastUsedVariants by viewModel.lastUsedVariants.collectAsStateWithLifecycle()
+    val exerciseUsageCounts by viewModel.exerciseUsageCountsFlow.collectAsStateWithLifecycle()
     // Remember the last pick: an exercise whose equipment was chosen before opens on that equipment, once per exercise per workout.
     // It goes through the same swap list as a manual choice, so prescriptions and the next-exercise logic stay in step.
     var rememberedFor by rememberSaveable(sessionId) { mutableStateOf(listOf<Long>()) }
@@ -1240,21 +1248,29 @@ private fun LoggingContent(
         )
     }
     val focusedExerciseId = expandedExerciseIds.singleOrNull()
+    val familyCounts = remember(selectedExercises, variantIndex) {
+        selectedExercises.groupingBy { variantIndex.infoOf(it)?.familyKey }.eachCount()
+    }
+    fun slotKeyFor(exercise: com.lsing.timego.data.Exercise): String {
+        val familyKey = variantIndex.infoOf(exercise)?.familyKey
+        return if (familyKey != null && familyCounts[familyKey] == 1) "family-$familyKey" else "exercise-${exercise.id}"
+    }
+    val focusedSlotKey = selectedExercises.firstOrNull { it.id == focusedExerciseId }?.let(::slotKeyFor)
     val density = LocalDensity.current
     // Each exercise is its own lazy item, so the expanded one can be scrolled to exactly: top of the
-    // viewport with a small gap. Scrolled twice because the previously expanded card is still collapsing
-    // during the first scroll and shifts everything below it.
+    // viewport with a small gap. Keyed by slot key so switching equipment/grip variants inside the
+    // same expanded card never re-triggers the scroll-follow loop.
     var focusAppliedOnce by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(focusedExerciseId) {
+    LaunchedEffect(focusedSlotKey) {
         val index = selectedExercises.indexOfFirst { it.id == focusedExerciseId }
         if (index < 0) return@LaunchedEffect
         val target = FIRST_EXERCISE_ITEM_INDEX + index
-        val topGap = -with(density) { Spacing.Small.roundToPx() }
+        val desiredTopOffset = with(density) { Spacing.Small.roundToPx() }
         if (!focusAppliedOnce) {
             // First arrival (e.g. back from the picker after logging): the page is already sliding in, so
             // place the card instantly rather than layering a second scroll animation on top of it.
             focusAppliedOnce = true
-            activeListState.scrollToItem(target, topGap)
+            activeListState.scrollToItem(target, -desiredTopOffset)
         }
         // The opening card keeps growing and the previously open one shrinks above it, so its position moves for
         // about a second. A one-shot animated scroll aims at where the card is now and overshoots (it leaves the
@@ -1263,12 +1279,44 @@ private fun LoggingContent(
         val endNanos = System.nanoTime() + EXPAND_FOLLOW_NANOS
         while (System.nanoTime() < endNanos) {
             withFrameNanos { }
+            if (activeListState.isScrollInProgress) break
             val offset = activeListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }?.offset
             if (offset == null) {
-                activeListState.scrollToItem(target, topGap)
+                activeListState.scrollToItem(target, -desiredTopOffset)
             } else {
-                val gap = (offset - topGap).toFloat()
+                val gap = (offset - desiredTopOffset).toFloat()
                 if (kotlin.math.abs(gap) > 1f) activeListState.scrollBy(gap * EXPAND_FOLLOW_FRACTION)
+            }
+        }
+    }
+    val bottomOcclusionPx by androidx.compose.runtime.rememberUpdatedState(
+        with(density) { (LocalDockHeight.current + LocalRestClearance.current).roundToPx() }
+    )
+    LaunchedEffect(focusedSlotKey, selectedExercises.size) {
+        if (focusedSlotKey == null) return@LaunchedEffect
+        val index = selectedExercises.indexOfFirst { slotKeyFor(it) == focusedSlotKey }
+        if (index < 0) return@LaunchedEffect
+        val target = FIRST_EXERCISE_ITEM_INDEX + index
+        var seenMostlyVisible = false
+        androidx.compose.runtime.snapshotFlow {
+            val layoutInfo = activeListState.layoutInfo
+            val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+            if (item == null || item.size <= 0) {
+                0f
+            } else {
+                val viewportTop = layoutInfo.viewportStartOffset
+                val viewportBottom = (layoutInfo.viewportEndOffset - bottomOcclusionPx)
+                    .coerceAtLeast(viewportTop)
+                val visibleTop = maxOf(item.offset, viewportTop)
+                val visibleBottom = minOf(item.offset + item.size, viewportBottom)
+                ((visibleBottom - visibleTop).coerceAtLeast(0).toFloat() / item.size)
+                    .coerceIn(0f, 1f)
+            }
+        }.collect { visibleFraction ->
+            if (visibleFraction >= AUTO_COLLAPSE_ARM_FRACTION) {
+                seenMostlyVisible = true
+            } else if (seenMostlyVisible && visibleFraction <= AUTO_COLLAPSE_VISIBLE_FRACTION) {
+                onExpandedExerciseIdsChange(emptyList())
             }
         }
     }
@@ -1307,12 +1355,17 @@ private fun LoggingContent(
         LocalSwapExercise provides { name -> swapTargetId = selectedExercises.firstOrNull { it.name == name }?.id },
     ) {
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
+    val expandScrollRoom by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (focusedExerciseId != null) 200.dp else 0.dp,
+        animationSpec = TimeGoMotion.liftSpec,
+        label = "expandScrollRoom",
+    )
     LazyColumn(
         state = activeListState,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = Spacing.Large),
-        contentPadding = PaddingValues(bottom = Spacing.ExtraLarge + LocalDockHeight.current + LocalRestClearance.current),
+        contentPadding = PaddingValues(bottom = Spacing.ExtraLarge + LocalDockHeight.current + LocalRestClearance.current + expandScrollRoom),
     ) {
             item(key = "activeHeader") {
                 val readinessEnabled by viewModel.readinessEnabled.collectAsStateWithLifecycle()
@@ -1364,7 +1417,11 @@ private fun LoggingContent(
                     SectionHeader("Exercises", topPadding = Spacing.Small)
                 }
             }
-            items(selectedExercises, key = { "exercise-${it.id}" }) { exercise ->
+            items(
+                selectedExercises,
+                key = ::slotKeyFor,
+                contentType = { it.loggingType },
+            ) { exercise ->
                 Column {
                 run {
                     val currentExerciseSets = activeSessionSetsByExercise[exercise.id].orEmpty()
@@ -1423,6 +1480,7 @@ private fun LoggingContent(
                             gripChoices = variantIndex.gripChoicesFor(exercise),
                             selectedGrip = variantIndex.gripOf(exercise),
                             onSelectGrip = { label -> viewModel.chooseGrip(exercise, label) { toId -> onSwapExercise(exercise.id, toId) } },
+                            variantUsageCounts = exerciseUsageCounts,
                             isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
                             latestBodyWeightKg = latestBodyWeightKg,
                             isFavorite = exercise.id in favoriteExerciseIds,
@@ -1859,6 +1917,8 @@ private fun ExerciseRowHeader(
     onToggle: () -> Unit,
     todaySummary: String? = null,
     todaySetCount: Int = 0,
+    hideBadgeWhenExpanded: Boolean = false,
+    variantBar: (@Composable () -> Unit)? = null,
 ) {
     val starScaleState = animateFloatAsState(
         targetValue = if (isFavorite) 1.2f else 1f,
@@ -1871,7 +1931,7 @@ private fun ExerciseRowHeader(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
-            .padding(Spacing.Medium),
+            .padding(horizontal = Spacing.Medium, vertical = if (expanded && hideBadgeWhenExpanded) 10.dp else Spacing.Medium),
     ) {
         Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.padding(end = Spacing.Small))
         // Two states, told apart by label and colour: green TODAY once a set is logged, blue TARGET
@@ -1888,7 +1948,7 @@ private fun ExerciseRowHeader(
         Column(modifier = Modifier.weight(1f)) {
             val swapExercise = LocalSwapExercise.current
             val shownName = LocalDisplayNames.current[exerciseName] ?: exerciseName
-            if (swapExercise != null && !LocalKeepCardHeaderVisible.current && exerciseName in LocalSwappableNames.current) {
+            if (expanded && swapExercise != null && !LocalKeepCardHeaderVisible.current && exerciseName in LocalSwappableNames.current) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(shownName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
                     IconButton(onClick = { swapExercise(exerciseName) }, modifier = Modifier.size(32.dp)) {
@@ -1907,7 +1967,7 @@ private fun ExerciseRowHeader(
             if (LocalKeepCardHeaderVisible.current) LocalExerciseSubtitles.current[exerciseName]?.let { subtitle ->
                 Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            if (badgeValue != null) {
+            if (badgeValue != null && !(expanded && hideBadgeWhenExpanded)) {
                 // FlowRow so the figure drops to its own line at large text sizes instead of being squeezed into a column.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Small), verticalArrangement = Arrangement.Center) {
                     badgeLabel?.let { Text(it, style = com.lsing.timego.ui.theme.EyebrowStyle, color = badgeColor, modifier = Modifier.alignByBaseline()) }
@@ -1919,27 +1979,44 @@ private fun ExerciseRowHeader(
                     )
                 }
             }
+            if (expanded) variantBar?.invoke()
         }
         val showDetails = LocalShowExerciseDetails.current
-        IconButton(onClick = { showDetails(exerciseName) }, modifier = Modifier.size(48.dp)) {
+        if (!expanded && isFavorite) {
             Icon(
-                Icons.Outlined.Info,
-                contentDescription = "Exercise details",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                Icons.Filled.Star,
+                contentDescription = "Favorite",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = Spacing.Small).size(14.dp),
             )
         }
-        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
-            Icon(
-                if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-                tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.graphicsLayer {
-                    val s = starScaleState.value
-                    scaleX = s
-                    scaleY = s
-                },
-            )
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(TimeGoMotion.fadeEnter),
+            exit = fadeOut(TimeGoMotion.fadeExit),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { showDetails(exerciseName) }, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Outlined.Info,
+                        contentDescription = "Exercise details",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                        contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer {
+                            val s = starScaleState.value
+                            scaleX = s
+                            scaleY = s
+                        },
+                    )
+                }
+            }
         }
         com.lsing.timego.ui.common.ExpandChevron(expanded)
     }
@@ -1978,15 +2055,15 @@ private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Compos
             // Keep the whole card clear of what floats over the list (search bar, rest bar, dock), and show
             // its top first when it is taller than the space left.
             val visiblePx = (windowHeightPx - bottomClearancePx - topChromePx).coerceAtLeast(1f)
-            val top = if (cardHeight > visiblePx) cardHeight - visiblePx else -topGapPx
-            // The picker list is much shorter than the window, so bottom-aligning there scrolls the exercise name away.
+            val rectBottom = if (cardHeight > visiblePx) visiblePx else cardHeight + bottomClearancePx
+            // The picker list is much shorter than the window, so always anchor the card's top when taller than viewport.
             bringIntoViewRequester.bringIntoView(
                 if (keepHeader) androidx.compose.ui.geometry.Rect(0f, 0f, cardWidth.toFloat(), minOf(cardHeight.toFloat(), headerFirstPx))
                 else androidx.compose.ui.geometry.Rect(
                     left = 0f,
-                    top = top,
+                    top = -topGapPx,
                     right = cardWidth.toFloat(),
-                    bottom = cardHeight + bottomClearancePx,
+                    bottom = rectBottom,
                 ),
             )
         }
@@ -2061,6 +2138,7 @@ private fun StrengthLogRow(
     gripChoices: List<com.lsing.timego.domain.EquipmentChoice> = emptyList(),
     selectedGrip: String? = null,
     onSelectGrip: ((String) -> Unit)? = null,
+    variantUsageCounts: Map<Long, Int> = emptyMap(),
 ) {
     // Bodyweight exercises (Pull-Up, Push-Up, Dip, ...) ask for just the added weight k (e.g. a
     // weighted vest) -- blank/0 means bodyweight-only, not "no weight logged." weightKg (the
@@ -2098,9 +2176,14 @@ private fun StrengthLogRow(
     } else {
         null
     }
-    // With a target on screen and nothing typed, one tap logs the target as shown.
+    // Resolve each field independently: adjusting one box keeps the other box's ghost target live.
+    val targetKg = suggestion?.let {
+        if (isBodyweight) com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg) else displayKg(it.weightKg)
+    }
+    val effectiveWeight = if (isBodyweight) enteredWeight else (enteredWeight ?: targetKg)
+    val effectiveReps = reps ?: suggestion?.reps ?: prescription?.repMin
     val useTarget = suggestion != null && weightText.isBlank() && repsText.isBlank()
-    val canLog = validRpe && (useTarget || (reps != null && if (isBodyweight) totalBodyweightLoad != null else enteredWeight != null))
+    val canLog = validRpe && effectiveReps != null && if (isBodyweight) totalBodyweightLoad != null else effectiveWeight != null
     val dismissKeyboard = rememberDismissKeyboard()
     val weightFocus = remember { FocusRequester() }
     val repsFocus = remember { FocusRequester() }
@@ -2114,16 +2197,16 @@ private fun StrengthLogRow(
             isWarmup = false
             dismissKeyboard()
         } else if (isBodyweight) {
-            if (reps != null && enteredWeight != null && totalBodyweightLoad != null) {
-                onLog(totalBodyweightLoad, reps, suggestion?.reps ?: reps, isWarmup, enteredWeight, rpe, targetProvenanceFor(suggestion != null))
+            if (effectiveReps != null && enteredWeight != null && totalBodyweightLoad != null) {
+                onLog(totalBodyweightLoad, effectiveReps, suggestion?.reps ?: effectiveReps, isWarmup, enteredWeight, rpe, targetProvenanceFor(suggestion != null))
                 weightText = ""
                 repsText = ""
                 rpeText = ""
                 isWarmup = false
                 dismissKeyboard()
             }
-        } else if (enteredWeight != null && reps != null) {
-            onLog(com.lsing.timego.domain.combinedEntryToStored(enteredWeight, combined), reps, suggestion?.reps ?: reps, isWarmup, null, rpe, targetProvenanceFor(suggestion != null))
+        } else if (effectiveWeight != null && effectiveReps != null) {
+            onLog(com.lsing.timego.domain.combinedEntryToStored(effectiveWeight, combined), effectiveReps, suggestion?.reps ?: effectiveReps, isWarmup, null, rpe, targetProvenanceFor(suggestion != null))
             weightText = ""
             repsText = ""
             rpeText = ""
@@ -2153,6 +2236,12 @@ private fun StrengthLogRow(
     val todayHint = workingToday.lastOrNull()?.let { set ->
         if (isBodyweight && set.addedWeightKg != null) "${formatCalisthenicsWeight(set.addedWeightKg)} x ${set.reps}" else "${displayKg(set.weightKg)}kg x ${set.reps}"
     }
+    val hasVariants = (equipmentChoices.isNotEmpty() && onSelectEquipment != null) ||
+        (gripChoices.isNotEmpty() && onSelectGrip != null)
+    var activeVariantPicker by rememberSaveable { mutableStateOf(VariantPicker.NONE) }
+    LaunchedEffect(expanded) {
+        if (!expanded) activeVariantPicker = VariantPicker.NONE
+    }
     ExerciseCard(expanded, pulseId) {
         ExerciseRowHeader(
             exerciseName,
@@ -2165,36 +2254,80 @@ private fun StrengthLogRow(
             onToggle = onToggle,
             todaySummary = todayHint,
             todaySetCount = workingToday.size,
+            hideBadgeWhenExpanded = true,
+            variantBar = if (hasVariants) {
+                {
+                    VariantPillBar(
+                        selectedEquipment = if (equipmentChoices.isNotEmpty() && onSelectEquipment != null) selectedEquipment else null,
+                        selectedGrip = if (gripChoices.isNotEmpty() && onSelectGrip != null) selectedGrip else null,
+                        activePicker = activeVariantPicker,
+                        onTogglePicker = { activeVariantPicker = it },
+                    )
+                }
+            } else null,
         )
         AnimatedExpand(expanded) {
             HorizontalDivider(
                 color = Hairline.copy(alpha = 0.5f),
                 thickness = 0.5.dp,
-                modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
+                modifier = Modifier.padding(horizontal = Spacing.Medium),
             )
-            if (suggestion != null) {
-                Text(
-                    suggestion.note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(horizontal = Spacing.Medium),
-                )
+            if (hasVariants) {
+                AnimatedExpand(activeVariantPicker != VariantPicker.NONE) {
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = activeVariantPicker,
+                        transitionSpec = {
+                            androidx.compose.animation.fadeIn(TimeGoMotion.fadeEnter) togetherWith
+                                androidx.compose.animation.fadeOut(TimeGoMotion.fadeExit)
+                        },
+                        label = "variantPickerTray",
+                    ) { picker ->
+                        when (picker) {
+                            VariantPicker.EQUIPMENT -> if (equipmentChoices.isNotEmpty() && onSelectEquipment != null) {
+                                VariantPickerTray(
+                                    eyebrow = "EQUIPMENT",
+                                    choices = equipmentChoices,
+                                    selected = selectedEquipment,
+                                    onSelect = { label ->
+                                        activeVariantPicker = VariantPicker.NONE
+                                        if (label != selectedEquipment) onSelectEquipment(label)
+                                    },
+                                    usageCounts = variantUsageCounts,
+                                    modifier = Modifier.padding(horizontal = Spacing.Medium).padding(top = Spacing.Small),
+                                )
+                            }
+                            VariantPicker.GRIP -> if (gripChoices.isNotEmpty() && onSelectGrip != null) {
+                                VariantPickerTray(
+                                    eyebrow = "GRIP",
+                                    choices = gripChoices,
+                                    selected = selectedGrip,
+                                    onSelect = { label ->
+                                        activeVariantPicker = VariantPicker.NONE
+                                        if (label != selectedGrip) onSelectGrip(label)
+                                    },
+                                    usageCounts = variantUsageCounts,
+                                    modifier = Modifier.padding(horizontal = Spacing.Medium).padding(top = Spacing.Small),
+                                )
+                            }
+                            VariantPicker.NONE -> Spacer(modifier = Modifier.height(0.dp))
+                        }
+                    }
+                }
             }
-            if (isBodyweight && bodyWeight == null) {
-                Text(
-                    "Log a valid body weight on Progress before logging calisthenics.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
-                )
-            }
+            androidx.compose.animation.AnimatedContent(
+                targetState = exerciseId,
+                contentAlignment = Alignment.TopCenter,
+                transitionSpec = {
+                    (androidx.compose.animation.fadeIn(TimeGoMotion.fadeEnter) togetherWith
+                        androidx.compose.animation.fadeOut(TimeGoMotion.fadeExit)) using
+                        androidx.compose.animation.SizeTransform(clip = true) { _, _ -> TimeGoMotion.expandEnter }
+                },
+                label = "variantBody",
+            ) { activeExerciseId ->
             val rpeMode = LocalRpeEntryMode.current
             val workingDone = currentSessionSets.count { !it.isWarmup }
             val lastDisplayKg = lastWorkingSet?.let {
                 if (isBodyweight && it.addedWeightKg != null) it.addedWeightKg else displayKg(it.weightKg)
-            }
-            val targetKg = suggestion?.let {
-                if (isBodyweight) com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg) else displayKg(it.weightKg)
             }
             fun formatKg(value: Double) = "%.1f".format(value).trimEnd('0').trimEnd('.')
             val shownKg = enteredWeight ?: targetKg
@@ -2205,45 +2338,63 @@ private fun StrengthLogRow(
                 deltaKg > 0 -> "+${formatKg(deltaKg)} vs last"
                 else -> "${formatKg(deltaKg)} vs last"
             }
-            val repsCaption = if (repsText.isBlank()) null else (suggestion?.let { "target ${it.reps}" }
-                ?: prescription?.let { "target ${it.repMin}-${it.repMax}" })
             Column(
-                modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.Medium, vertical = Spacing.Small),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
             ) {
                 val allPrescribedDone = prescription != null && workingDone >= prescription.sets
-                if (equipmentChoices.isNotEmpty() && onSelectEquipment != null) EquipmentChips(equipmentChoices, selectedEquipment, onSelectEquipment)
-                if (gripChoices.isNotEmpty() && onSelectGrip != null) EquipmentChips(gripChoices, selectedGrip, onSelectGrip, caption = "Grip")
-                SetTimeline(done = workingDone, planned = prescription?.sets)
-                if (prescription != null && !allPrescribedDone) {
-                    Text(
-                        "Target ${com.lsing.timego.domain.prescriptionLabel(prescription)} reps \u00b7 rest ${prescription.restText}",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                }
-                if (allPrescribedDone && prescription != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(PlateGreen)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            "✓ All ${prescription.sets} sets done",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = com.lsing.timego.ui.theme.OnPlateGreen,
-                        )
-                    }
-                }
-                val bestE1rm = extras.bestOneRepMaxByExercise[exerciseId]
+                val bestE1rm = extras.bestOneRepMaxByExercise[activeExerciseId]
+                var isNewPr = false
+                var repsNeeded: Int? = null
                 if (!isBodyweight && bestE1rm != null && shownKg != null && !isWarmup) {
                     val evalStoredKg = com.lsing.timego.domain.combinedEntryToStored(shownKg, combined)
-                    val evalReps = reps ?: (if (useTarget) suggestion?.reps else null)
-                    val isNewPr = evalReps != null && com.lsing.timego.domain.estimatedOneRepMax(evalStoredKg, evalReps) > bestE1rm + 0.05
-                    val repsNeeded = if (isNewPr) null else com.lsing.timego.domain.repsToBeatOneRepMax(evalStoredKg, bestE1rm)
+                    val evalReps = effectiveReps
+                    isNewPr = evalReps != null && com.lsing.timego.domain.estimatedOneRepMax(evalStoredKg, evalReps) > bestE1rm + 0.05
+                    repsNeeded = if (isNewPr) null else com.lsing.timego.domain.repsToBeatOneRepMax(evalStoredKg, bestE1rm)
+                }
+                // Draft D single telemetry strip: dots + plan/rest + inline PR badge
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .border(1.dp, Hairline, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SetTimelineDots(done = workingDone, planned = prescription?.sets)
+                    Text(
+                        text = when {
+                            allPrescribedDone && prescription != null -> "All ${prescription.sets} sets done"
+                            prescription != null -> "${com.lsing.timego.domain.prescriptionLabel(prescription)} \u00b7 ${prescription.restText}"
+                            else -> "Set ${workingDone + 1}"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (allPrescribedDone) PlateGreen else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
                     if (isNewPr || repsNeeded != null) {
                         LivePrBadge(isNewPr = isNewPr, repsNeeded = repsNeeded)
                     }
+                }
+                if (suggestion != null) {
+                    Text(
+                        suggestion.note,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                if (isBodyweight && bodyWeight == null) {
+                    Text(
+                        "Log a valid body weight on Progress before logging calisthenics.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
                 var selectedField by rememberSaveable(exerciseName) { mutableStateOf(EntryField.WEIGHT) }
                 val tileCaption = listOfNotNull(weightCaption, suggestion?.let { "target ${it.reps}" } ?: prescription?.let { "target ${it.repMin}-${it.repMax}" })
@@ -2271,6 +2422,30 @@ private fun StrengthLogRow(
                     repsKeyboardActions = rememberAdvanceKeyboardActions(onDone = { if (canLog) logSet() }),
                     weightFocus = weightFocus,
                     repsFocus = repsFocus,
+                    stepper = {
+                        StepperStrip(
+                            adjusting = if (selectedField == EntryField.WEIGHT) "Adjusting kg" else "Adjusting reps",
+                            step = if (selectedField == EntryField.WEIGHT) "${formatKg(stepKg)} kg" else "1 rep",
+                            onStepClick = if (selectedField == EntryField.WEIGHT) {
+                                { sideModes.setWeightStep(activeExerciseId, com.lsing.timego.domain.nextWeightStep(handStepKg)) }
+                            } else null,
+                            onMinus = {
+                                if (selectedField == EntryField.WEIGHT) {
+                                    val next = ((enteredWeight ?: targetKg ?: 0.0) - stepKg).coerceAtLeast(0.0)
+                                    weightText = if (next == 0.0 && isBodyweight) "" else formatKg(next)
+                                } else {
+                                    repsText = ((reps ?: suggestion?.reps ?: prescription?.repMin ?: 1) - 1).coerceAtLeast(1).toString()
+                                }
+                            },
+                            onPlus = {
+                                if (selectedField == EntryField.WEIGHT) weightText = formatKg((enteredWeight ?: targetKg ?: 0.0) + stepKg)
+                                else repsText = ((reps ?: suggestion?.reps ?: prescription?.repMin ?: 0) + 1).toString()
+                            },
+                            minusDescription = if (selectedField == EntryField.WEIGHT) "Decrease weight by ${formatKg(stepKg)} kilograms" else "Decrease reps by one",
+                            plusDescription = if (selectedField == EntryField.WEIGHT) "Increase weight by ${formatKg(stepKg)} kilograms" else "Increase reps by one",
+                            fused = true,
+                        )
+                    },
                 )
                 if (isBarbell && shownKg != null) {
                     val plateLoad = com.lsing.timego.domain.calculateBarbellPlates(shownKg, barWeightKg)
@@ -2281,27 +2456,6 @@ private fun StrengthLogRow(
                         )
                     }
                 }
-                StepperStrip(
-                    adjusting = if (selectedField == EntryField.WEIGHT) "Adjusting kg" else "Adjusting reps",
-                    step = if (selectedField == EntryField.WEIGHT) "${formatKg(stepKg)} kg" else "1 rep",
-                    onStepClick = if (selectedField == EntryField.WEIGHT) {
-                        { sideModes.setWeightStep(exerciseId, com.lsing.timego.domain.nextWeightStep(handStepKg)) }
-                    } else null,
-                    onMinus = {
-                        if (selectedField == EntryField.WEIGHT) {
-                            val next = ((enteredWeight ?: targetKg ?: 0.0) - stepKg).coerceAtLeast(0.0)
-                            weightText = if (next == 0.0 && isBodyweight) "" else formatKg(next)
-                        } else {
-                            repsText = ((reps ?: suggestion?.reps ?: 1) - 1).coerceAtLeast(1).toString()
-                        }
-                    },
-                    onPlus = {
-                        if (selectedField == EntryField.WEIGHT) weightText = formatKg((enteredWeight ?: targetKg ?: 0.0) + stepKg)
-                        else repsText = ((reps ?: suggestion?.reps ?: 0) + 1).toString()
-                    },
-                    minusDescription = if (selectedField == EntryField.WEIGHT) "Decrease weight by ${formatKg(stepKg)} kilograms" else "Decrease reps by one",
-                    plusDescription = if (selectedField == EntryField.WEIGHT) "Increase weight by ${formatKg(stepKg)} kilograms" else "Increase reps by one",
-                )
                 // Slider mode: the RPE strip is part of the card (it slides in with it). It stays optional.
                 androidx.compose.animation.AnimatedVisibility(
                     visible = rpeMode == com.lsing.timego.data.RpeEntryMode.SLIDER,
@@ -2341,7 +2495,7 @@ private fun StrengthLogRow(
                             label = { Text("Warm-up ramp") },
                         )
                     }
-                    if (!isBodyweight && (combined || com.lsing.timego.domain.supportsCombinedEntry(exerciseName))) {
+                    if (!isBodyweight && (combined || com.lsing.timego.domain.supportsCombinedEntry(exerciseName, selectedEquipment))) {
                         FilterChip(
                             selected = combined,
                             onClick = { sideModes.toggleCombinedEntry(exerciseId) },
@@ -2418,7 +2572,7 @@ private fun StrengthLogRow(
                     interactionSource = logInteractionSource,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
+                        .heightIn(min = 48.dp)
                         .tactilePress(pressedScale = 0.97f),
                     onClick = logSet,
                 ) {
@@ -2427,13 +2581,13 @@ private fun StrengthLogRow(
                             !canLog -> if (isBodyweight) "Enter reps" else "Enter weight and reps"
                             isWarmup -> "Log warmup set"
                             allPrescribedDone -> "Log extra set ($workingSetNumber)"
-                            useTarget && suggestion != null -> "Log set $workingSetNumber \u00b7 ${formatKg(targetKg ?: 0.0)} x ${suggestion.reps}"
-                            else -> "Log set $workingSetNumber"
+                            else -> "Log set $workingSetNumber \u00b7 ${if (isBodyweight) formatCalisthenicsWeight(enteredWeight ?: 0.0) else formatKg(effectiveWeight ?: 0.0)} x $effectiveReps"
                         },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     )
                 }
+            }
             }
         }
     }

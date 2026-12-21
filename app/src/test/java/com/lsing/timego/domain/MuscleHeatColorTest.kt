@@ -58,4 +58,17 @@ class MuscleHeatColorTest {
         assertTrue(hexPattern.matches(recolorByLightness("#EC4899", 0.4f)))
         assertTrue(hexPattern.matches(recolorByLightness("#22D3EE", 0.6f)))
     }
+
+    @Test
+    fun `heatColorRgb matches recolorByLightness of heatColor across intensities and lightnesses`() {
+        val intensities = listOf(0f, 0.1f, 0.25f, 0.5f, 0.75f, 1f)
+        val lightnesses = listOf(0.3f, 0.6f, 0.9f)
+        for (intensity in intensities) {
+            for (lightness in lightnesses) {
+                val hex = recolorByLightness(heatColor(intensity), lightness)
+                val expected = (0xFF000000L or hex.removePrefix("#").toLong(16)).toInt()
+                assertEquals("intensity=$intensity lightness=$lightness", expected, heatColorRgb(intensity, lightness))
+            }
+        }
+    }
 }

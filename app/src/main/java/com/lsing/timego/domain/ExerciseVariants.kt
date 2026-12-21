@@ -42,7 +42,11 @@ data class VariantInfo(
 )
 
 /** One equipment option on the logging card: [exerciseId] is the row that already exists, or null when picking it creates one. */
-data class EquipmentChoice(val label: String, val exerciseId: Long?)
+data class EquipmentChoice(
+    val label: String,
+    val exerciseId: Long?,
+    val memberIds: List<Long> = listOfNotNull(exerciseId),
+)
 
 fun equipmentSlug(label: String): String = label.lowercase().replace(' ', '-')
 
@@ -116,7 +120,13 @@ fun equipmentChoices(
     val extras = if (info.closed) emptyList() else patternOptions(exercise, catalogueEquipmentLabel(equipmentOf(info.primaryKey)))
     val labels = (rowsByEquipment.keys + extras).distinct()
         .withIndex().sortedBy { (index, label) -> EQUIPMENT_ORDER.indexOf(label).let { if (it >= 0) it else 100 + index } }.map { it.value }
-    val choices = labels.map { EquipmentChoice(it, rowFor(it)) }
+    val choices = labels.map { label ->
+        EquipmentChoice(
+            label = label,
+            exerciseId = rowFor(label),
+            memberIds = rowsByEquipment[label]?.map { it.first.id }.orEmpty(),
+        )
+    }
     return if (choices.size >= 2) choices else emptyList()
 }
 

@@ -14,12 +14,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -70,128 +71,175 @@ fun SparklineChart(points: List<Pair<LocalDate, Double>>, modifier: Modifier = M
         reveal.animateTo(1f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessVeryLow))
     }
 
-    Canvas(modifier = modifier) {
-        if (points.isEmpty()) return@Canvas
-        val paint = android.graphics.Paint().apply {
-            color = labelColor.toArgb()
-            textSize = labelTextSizePx
-            isAntiAlias = true
-        }
-        if (points.size == 1) {
-            // One point (every entry so far falls on a single day) can't draw a line; show the point and its value.
-            val (date, value) = points.first()
-            val center = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(lineColor.copy(alpha = 0.22f), radius = 14.dp.toPx(), center = center)
-            drawCircle(lineColor, radius = 5.dp.toPx(), center = center)
-            paint.textAlign = android.graphics.Paint.Align.CENTER
-            drawContext.canvas.nativeCanvas.drawText("$date: %.1f".format(value), center.x, center.y - 24.dp.toPx(), paint)
-            return@Canvas
-        }
-
-        val maxValue = points.maxOf { it.second }
-        val minValue = points.minOf { it.second }
-        val average = points.map { it.second }.average()
-        val range = (maxValue - minValue).coerceAtLeast(1.0)
-        val plotWidth = size.width - leftPx - rightPx
-        val plotHeight = size.height - topPx - bottomPx
-        val plotBottom = topPx + plotHeight
-        val stepX = plotWidth / (points.size - 1)
-        fun xFor(index: Int) = leftPx + stepX * index
-        fun yFor(value: Double) = topPx + plotHeight - ((value - minValue) / range * plotHeight).toFloat()
-        val fmt = if (integerValues || range >= 10.0) "%.0f" else "%.1f"
-
-        // Gridlines and axis labels at min, mid and max.
-        paint.textAlign = android.graphics.Paint.Align.RIGHT
-        listOf(minValue, minValue + range / 2.0, minValue + range).forEach { v ->
-            val y = yFor(v)
-            drawLine(gridColor, Offset(leftPx, y), Offset(size.width - rightPx, y), strokeWidth = 1.dp.toPx())
-            drawContext.canvas.nativeCanvas.drawText(fmt.format(v), leftPx - 8.dp.toPx(), y + labelTextSizePx * 0.35f, paint)
-        }
-
-        // Smooth curve: Catmull-Rom converted to cubic segments, with control points clamped between each
-        // pair of neighbours so the line never overshoots a data point.
-        val curve = Path()
-        points.forEachIndexed { i, (_, v) ->
-            val x = xFor(i)
-            val y = yFor(v)
-            if (i == 0) {
-                curve.moveTo(x, y)
-            } else {
-                val prevX = xFor(i - 1)
-                val prevY = yFor(points[i - 1].second)
-                val beforeY = if (i >= 2) yFor(points[i - 2].second) else prevY
-                val afterY = if (i < points.lastIndex) yFor(points[i + 1].second) else y
-                val lo = min(prevY, y)
-                val hi = max(prevY, y)
-                val c1y = (prevY + (y - beforeY) / 6f).coerceIn(lo, hi)
-                val c2y = (y - (afterY - prevY) / 6f).coerceIn(lo, hi)
-                curve.cubicTo(prevX + stepX / 3f, c1y, x - stepX / 3f, c2y, x, y)
+    Spacer(
+        modifier = modifier.drawWithCache {
+            if (points.isEmpty()) {
+                return@drawWithCache onDrawBehind {}
             }
-        }
-        val fill = Path().apply {
-            addPath(curve)
-            lineTo(xFor(points.lastIndex), plotBottom)
-            lineTo(xFor(0), plotBottom)
-            close()
-        }
+            val labelArgb = labelColor.toArgb()
+            val tagTextArgb = tagTextColor.toArgb()
+            val paint = android.graphics.Paint().apply {
+                color = labelArgb
+                textSize = labelTextSizePx
+                isAntiAlias = true
+            }
+            if (points.size == 1) {
+                val (date, value) = points.first()
+                val singleLabel = "$date: %.1f".format(value)
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val haloRadius = 14.dp.toPx()
+                val dotRadius = 5.dp.toPx()
+                val labelOffsetY = 24.dp.toPx()
+                val haloColor = lineColor.copy(alpha = 0.22f)
+                paint.textAlign = android.graphics.Paint.Align.CENTER
+                return@drawWithCache onDrawBehind {
+                    drawCircle(haloColor, radius = haloRadius, center = center)
+                    drawCircle(lineColor, radius = dotRadius, center = center)
+                    drawContext.canvas.nativeCanvas.drawText(singleLabel, center.x, center.y - labelOffsetY, paint)
+                }
+            }
 
-        clipRect(left = 0f, top = 0f, right = leftPx + plotWidth * reveal.value + 8.dp.toPx(), bottom = size.height) {
-            drawPath(
-                fill,
-                Brush.verticalGradient(
-                    listOf(lineColor.copy(alpha = 0.28f), lineColor.copy(alpha = 0f)),
-                    startY = topPx,
-                    endY = plotBottom,
-                ),
+            val maxValue = points.maxOf { it.second }
+            val minValue = points.minOf { it.second }
+            val average = points.map { it.second }.average()
+            val range = (maxValue - minValue).coerceAtLeast(1.0)
+            val plotWidth = size.width - leftPx - rightPx
+            val plotHeight = size.height - topPx - bottomPx
+            val plotBottom = topPx + plotHeight
+            val stepX = plotWidth / (points.size - 1)
+            fun xFor(index: Int) = leftPx + stepX * index
+            fun yFor(value: Double) = topPx + plotHeight - ((value - minValue) / range * plotHeight).toFloat()
+            val fmt = if (integerValues || range >= 10.0) "%.0f" else "%.1f"
+
+            val gridStrokeWidth = 1.dp.toPx()
+            val gridLabelGap = 8.dp.toPx()
+            val gridYOffset = labelTextSizePx * 0.35f
+            val gridEntries = listOf(minValue, minValue + range / 2.0, minValue + range).map { v ->
+                yFor(v) to fmt.format(v)
+            }
+
+            // Smooth curve: Catmull-Rom converted to cubic segments, with control points clamped between each
+            // pair of neighbours so the line never overshoots a data point.
+            val curve = Path()
+            points.forEachIndexed { i, (_, v) ->
+                val x = xFor(i)
+                val y = yFor(v)
+                if (i == 0) {
+                    curve.moveTo(x, y)
+                } else {
+                    val prevX = xFor(i - 1)
+                    val prevY = yFor(points[i - 1].second)
+                    val beforeY = if (i >= 2) yFor(points[i - 2].second) else prevY
+                    val afterY = if (i < points.lastIndex) yFor(points[i + 1].second) else y
+                    val lo = min(prevY, y)
+                    val hi = max(prevY, y)
+                    val c1y = (prevY + (y - beforeY) / 6f).coerceIn(lo, hi)
+                    val c2y = (y - (afterY - prevY) / 6f).coerceIn(lo, hi)
+                    curve.cubicTo(prevX + stepX / 3f, c1y, x - stepX / 3f, c2y, x, y)
+                }
+            }
+            val fill = Path().apply {
+                addPath(curve)
+                lineTo(xFor(points.lastIndex), plotBottom)
+                lineTo(xFor(0), plotBottom)
+                close()
+            }
+            val fillBrush = Brush.verticalGradient(
+                listOf(lineColor.copy(alpha = 0.28f), lineColor.copy(alpha = 0f)),
+                startY = topPx,
+                endY = plotBottom,
             )
-            drawPath(curve, lineColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
+            val curveStroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val clipPadPx = 8.dp.toPx()
 
-        // Dashed average line with a small tag at the right end.
-        val averageY = yFor(average)
-        drawLine(
-            labelColor.copy(alpha = 0.45f),
-            Offset(leftPx, averageY),
-            Offset(size.width - rightPx, averageY),
-            strokeWidth = 1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
-        )
-        paint.textAlign = android.graphics.Paint.Align.RIGHT
-        drawContext.canvas.nativeCanvas.drawText("avg " + fmt.format(average), size.width - rightPx, averageY - 6.dp.toPx(), paint)
+            val averageY = yFor(average)
+            val averageColor = labelColor.copy(alpha = 0.45f)
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
+            val avgLabel = "avg " + fmt.format(average)
+            val avgLabelGap = 6.dp.toPx()
 
-        // Peak: a hollow marker (no label; the axis carries the scale).
-        val peakIndex = points.indices.maxBy { points[it].second }
-        if (peakIndex != points.lastIndex && reveal.value > peakIndex.toFloat() / points.lastIndex) {
-            drawCircle(lineColor, radius = 5.dp.toPx(), center = Offset(xFor(peakIndex), yFor(maxValue)), style = Stroke(2.dp.toPx()))
-        }
+            val peakIndex = points.indices.maxBy { points[it].second }
+            val peakCenter = Offset(xFor(peakIndex), yFor(maxValue))
+            val peakThreshold = peakIndex.toFloat() / points.lastIndex
+            val peakStroke = Stroke(2.dp.toPx())
+            val peakRadius = 5.dp.toPx()
 
-        // Latest point: halo, solid dot, and a value tag above it, shown once the line has reached it.
-        if (reveal.value > 0.97f) {
-            val last = points.last().second
-            val center = Offset(xFor(points.lastIndex), yFor(last))
-            drawCircle(lineColor.copy(alpha = 0.25f), radius = 12.dp.toPx(), center = center)
-            drawCircle(lineColor, radius = 5.dp.toPx(), center = center)
-            val text = fmt.format(last)
-            paint.color = tagTextColor.toArgb()
+            val lastValue = points.last().second
+            val lastCenter = Offset(xFor(points.lastIndex), yFor(lastValue))
+            val lastHaloColor = lineColor.copy(alpha = 0.25f)
+            val lastHaloRadius = 12.dp.toPx()
+            val lastDotRadius = 5.dp.toPx()
+            val lastValueLabel = fmt.format(lastValue)
             paint.isFakeBoldText = true
-            paint.textAlign = android.graphics.Paint.Align.CENTER
             val padX = 8.dp.toPx()
-            val tagWidth = paint.measureText(text) + padX * 2
+            val tagWidth = paint.measureText(lastValueLabel) + padX * 2
             val tagHeight = labelTextSizePx + 10.dp.toPx()
-            val tagX = (center.x - tagWidth / 2f).coerceIn(leftPx, size.width - tagWidth)
-            val tagY = (center.y - 18.dp.toPx() - tagHeight).coerceAtLeast(0f)
-            drawRoundRect(tagColor, Offset(tagX, tagY), Size(tagWidth, tagHeight), CornerRadius(tagHeight / 2f))
-            drawContext.canvas.nativeCanvas.drawText(text, tagX + tagWidth / 2f, tagY + tagHeight / 2f + labelTextSizePx * 0.35f, paint)
+            val tagX = (lastCenter.x - tagWidth / 2f).coerceIn(leftPx, size.width - tagWidth)
+            val tagY = (lastCenter.y - 18.dp.toPx() - tagHeight).coerceAtLeast(0f)
             paint.isFakeBoldText = false
-            paint.color = labelColor.toArgb()
-        }
 
-        // First and last dates.
-        paint.textAlign = android.graphics.Paint.Align.LEFT
-        drawContext.canvas.nativeCanvas.drawText(points.first().first.format(AxisDate), leftPx, size.height - 6.dp.toPx(), paint)
-        paint.textAlign = android.graphics.Paint.Align.RIGHT
-        drawContext.canvas.nativeCanvas.drawText(points.last().first.format(AxisDate), size.width - rightPx, size.height - 6.dp.toPx(), paint)
-    }
+            val firstDateLabel = points.first().first.format(AxisDate)
+            val lastDateLabel = points.last().first.format(AxisDate)
+            val dateY = size.height - 6.dp.toPx()
+            val plotRight = size.width - rightPx
+
+            onDrawBehind {
+                val revealValue = reveal.value
+
+                // Gridlines and axis labels at min, mid and max.
+                paint.textAlign = android.graphics.Paint.Align.RIGHT
+                gridEntries.forEach { (y, label) ->
+                    drawLine(gridColor, Offset(leftPx, y), Offset(plotRight, y), strokeWidth = gridStrokeWidth)
+                    drawContext.canvas.nativeCanvas.drawText(label, leftPx - gridLabelGap, y + gridYOffset, paint)
+                }
+
+                clipRect(left = 0f, top = 0f, right = leftPx + plotWidth * revealValue + clipPadPx, bottom = size.height) {
+                    drawPath(fill, fillBrush)
+                    drawPath(curve, lineColor, style = curveStroke)
+                }
+
+                // Dashed average line with a small tag at the right end.
+                drawLine(
+                    averageColor,
+                    Offset(leftPx, averageY),
+                    Offset(plotRight, averageY),
+                    strokeWidth = gridStrokeWidth,
+                    pathEffect = dashEffect,
+                )
+                paint.textAlign = android.graphics.Paint.Align.RIGHT
+                drawContext.canvas.nativeCanvas.drawText(avgLabel, plotRight, averageY - avgLabelGap, paint)
+
+                // Peak: a hollow marker (no label; the axis carries the scale).
+                if (peakIndex != points.lastIndex && revealValue > peakThreshold) {
+                    drawCircle(lineColor, radius = peakRadius, center = peakCenter, style = peakStroke)
+                }
+
+                // Latest point: halo, solid dot, and a value tag above it, shown once the line has reached it.
+                if (revealValue > 0.97f) {
+                    drawCircle(lastHaloColor, radius = lastHaloRadius, center = lastCenter)
+                    drawCircle(lineColor, radius = lastDotRadius, center = lastCenter)
+                    paint.color = tagTextArgb
+                    paint.isFakeBoldText = true
+                    paint.textAlign = android.graphics.Paint.Align.CENTER
+                    drawRoundRect(tagColor, Offset(tagX, tagY), Size(tagWidth, tagHeight), CornerRadius(tagHeight / 2f))
+                    drawContext.canvas.nativeCanvas.drawText(
+                        lastValueLabel,
+                        tagX + tagWidth / 2f,
+                        tagY + tagHeight / 2f + gridYOffset,
+                        paint,
+                    )
+                    paint.isFakeBoldText = false
+                    paint.color = labelArgb
+                }
+
+                // First and last dates.
+                paint.textAlign = android.graphics.Paint.Align.LEFT
+                drawContext.canvas.nativeCanvas.drawText(firstDateLabel, leftPx, dateY, paint)
+                paint.textAlign = android.graphics.Paint.Align.RIGHT
+                drawContext.canvas.nativeCanvas.drawText(lastDateLabel, plotRight, dateY, paint)
+            }
+        },
+    )
 }
 
 /**

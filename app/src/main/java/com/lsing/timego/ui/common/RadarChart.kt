@@ -86,12 +86,20 @@ fun RadarChart(
         }
     }
 
-    val displayedValues = lerpValues(animationStart, animationTarget, progress.value)
-    val displayedComparison = lerpValues(comparisonAnimationStart, comparisonAnimationTarget, progress.value)
+    val ringPath = remember { Path() }
+    val comparisonPath = remember { Path() }
+    val valuePath = remember { Path() }
+    val nativePaint = remember {
+        android.graphics.Paint().apply {
+            isAntiAlias = true
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+    }
 
     val ghost = PlateSteel
     Canvas(modifier = modifier) {
-        val axisCount = displayedValues.size
+        val t = progress.value
+        val axisCount = CANONICAL_RADAR_AXES.size
         if (axisCount < 3) return@Canvas
         val center = Offset(size.width / 2f, size.height / 2f)
         val maxRadius = min(size.width, size.height) / 2f - labelTextSizePx * 3.4f
@@ -107,9 +115,21 @@ fun RadarChart(
         fun pointForValue(index: Int, value: Float): Offset =
             pointFor(index, sqrt(value.coerceIn(0f, 1f)))
 
+        fun currentVal(axis: String): Float {
+            val target = animationTarget[axis] ?: 0f
+            val start = animationStart[axis] ?: target
+            return start + (target - start) * t
+        }
+
+        fun comparisonVal(axis: String): Float {
+            val target = comparisonAnimationTarget[axis] ?: 0f
+            val start = comparisonAnimationStart[axis] ?: target
+            return start + (target - start) * t
+        }
+
         // Reference rings represent 1/3, 2/3, and full value under the same display scale.
         listOf(0.33f, 0.66f, 1f).forEach { ringValue ->
-            val ringPath = Path()
+            ringPath.reset()
             for (i in 0 until axisCount) {
                 val point = pointForValue(i, ringValue)
                 if (i == 0) ringPath.moveTo(point.x, point.y) else ringPath.lineTo(point.x, point.y)
@@ -122,11 +142,17 @@ fun RadarChart(
         }
 
         // Draw comparison ghost polygon if comparison has non-zero values
-        val hasComparisonData = displayedComparison.values.any { it > 0.01f }
+        var hasComparisonData = false
+        for (axis in CANONICAL_RADAR_AXES) {
+            if (comparisonVal(axis) > 0.01f) {
+                hasComparisonData = true
+                break
+            }
+        }
         if (hasComparisonData) {
-            val comparisonPath = Path()
-            displayedValues.keys.forEachIndexed { index, label ->
-                val point = pointForValue(index, displayedComparison[label] ?: 0f)
+            comparisonPath.reset()
+            CANONICAL_RADAR_AXES.forEachIndexed { index, label ->
+                val point = pointForValue(index, comparisonVal(label))
                 if (index == 0) comparisonPath.moveTo(point.x, point.y) else comparisonPath.lineTo(point.x, point.y)
             }
             comparisonPath.close()
@@ -134,11 +160,17 @@ fun RadarChart(
         }
 
         // The current-period value polygon.
-        val hasCurrentData = displayedValues.values.any { it > 0.01f }
+        var hasCurrentData = false
+        for (axis in CANONICAL_RADAR_AXES) {
+            if (currentVal(axis) > 0.01f) {
+                hasCurrentData = true
+                break
+            }
+        }
         if (hasCurrentData) {
-            val valuePath = Path()
-            displayedValues.values.forEachIndexed { index, value ->
-                val point = pointForValue(index, value)
+            valuePath.reset()
+            CANONICAL_RADAR_AXES.forEachIndexed { index, axis ->
+                val point = pointForValue(index, currentVal(axis))
                 if (index == 0) valuePath.moveTo(point.x, point.y) else valuePath.lineTo(point.x, point.y)
             }
             valuePath.close()
@@ -146,21 +178,19 @@ fun RadarChart(
             drawPath(valuePath, color = fillColor, style = Stroke(width = 2.5f))
 
             // Draw vertex dots on trained spokes
-            displayedValues.values.forEachIndexed { index, value ->
+            val dotRadius = 3.5.dp.toPx()
+            CANONICAL_RADAR_AXES.forEachIndexed { index, axis ->
+                val value = currentVal(axis)
                 if (value > 0.05f) {
                     val point = pointForValue(index, value)
-                    drawCircle(color = fillColor, radius = 3.5.dp.toPx(), center = point)
+                    drawCircle(color = fillColor, radius = dotRadius, center = point)
                 }
             }
         }
 
-        val nativePaint = android.graphics.Paint().apply {
-            color = labelColor.toArgb()
-            textSize = labelTextSizePx
-            isAntiAlias = true
-            textAlign = android.graphics.Paint.Align.CENTER
-        }
-        displayedValues.keys.forEachIndexed { index, label ->
+        nativePaint.color = labelColor.toArgb()
+        nativePaint.textSize = labelTextSizePx
+        CANONICAL_RADAR_AXES.forEachIndexed { index, label ->
             val labelPoint = pointFor(index, 1.15f)
             nativePaint.textAlign = when {
                 labelPoint.x < center.x - labelTextSizePx * 1.5f -> android.graphics.Paint.Align.RIGHT

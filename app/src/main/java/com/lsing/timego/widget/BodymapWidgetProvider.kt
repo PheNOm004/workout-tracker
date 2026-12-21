@@ -23,8 +23,11 @@ class BodymapWidgetProvider : AppWidgetProvider() {
                 withTimeoutOrNull(8_000L) {
                     val snapshot = WidgetSnapshotLoader.load(context)
                     val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                    for (id in appWidgetIds) {
-                        appWidgetManager.updateAppWidget(id, buildViews(context, snapshot, dark))
+                    if (appWidgetIds.isNotEmpty()) {
+                        val views = buildViews(context, snapshot, dark)
+                        for (id in appWidgetIds) {
+                            appWidgetManager.updateAppWidget(id, views)
+                        }
                     }
                 }
             } finally {
@@ -51,7 +54,9 @@ class BodymapWidgetProvider : AppWidgetProvider() {
             val (crop, active, useBack) = when (freshestName) {
                 "Back" -> Triple(setOf("LATS", "UPPER_BACK", "TRAPS", "REAR_DELTS", "TRICEPS"), setOf("LATS", "UPPER_BACK"), true)
                 "Chest" -> Triple(setOf("CHEST", "SHOULDERS", "BICEPS", "FOREARMS"), setOf("CHEST"), false)
+                "Shoulders" -> Triple(setOf("FRONT_DELTS", "SIDE_DELTS", "CHEST", "BICEPS"), setOf("FRONT_DELTS", "SIDE_DELTS"), false)
                 "Arms" -> Triple(setOf("CHEST", "SHOULDERS", "BICEPS", "FOREARMS"), setOf("BICEPS", "FOREARMS"), false)
+                "Core" -> Triple(setOf("ABS", "OBLIQUES", "CHEST", "QUADS"), setOf("ABS", "OBLIQUES"), false)
                 else -> Triple(setOf("QUADS", "CALVES"), setOf("QUADS", "CALVES"), false)
             }
 
