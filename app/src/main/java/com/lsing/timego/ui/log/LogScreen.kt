@@ -2369,14 +2369,10 @@ private fun StrengthLogRow(
             ) {
                 val allPrescribedDone = prescription != null && workingDone >= prescription.sets
                 val bestE1rm = extras.bestOneRepMaxByExercise[activeExerciseId]
-                var isNewPr = false
-                var repsNeeded: Int? = null
-                if (!isBodyweight && bestE1rm != null && shownKg != null && !isWarmup) {
-                    val evalStoredKg = com.lsing.timego.domain.combinedEntryToStored(shownKg, combined)
-                    val evalReps = effectiveReps
-                    isNewPr = evalReps != null && com.lsing.timego.domain.estimatedOneRepMax(evalStoredKg, evalReps) > bestE1rm + 0.05
-                    repsNeeded = if (isNewPr) null else com.lsing.timego.domain.repsToBeatOneRepMax(evalStoredKg, bestE1rm)
-                }
+                val sessionPr = if (!isBodyweight) {
+                    com.lsing.timego.domain.loggedSessionPr(currentSessionSets, bestE1rm)
+                } else null
+                val prValueLabel = sessionPr?.let { "${formatKg(displayKg(it.weightKg))}kg x ${it.reps}" }
                 // Draft D single telemetry strip: dots + plan/rest + inline PR badge
                 Row(
                     modifier = Modifier
@@ -2401,8 +2397,8 @@ private fun StrengthLogRow(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (isNewPr || repsNeeded != null) {
-                        LivePrBadge(isNewPr = isNewPr, repsNeeded = repsNeeded)
+                    if (prValueLabel != null) {
+                        LivePrBadge(prValueLabel = prValueLabel)
                     }
                 }
                 if (suggestion != null) {

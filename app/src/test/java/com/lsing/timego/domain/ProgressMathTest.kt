@@ -35,6 +35,25 @@ class ProgressMathTest {
     }
 
     @Test
+    fun `loggedSessionPr only triggers for completed working sets beating previous best`() {
+        val priorBest = estimatedOneRepMax(100.0, 5) // 116.67
+        // No sets logged yet -> null (never fires pre-log)
+        assertEquals(null, loggedSessionPr(emptyList(), priorBest))
+        // Warmup beating prior best -> ignored
+        val warmup = SetLog(id = 1, sessionId = 1, exerciseId = 1, weightKg = 110.0, reps = 5, targetReps = 5, loggedAtEpochMillis = 0, isWarmup = true)
+        assertEquals(null, loggedSessionPr(listOf(warmup), priorBest))
+        // Working set below or equal to prior best -> null
+        val below = SetLog(id = 2, sessionId = 1, exerciseId = 1, weightKg = 100.0, reps = 5, targetReps = 5, loggedAtEpochMillis = 1)
+        assertEquals(null, loggedSessionPr(listOf(below), priorBest))
+        // Working set beating prior best -> returns exact value
+        val prSet = SetLog(id = 3, sessionId = 1, exerciseId = 1, weightKg = 100.0, reps = 6, targetReps = 6, loggedAtEpochMillis = 2)
+        val pr = loggedSessionPr(listOf(below, prSet), priorBest)
+        assertEquals(100.0, pr!!.weightKg, 0.001)
+        assertEquals(6, pr.reps)
+        assertEquals(120.0, pr.estimatedOneRepMaxKg, 0.001)
+    }
+
+    @Test
     fun `ProgressTimeframe sinceDate computes each window`() {
         val today = LocalDate.of(2026, 8, 12)
 
