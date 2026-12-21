@@ -14,10 +14,11 @@ import com.lsing.timego.data.SettingsRepository
 import com.lsing.timego.data.TimeGoDatabase
 import com.lsing.timego.data.TrainingLean
 import com.lsing.timego.data.WorkoutRepository
+import com.lsing.timego.domain.MuscleTrainingRhythm
 import com.lsing.timego.domain.exerciseUsageFrequency
 import com.lsing.timego.domain.exercisesRankedByFrequency
 import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
-import com.lsing.timego.domain.rankUntrainedMuscleGroups
+import com.lsing.timego.domain.muscleTrainingRhythms
 import com.lsing.timego.domain.untrainedMuscleGroups
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -64,8 +65,8 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     private val _exercises = MutableStateFlow<List<Exercise>>(emptyList())
     val exercises: StateFlow<List<Exercise>> = _exercises.asStateFlow()
 
-    private val _untrainedGroups = MutableStateFlow<List<String>>(emptyList())
-    val untrainedGroups: StateFlow<List<String>> = _untrainedGroups.asStateFlow()
+    private val _untrainedGroups = MutableStateFlow<List<MuscleTrainingRhythm>>(emptyList())
+    val untrainedGroups: StateFlow<List<MuscleTrainingRhythm>> = _untrainedGroups.asStateFlow()
 
     private val _themeMode = MutableStateFlow(com.lsing.timego.data.ThemeMode.DARK)
     val themeMode: StateFlow<com.lsing.timego.data.ThemeMode> = _themeMode.asStateFlow()
@@ -278,7 +279,14 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         val allGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }.map { it.name }
         val today = LocalDate.now()
         val staleGroups = untrainedMuscleGroups(allGroups, lastTrained, today)
-        _untrainedGroups.value = rankUntrainedMuscleGroups(staleGroups, lastTrained, today)
+        _untrainedGroups.value = muscleTrainingRhythms(
+            groups = staleGroups,
+            setLogs = setLogs,
+            exercisesById = exercisesById,
+            sessionDateById = sessionDateById,
+            today = today,
+            lastWorkedByGroup = lastTrained,
+        )
     }
 
     fun createRoutine(name: String, exerciseIds: List<Long>, daysOfWeek: List<String>, notes: Map<Long, String> = emptyMap()) {
