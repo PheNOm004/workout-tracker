@@ -189,6 +189,8 @@ private val LocalSideModes = androidx.compose.runtime.compositionLocalOf {
 /** Opens the exercise detail sheet by exercise name; provided once at the top of LogScreen so every row header
  *  (session list and picker) gets the info button without threading a callback through each row. */
 private val LocalRpeEntryMode = androidx.compose.runtime.compositionLocalOf { com.lsing.timego.data.RpeEntryMode.AFTER_SET }
+/** Exercise name to its picker subtitle (see [exerciseSubtitle]); empty outside the picker. */
+private val LocalExerciseSubtitles = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
 private val LocalShowExerciseDetails = androidx.compose.runtime.compositionLocalOf<(String) -> Unit> { {} }
 
 /** Items LoggingContent's list renders before the first exercise card: activeHeader, activeSummary,
@@ -324,6 +326,9 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val activeTimer by viewModel.activeTimer.collectAsStateWithLifecycle()
     val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
     val exerciseLibrary by viewModel.exerciseLibrary.collectAsStateWithLifecycle()
+    val exerciseSubtitles = androidx.compose.runtime.remember(exerciseLibrary, guidanceByKey) {
+        exerciseLibrary.mapNotNull { exercise -> exerciseSubtitle(guidanceByKey[exercise.catalogueKey], exercise)?.let { exercise.name to it } }.toMap()
+    }
     val activeProgramId by viewModel.activeProgramId.collectAsStateWithLifecycle()
     val calisthenicsTier by viewModel.calisthenicsTier.collectAsStateWithLifecycle()
     val combinedEntryIds by viewModel.combinedEntryExerciseIds.collectAsStateWithLifecycle()
@@ -403,6 +408,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
         LocalLogExtras provides logExtras,
         LocalRpeEntryMode provides rpeEntryMode,
         LocalShowExerciseDetails provides { name -> detailExercise = exerciseLibrary.firstOrNull { it.name == name } },
+        LocalExerciseSubtitles provides exerciseSubtitles,
     ) {
     AnimatedContent(
         targetState = sessionState,
@@ -1719,6 +1725,10 @@ private fun ExerciseRowHeader(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(exerciseName, style = MaterialTheme.typography.titleSmall)
+            // Picker rows only (LocalKeepCardHeaderVisible is provided there): look-alike names need telling apart before a tap.
+            if (LocalKeepCardHeaderVisible.current) LocalExerciseSubtitles.current[exerciseName]?.let { subtitle ->
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
             if (badgeValue != null) {
                 // FlowRow so the figure drops to its own line at large text sizes instead of being squeezed into a column.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Small), verticalArrangement = Arrangement.Center) {
