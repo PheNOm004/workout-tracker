@@ -1361,7 +1361,8 @@ private fun LoggingContent(
                             exerciseName = exercise.name,
                             category = exercise.category,
                             suggestion = suggestions[exercise.id],
-                            lastWorkingSet = lastWorkingSets[exercise.id],
+                            // A swapped-in exercise with no history of its own borrows the last set of the one it replaced.
+                            lastWorkingSet = lastWorkingSets[exercise.id] ?: swaps.lastOrNull { it.second == exercise.id }?.first?.let { lastWorkingSets[it] },
                             currentSessionSets = currentExerciseSets,
                             prescription = prescriptions[exercise.name],
                             isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
