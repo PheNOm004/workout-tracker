@@ -1,5 +1,6 @@
 package com.lsing.timego.ui.log
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,8 +39,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lsing.timego.ui.common.regionColor
@@ -54,6 +58,86 @@ import com.lsing.timego.ui.theme.Spacing
 private val QuickAddCardWidth = 196.dp
 private val QuickAddCardShape = G2RoundedCornerShape(14.dp)
 
+@Immutable
+@JvmInline
+private value class QuickAddCardList(val items: List<QuickAddCardModel>)
+
+@Immutable
+private data class QuickAddCardColors(
+    val accent: Color,
+    val fill: Color,
+    val border: Color,
+    val pillFill: Color,
+)
+
+@Immutable
+private data class QuickAddCardTextStyles(
+    val pillLabel: TextStyle,
+    val pillMeta: TextStyle,
+    val title: TextStyle,
+    val reason: TextStyle,
+    val addButton: TextStyle,
+    val pairLabel: TextStyle,
+    val pairValue: TextStyle,
+)
+
+@Composable
+private fun rememberQuickAddCardTextStyles(): QuickAddCardTextStyles {
+    val labelSmall = MaterialTheme.typography.labelSmall
+    val labelMedium = MaterialTheme.typography.labelMedium
+    val titleSmall = MaterialTheme.typography.titleSmall
+    return remember(labelSmall, labelMedium, titleSmall) {
+        QuickAddCardTextStyles(
+            pillLabel = labelSmall.copy(
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            pillMeta = labelSmall.copy(
+                fontFamily = LedgerMonoFamily,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.sp,
+            ),
+            title = titleSmall.copy(fontWeight = FontWeight.Bold),
+            reason = labelSmall.copy(
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            addButton = labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            pairLabel = labelSmall.copy(
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            pairValue = labelMedium.copy(
+                fontFamily = LedgerMonoFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                letterSpacing = 0.sp,
+            ),
+        )
+    }
+}
+
+private fun Modifier.bleedHorizontal(bleed: Dp): Modifier = layout { measurable, constraints ->
+    val bleedPx = bleed.roundToPx()
+    val expandedMaxWidth = if (constraints.hasBoundedWidth) {
+        constraints.maxWidth + bleedPx * 2
+    } else {
+        constraints.maxWidth
+    }
+    val placeable = measurable.measure(
+        constraints.copy(minWidth = 0, maxWidth = expandedMaxWidth),
+    )
+    layout(constraints.maxWidth, placeable.height) {
+        placeable.placeRelative(x = -bleedPx, y = 0)
+    }
+}
+
 internal fun quickAddCardFill(surface: Color, regionAccent: Color): Color =
     lerp(surface, regionAccent, 0.085f)
 
@@ -68,9 +152,12 @@ fun QuickAddCardsSection(
     state: QuickAddUiState,
     onAddExercise: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    quickAddScrollState: ScrollState = rememberScrollState(),
+    neglectedScrollState: ScrollState = rememberScrollState(),
 ) {
     if (state.cards.isEmpty() && state.neglectedCards.isEmpty()) return
 
+    val textStyles = rememberQuickAddCardTextStyles()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -92,7 +179,9 @@ fun QuickAddCardsSection(
             )
 
             QuickAddCardRow(
-                cards = state.cards,
+                cards = QuickAddCardList(state.cards),
+                scrollState = quickAddScrollState,
+                textStyles = textStyles,
                 onAddExercise = onAddExercise,
             )
         }
@@ -110,7 +199,9 @@ fun QuickAddCardsSection(
                 modifier = Modifier.padding(bottom = Spacing.Small),
             )
             QuickAddCardRow(
-                cards = state.neglectedCards,
+                cards = QuickAddCardList(state.neglectedCards),
+                scrollState = neglectedScrollState,
+                textStyles = textStyles,
                 onAddExercise = onAddExercise,
             )
         }
@@ -119,36 +210,30 @@ fun QuickAddCardsSection(
 
 @Composable
 private fun QuickAddCardRow(
-    cards: List<QuickAddCardModel>,
+    cards: QuickAddCardList,
+    scrollState: ScrollState,
+    textStyles: QuickAddCardTextStyles,
     onAddExercise: (Long) -> Unit,
 ) {
-    val scrollState = rememberScrollState()
+    // Bounded to at most 6 Quick Add / 3 Neglected cards; Row + IntrinsicSize.Max equalizes card
+    // heights without SubcomposeLayout's intrinsic-measurement restriction on LazyRow.
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
-            .layout { measurable, constraints ->
-                val bleedPx = Spacing.Large.roundToPx()
-                val expandedMaxWidth = if (constraints.hasBoundedWidth) {
-                    constraints.maxWidth + bleedPx * 2
-                } else {
-                    constraints.maxWidth
-                }
-                val placeable = measurable.measure(
-                    constraints.copy(minWidth = 0, maxWidth = expandedMaxWidth),
-                )
-                layout(constraints.maxWidth, placeable.height) {
-                    placeable.placeRelative(x = -bleedPx, y = 0)
-                }
-            }
+            .bleedHorizontal(Spacing.Large)
             .horizontalScroll(scrollState)
             .height(IntrinsicSize.Max)
             .padding(horizontal = Spacing.Large),
     ) {
-        cards.forEach { card ->
+        cards.items.forEach { card ->
             key(card.exercise.id) {
+                val onAdd = remember(card.exercise.id, onAddExercise) {
+                    { onAddExercise(card.exercise.id) }
+                }
                 QuickAddLastTimeCard(
                     card = card,
-                    onAdd = { onAddExercise(card.exercise.id) },
+                    textStyles = textStyles,
+                    onAdd = onAdd,
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
@@ -159,20 +244,28 @@ private fun QuickAddCardRow(
 @Composable
 private fun QuickAddLastTimeCard(
     card: QuickAddCardModel,
+    textStyles: QuickAddCardTextStyles,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val surface = CardFill
+    val hairline = Hairline
     val accent = regionColor(card.regionLabel)
-    val cardFill = quickAddCardFill(CardFill, accent)
-    val cardBorder = quickAddCardBorder(Hairline, accent)
-    val musclePillFill = quickAddMusclePillFill(CardFill, accent)
+    val colors = remember(surface, hairline, accent) {
+        QuickAddCardColors(
+            accent = accent,
+            fill = quickAddCardFill(surface, accent),
+            border = quickAddCardBorder(hairline, accent),
+            pillFill = quickAddMusclePillFill(surface, accent),
+        )
+    }
 
     Column(
         modifier = modifier
             .width(QuickAddCardWidth)
             .clip(QuickAddCardShape)
-            .background(cardFill, QuickAddCardShape)
-            .border(1.dp, cardBorder, QuickAddCardShape)
+            .background(colors.fill, QuickAddCardShape)
+            .border(1.dp, colors.border, QuickAddCardShape)
             .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
     ) {
         Row(
@@ -180,22 +273,18 @@ private fun QuickAddLastTimeCard(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier
                 .clip(CircleShape)
-                .background(musclePillFill, CircleShape)
+                .background(colors.pillFill, CircleShape)
                 .padding(horizontal = 8.dp, vertical = 3.dp),
         ) {
             Box(
                 modifier = Modifier
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(accent),
+                    .background(colors.accent),
             )
             Text(
                 text = card.primaryMuscleLabel ?: card.regionLabel,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
+                style = textStyles.pillLabel,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -204,13 +293,7 @@ private fun QuickAddLastTimeCard(
             card.pillMetaText?.let { meta ->
                 Text(
                     text = meta,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = LedgerMonoFamily,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.sp,
-                    ),
+                    style = textStyles.pillMeta,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
@@ -221,7 +304,7 @@ private fun QuickAddLastTimeCard(
 
         Text(
             text = card.displayName,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            style = textStyles.title,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -238,6 +321,8 @@ private fun QuickAddLastTimeCard(
                         label = "Last time",
                         value = last,
                         valueColor = MaterialTheme.colorScheme.onSurface,
+                        labelStyle = textStyles.pairLabel,
+                        valueStyle = textStyles.pairValue,
                     )
                 }
                 card.targetText?.let { target ->
@@ -249,6 +334,8 @@ private fun QuickAddLastTimeCard(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        labelStyle = textStyles.pairLabel,
+                        valueStyle = textStyles.pairValue,
                     )
                 }
             }
@@ -264,11 +351,7 @@ private fun QuickAddLastTimeCard(
         ) {
             Text(
                 text = card.reasonText,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
+                style = textStyles.reason,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -306,7 +389,7 @@ private fun QuickAddLastTimeCard(
                     )
                     Text(
                         text = "Add",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = textStyles.addButton,
                         color = MaterialTheme.colorScheme.onPrimary,
                         maxLines = 1,
                     )
@@ -321,6 +404,8 @@ private fun LedgerPairRow(
     label: String,
     value: String,
     valueColor: Color,
+    labelStyle: TextStyle,
+    valueStyle: TextStyle,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -329,24 +414,14 @@ private fun LedgerPairRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.Medium,
-            ),
+            style = labelStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = LedgerMonoFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                letterSpacing = 0.sp,
-            ),
+            style = valueStyle,
             color = valueColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
