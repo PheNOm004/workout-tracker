@@ -15,6 +15,8 @@ private val PATTERNS: List<Pair<String, Regex>> = listOf(
     "leg curl" to Regex("leg curl|nordic|glute-ham", RegexOption.IGNORE_CASE),
     "leg extension" to Regex("leg extension|sissy|spanish squat", RegexOption.IGNORE_CASE),
     "calf" to Regex("calf raise|tibialis", RegexOption.IGNORE_CASE),
+    "core rotation" to Regex("side crunch|twist|woodchop|pallof|windshield|wiper|side bend|oblique|landmine 180|flag", RegexOption.IGNORE_CASE),
+    "core flexion" to Regex("crunch|sit-up|leg raise|knee raise|knee tuck|rollout|dead bug|v-up|hollow|toes to|plank|mountain climber", RegexOption.IGNORE_CASE),
     "bridge" to Regex("hip thrust|glute bridge|hip extension|glute drive|kickback", RegexOption.IGNORE_CASE),
     "hinge" to Regex("deadlift|good morning|jefferson|pull-through|kettlebell swing|rack pull|block pull", RegexOption.IGNORE_CASE),
     "lunge" to Regex("lunge|split squat|step-up|step-down", RegexOption.IGNORE_CASE),
@@ -29,7 +31,6 @@ private val PATTERNS: List<Pair<String, Regex>> = listOf(
     "triceps extension" to Regex("pushdown|tricep|skull|extension|kickback|pressdown", RegexOption.IGNORE_CASE),
     "shoulder raise" to Regex("raise|upright row|y-press", RegexOption.IGNORE_CASE),
     "shrug" to Regex("shrug", RegexOption.IGNORE_CASE),
-    "core flexion" to Regex("crunch|sit-up|leg raise|knee raise|rollout|dead bug|v-up|twist|woodchop|pallof", RegexOption.IGNORE_CASE),
 )
 
 /** A coarse movement pattern for an exercise ("squat", "row", "back extension"): used to tell when a program already covers a
@@ -49,7 +50,7 @@ private fun weightOf(exercise: Exercise, muscle: String): Double =
  *  - never include an exercise that is already in the program or staged;
  *  - skip a move whose pattern the program already covers twice;
  *  - skip a move that would push its main muscle well past the weekly sets the profile aims for.
- * Among what is left the curated order wins, and moves that do not repeat a pattern come first. If those rules leave nothing,
+ * Among what is left, moves of the same pattern as [original] come first (a like-for-like swap), then moves that do not repeat a pattern the program already has, then the curated order. If those rules leave nothing,
  * the sheet still offers whatever is not already in the program, so it is never empty for no reason.
  */
 fun smartAlternativesFor(
@@ -82,14 +83,20 @@ fun smartAlternativesFor(
         }
     }
 
+    val originalPattern = movementPattern(original)
+    val originalPrimary = original.muscleGroups.firstOrNull()
     fun fits(candidate: Exercise): Boolean {
-        if ((patternCounts[movementPattern(candidate)] ?: 0) >= PATTERN_LIMIT) return false
+        // A like-for-like swap takes the original's place, so it adds nothing to the pattern or the muscle: only moves that
+        // would bring something new into the program are held to the limits.
+        val pattern = movementPattern(candidate)
+        if (pattern != originalPattern && (patternCounts[pattern] ?: 0) >= PATTERN_LIMIT) return false
         val primary = candidate.muscleGroups.firstOrNull() ?: return true
+        if (primary == originalPrimary) return true
         return ceiling == null || (load[primary] ?: 0.0) + SETS_ADDED_BY_A_NEW_EXERCISE * weightOf(candidate, primary) <= ceiling
     }
 
     val smart = candidates.withIndex().filter { fits(it.value) }
-        .sortedWith(compareBy({ patternCounts[movementPattern(it.value)] ?: 0 }, { it.index }))
+        .sortedWith(compareBy({ if (movementPattern(it.value) == originalPattern) 0 else 1 }, { patternCounts[movementPattern(it.value)] ?: 0 }, { it.index }))
         .map { it.value }
     return (smart.ifEmpty { candidates }).take(limit)
 }

@@ -72,9 +72,9 @@ class SmartAlternativesTest {
     }
 
     @Test
-    fun theCuratedOrderIsKeptAmongEqualCandidates() {
+    fun likeForLikeMovesComeFirstThenTheCuratedOrder() {
         val result = suggest(listOf(listOf(hyperextension)), curated = keys(goodMorning, reverseHyper, ghdBack))
-        assertEquals(listOf("Good Morning", "Reverse Hyperextension", "GHD Back Extension"), result)
+        assertEquals(listOf("Reverse Hyperextension", "GHD Back Extension", "Good Morning"), result)
     }
 
     @Test
@@ -114,5 +114,38 @@ class SmartAlternativesTest {
         assertEquals(movementPattern(hyperextension), movementPattern(ghdBack))
         assertEquals(movementPattern(ex("Hack Squat", "QUADS")), movementPattern(ex("Barbell Back Squat", "QUADS")))
         assertFalse(movementPattern(romanian) == movementPattern(hyperextension))
+    }
+
+    @Test
+    fun aLikeForLikeSwapKeepsTheOriginalsOwnPatternEvenWhenTheProgramHasOthersLikeIt() {
+        val weightedCrunch = ex("Weighted Crunch", "ABS")
+        val kneelingCrunch = ex("Cable Kneeling Crunch", "ABS")
+        val machineCrunch = ex("Machine Ab Crunch", "ABS")
+        val legRaise = ex("Hanging Weighted Leg Raise", "ABS")
+        val pallof = ex("Half-Kneeling Pallof Press", "ABS", "OBLIQUES")
+        val lowerA = listOf(ex("Captain's Chair Knee Tuck", "ABS"), ex("Ab Wheel Rollout", "ABS"))
+        val lowerB = listOf(weightedCrunch, ex("Roman Chair Side Crunch", "OBLIQUES", "ABS"))
+        val curated = mapOf(weightedCrunch.catalogueKey!! to listOf(kneelingCrunch, machineCrunch, legRaise, pallof).map { it.catalogueKey!! })
+        val result = smartAlternativesFor(
+            weightedCrunch, listOf(weightedCrunch, kneelingCrunch, machineCrunch, legRaise, pallof), listOf(lowerA, lowerB), emptySet(), null, curated, emptyMap(),
+        ).map { it.name }
+        assertEquals(listOf("Cable Kneeling Crunch", "Machine Ab Crunch", "Hanging Weighted Leg Raise", "Half-Kneeling Pallof Press"), result)
+    }
+
+    @Test
+    fun legAndKneeRaisesAreCoreMovesNotShoulderRaises() {
+        assertEquals(movementPattern(ex("Hanging Weighted Leg Raise", "ABS")), movementPattern(ex("Ab Wheel Rollout", "ABS")))
+        assertFalse(movementPattern(ex("Hanging Weighted Leg Raise", "ABS")) == movementPattern(ex("Lateral Raise", "SIDE_DELTS")))
+        assertEquals("calf", movementPattern(ex("Standing Calf Raise", "CALVES")))
+    }
+
+    @Test
+    fun aDifferentPatternStillCannotPileOntoOneTheProgramCoversTwice() {
+        val crunch = ex("Weighted Crunch", "ABS")
+        val row = ex("Cable Row Alt", "LATS")
+        val extra = listOf(ex("Seated Cable Row", "LATS"), ex("Chest-Supported Row", "LATS"))
+        val curated = mapOf(crunch.catalogueKey!! to listOf(row.catalogueKey!!))
+        val result = smartAlternativesFor(crunch, listOf(crunch, row), listOf(listOf(crunch) + extra), emptySet(), null, curated, emptyMap()).map { it.name }
+        assertEquals(listOf("Cable Row Alt"), result) // nothing else fits, so the fallback still offers it rather than an empty sheet
     }
 }
