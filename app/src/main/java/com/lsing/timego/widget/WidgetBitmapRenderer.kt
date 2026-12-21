@@ -21,6 +21,7 @@ import androidx.core.graphics.PathParser
 import java.io.File
 import java.io.FileOutputStream
 import com.lsing.timego.data.MuscleGroup
+import com.lsing.timego.domain.NeglectedMuscleWidgetRow
 import com.lsing.timego.domain.WeeklyStripSummary
 import com.lsing.timego.domain.WidgetPlateRegion
 import com.lsing.timego.domain.plateRegionForMuscleGroup
@@ -342,6 +343,101 @@ object WidgetBitmapRenderer {
             canvas.drawText(region.label, 52f, cy + 18f, namePaint)
             val days = regionDaysSince[region]
             canvas.drawText(if (days == null) "-" else "${days}d", daysX, cy + 15f, daysPaint)
+        }
+        return bitmap
+    }
+
+    /** 3x-DPI neglected muscles rhythm rows (1080x440 px) using Plate Colours only. */
+    fun renderNeglectedMuscles(
+        rows: List<NeglectedMuscleWidgetRow>,
+        darkTheme: Boolean,
+        maxRows: Int = 4,
+    ): Bitmap {
+        val width = 1080
+        val height = 440
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        if (rows.isEmpty()) return bitmap
+
+        val primaryColor = Color.parseColor(if (darkTheme) "#F0F2F4" else "#14161A")
+        val emptyBoxColor = Color.parseColor(if (darkTheme) "#2D2F34" else "#E1E3E7")
+        val dividerBase = Color.parseColor(if (darkTheme) "#3A3D43" else "#CBCED3")
+        val shadow = if (darkTheme) Color.parseColor("#99000000") else Color.TRANSPARENT
+
+        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(110, Color.red(dividerBase), Color.green(dividerBase), Color.blue(dividerBase))
+            strokeWidth = 2f
+        }
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 40f
+            isFakeBoldText = true
+            color = primaryColor
+            setShadowLayer(8f, 0f, 3f, shadow)
+        }
+        val daysPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 38f
+            textAlign = Paint.Align.RIGHT
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            color = primaryColor
+            setShadowLayer(8f, 0f, 3f, shadow)
+        }
+
+        val slotCount = maxRows.coerceAtLeast(rows.size).coerceAtLeast(1)
+        val rowHeight = height / slotCount.toFloat()
+        val maxNameWidth = 286f
+        val stripLeft = 348f
+        val stripWidth = 576f
+        val gap = 8f
+        val boxRect = RectF()
+
+        rows.forEachIndexed { index, row ->
+            val rowTop = index * rowHeight
+            val rowCy = rowTop + rowHeight / 2f
+            val plateColor = plateColorInt(row.region, darkTheme)
+
+            if (index > 0) {
+                canvas.drawLine(0f, rowTop, width.toFloat(), rowTop, dividerPaint)
+            }
+
+            dotPaint.color = plateColor
+            canvas.drawCircle(16f, rowCy, 12f, dotPaint)
+
+            val label = if (namePaint.measureText(row.displayName) <= maxNameWidth) {
+                row.displayName
+            } else {
+                val ellipsisWidth = namePaint.measureText("...")
+                val count = namePaint.breakText(row.displayName, true, (maxNameWidth - ellipsisWidth).coerceAtLeast(0f), null)
+                row.displayName.take(count).trimEnd() + "..."
+            }
+            canvas.drawText(label, 44f, rowCy + 14f, namePaint)
+
+            val weekCount = row.weeklySetCounts.size.coerceAtLeast(1)
+            val boxW = (stripWidth - gap * (weekCount - 1)) / weekCount
+            val boxTop = rowTop + 24f
+            val boxBottom = rowTop + 72f
+            val tickTop = rowTop + 80f
+            val tickBottom = rowTop + 88f
+
+            row.weeklySetCounts.forEachIndexed { weekIndex, setCount ->
+                val left = stripLeft + weekIndex * (boxW + gap)
+                boxRect.set(left, boxTop, left + boxW, boxBottom)
+                boxPaint.color = when {
+                    setCount <= 0 -> emptyBoxColor
+                    setCount == 1 -> Color.argb(128, Color.red(plateColor), Color.green(plateColor), Color.blue(plateColor))
+                    else -> plateColor
+                }
+                canvas.drawRoundRect(boxRect, 8f, 8f, boxPaint)
+
+                if (weekIndex == row.lastSessionWeekIndex) {
+                    boxRect.set(left, tickTop, left + boxW, tickBottom)
+                    boxPaint.color = plateColor
+                    canvas.drawRoundRect(boxRect, 4f, 4f, boxPaint)
+                }
+            }
+
+            canvas.drawText(row.daysLabel, width - 6f, rowCy + 13f, daysPaint)
         }
         return bitmap
     }

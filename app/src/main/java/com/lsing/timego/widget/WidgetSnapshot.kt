@@ -1,11 +1,14 @@
 package com.lsing.timego.widget
 
 import android.content.Context
+import com.lsing.timego.data.MuscleGroup
 import com.lsing.timego.data.SettingsRepository
 import com.lsing.timego.data.TimeGoDatabase
+import com.lsing.timego.domain.NeglectedMusclesWidgetSummary
 import com.lsing.timego.domain.ProgressTimeframe
 import com.lsing.timego.domain.WeeklyStripSummary
 import com.lsing.timego.domain.WidgetPlateRegion
+import com.lsing.timego.domain.buildNeglectedMusclesWidgetSummary
 import com.lsing.timego.domain.buildWeeklyStripSummary
 import com.lsing.timego.domain.flexibleRoutines
 import com.lsing.timego.domain.formatDaysSince
@@ -13,12 +16,14 @@ import com.lsing.timego.domain.freshMuscleRegionsSummary
 import com.lsing.timego.domain.inferredRoutineLastDone
 import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
 import com.lsing.timego.domain.muscleDistributionForTimeframe
+import com.lsing.timego.domain.muscleTrainingRhythms
 import com.lsing.timego.domain.nextFlexibleRoutineByRecovery
 import com.lsing.timego.domain.plateRegionForMuscleGroup
 import com.lsing.timego.domain.primaryMuscleGroups
 import com.lsing.timego.domain.routineLastCompletedDates
 import com.lsing.timego.domain.routinesForActiveProgram
 import com.lsing.timego.domain.routinesForToday
+import com.lsing.timego.domain.untrainedMuscleGroups
 import com.lsing.timego.ui.log.RestTimerPrefs
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -40,6 +45,7 @@ data class WidgetSnapshot(
     val regionDaysSince: Map<WidgetPlateRegion, Int?>,
     /** Whole days since the next routine was last done; null = never. */
     val nextRoutineDaysSince: Int?,
+    val neglectedMuscles: NeglectedMusclesWidgetSummary,
 )
 
 object WidgetSnapshotLoader {
@@ -130,6 +136,17 @@ object WidgetSnapshotLoader {
             lastWorked.filterKeys { plateRegionForMuscleGroup(it) == region }.values.maxOrNull()?.let(::daysSince)
         }
         val nextRoutineDaysSince = nextRoutine?.let { routineLastDone[it.id] }?.let(::daysSince)
+        val allGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }.map { it.name }
+        val staleGroups = untrainedMuscleGroups(allGroups, lastWorked, today)
+        val neglectedRhythms = muscleTrainingRhythms(
+            groups = staleGroups,
+            setLogs = sets,
+            exercisesById = exercisesById,
+            sessionDateById = sessionDateById,
+            today = today,
+            lastWorkedByGroup = lastWorked,
+        )
+        val neglectedMuscles = buildNeglectedMusclesWidgetSummary(neglectedRhythms, limit = 4)
 
         return WidgetSnapshot(
             activeRest = activeRest,
@@ -145,6 +162,7 @@ object WidgetSnapshotLoader {
             lastSessionLabel = lastSessionLabel,
             regionDaysSince = regionDaysSince,
             nextRoutineDaysSince = nextRoutineDaysSince,
+            neglectedMuscles = neglectedMuscles,
         )
     }
 }
