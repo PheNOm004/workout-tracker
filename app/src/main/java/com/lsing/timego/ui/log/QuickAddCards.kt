@@ -8,8 +8,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,10 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lsing.timego.domain.MuscleTrainingRhythm
-import com.lsing.timego.ui.common.formatEnumLabel
 import com.lsing.timego.ui.common.regionColor
-import com.lsing.timego.ui.common.sessionDisplayRegion
 import com.lsing.timego.ui.common.tactilePress
 import com.lsing.timego.ui.theme.CardFill
 import com.lsing.timego.ui.theme.EyebrowStyle
@@ -68,16 +63,13 @@ internal fun quickAddCardBorder(hairline: Color, regionAccent: Color): Color =
 internal fun quickAddMusclePillFill(surface: Color, regionAccent: Color): Color =
     lerp(surface, regionAccent, 0.18f)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuickAddCardsSection(
     state: QuickAddUiState,
     onAddExercise: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (state.cards.isEmpty() && state.neglectedMuscles.isEmpty()) return
-
-    val scrollState = rememberScrollState()
+    if (state.cards.isEmpty() && state.neglectedCards.isEmpty()) return
 
     Column(
         modifier = modifier
@@ -99,127 +91,68 @@ fun QuickAddCardsSection(
                 modifier = Modifier.padding(bottom = Spacing.Small),
             )
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .layout { measurable, constraints ->
-                        val bleedPx = Spacing.Large.roundToPx()
-                        val expandedMaxWidth = if (constraints.hasBoundedWidth) {
-                            constraints.maxWidth + bleedPx * 2
-                        } else {
-                            constraints.maxWidth
-                        }
-                        val placeable = measurable.measure(
-                            constraints.copy(minWidth = 0, maxWidth = expandedMaxWidth),
-                        )
-                        layout(constraints.maxWidth, placeable.height) {
-                            placeable.placeRelative(x = -bleedPx, y = 0)
-                        }
-                    }
-                    .horizontalScroll(scrollState)
-                    .height(IntrinsicSize.Max)
-                    .padding(horizontal = Spacing.Large),
-            ) {
-                state.cards.forEach { card ->
-                    key(card.exercise.id) {
-                        QuickAddLastTimeCard(
-                            card = card,
-                            onAdd = { onAddExercise(card.exercise.id) },
-                            modifier = Modifier.fillMaxHeight(),
-                        )
-                    }
-                }
-            }
+            QuickAddCardRow(
+                cards = state.cards,
+                onAddExercise = onAddExercise,
+            )
         }
 
-        if (state.neglectedMuscles.isNotEmpty()) {
+        if (state.neglectedCards.isNotEmpty()) {
             if (state.cards.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(Spacing.Small))
+                Spacer(modifier = Modifier.height(Spacing.Medium))
             }
-            MostNeglectedMusclesRow(muscles = state.neglectedMuscles)
+            Text(
+                text = "MOST NEGLECTED",
+                style = EyebrowStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = Spacing.Small),
+            )
+            QuickAddCardRow(
+                cards = state.neglectedCards,
+                onAddExercise = onAddExercise,
+            )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MostNeglectedMusclesRow(
-    muscles: List<MuscleTrainingRhythm>,
-    modifier: Modifier = Modifier,
+private fun QuickAddCardRow(
+    cards: List<QuickAddCardModel>,
+    onAddExercise: (Long) -> Unit,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Text(
-            text = "MOST NEGLECTED",
-            style = EyebrowStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            muscles.forEach { item ->
-                key(item.muscleGroup) {
-                    NeglectedMusclePill(item = item)
+    val scrollState = rememberScrollState()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val bleedPx = Spacing.Large.roundToPx()
+                val expandedMaxWidth = if (constraints.hasBoundedWidth) {
+                    constraints.maxWidth + bleedPx * 2
+                } else {
+                    constraints.maxWidth
+                }
+                val placeable = measurable.measure(
+                    constraints.copy(minWidth = 0, maxWidth = expandedMaxWidth),
+                )
+                layout(constraints.maxWidth, placeable.height) {
+                    placeable.placeRelative(x = -bleedPx, y = 0)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun NeglectedMusclePill(
-    item: MuscleTrainingRhythm,
-) {
-    val regionLabel = sessionDisplayRegion(item.muscleGroup, hasBackMuscles = false)?.label ?: "Core"
-    val accent = regionColor(regionLabel)
-    val pillFill = quickAddCardFill(CardFill, accent)
-    val pillBorder = quickAddCardBorder(Hairline, accent)
-    val daysLabel = item.daysSince?.let { "$it d" } ?: "Never"
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(pillFill, CircleShape)
-            .border(1.dp, pillBorder, CircleShape)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .horizontalScroll(scrollState)
+            .height(IntrinsicSize.Max)
+            .padding(horizontal = Spacing.Large),
     ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(accent),
-        )
-        Text(
-            text = formatEnumLabel(item.muscleGroup),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = daysLabel,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = LedgerMonoFamily,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        cards.forEach { card ->
+            key(card.exercise.id) {
+                QuickAddLastTimeCard(
+                    card = card,
+                    onAdd = { onAddExercise(card.exercise.id) },
+                    modifier = Modifier.fillMaxHeight(),
+                )
+            }
+        }
     }
 }
 
@@ -266,7 +199,22 @@ private fun QuickAddLastTimeCard(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            card.pillMetaText?.let { meta ->
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = LedgerMonoFamily,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(6.dp))

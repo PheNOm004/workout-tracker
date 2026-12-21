@@ -147,7 +147,7 @@ class QuickAddCardModelTest {
     }
 
     @Test
-    fun `selects top 4 most neglected muscles never trained first then longest gap`() {
+    fun `selects top 3 most neglected muscles never trained first then longest gap`() {
         val today = LocalDate.of(2026, 12, 22)
         val anatomicalGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }
         val exercises = anatomicalGroups.mapIndexed { idx, group ->
@@ -184,13 +184,11 @@ class QuickAddCardModelTest {
             today = today,
         )
 
-        assertEquals(4, selected.size)
+        assertEquals(3, selected.size)
         assertEquals(setOf(MuscleGroup.CALVES.name, MuscleGroup.OBLIQUES.name), selected.take(2).map { it.muscleGroup }.toSet())
         assertTrue(selected.take(2).all { it.daysSince == null })
         assertEquals(MuscleGroup.ADDUCTORS.name, selected[2].muscleGroup)
         assertEquals(41, selected[2].daysSince)
-        assertEquals(MuscleGroup.FOREARMS.name, selected[3].muscleGroup)
-        assertEquals(14, selected[3].daysSince)
     }
 
     @Test
@@ -231,6 +229,86 @@ class QuickAddCardModelTest {
             today = LocalDate.of(2026, 12, 22),
         )
         assertTrue(state.cards.isEmpty())
-        assertTrue(state.neglectedMuscles.isEmpty())
+        assertTrue(state.neglectedCards.isEmpty())
+    }
+
+    @Test
+    fun `buildQuickAddUiState builds neglected cards with pill gap, reason, and history or plan range`() {
+        val today = LocalDate.of(2026, 12, 22)
+        val anatomicalGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }
+        val exercises = anatomicalGroups.mapIndexed { idx, group ->
+            val name = when (group) {
+                MuscleGroup.CALVES -> "Seated Calf Raise"
+                MuscleGroup.OBLIQUES -> "Side Plank"
+                else -> "Ex ${group.name}"
+            }
+            Exercise(
+                id = idx + 1L,
+                name = name,
+                catalogueKey = "seed_${group.name.lowercase()}",
+                muscleGroups = listOf(group.name),
+                isCustom = false,
+            )
+        }
+        val calvesEx = exercises.first { it.muscleGroups.first() == MuscleGroup.CALVES.name }
+        val obliquesEx = exercises.first { it.muscleGroups.first() == MuscleGroup.OBLIQUES.name }
+
+        val recentSession = WorkoutSession(id = 1L, routineId = null, date = today.minusDays(2), startEpochMillis = 1L, endEpochMillis = 2L)
+        val oldSession = WorkoutSession(id = 2L, routineId = null, date = today.minusDays(41), startEpochMillis = 3L, endEpochMillis = 4L)
+        val calvesSet = SetLog(sessionId = 2L, exerciseId = calvesEx.id, weightKg = 45.0, reps = 15, targetReps = 15, loggedAtEpochMillis = 10L)
+
+        val setLogs = exercises.mapNotNull { ex ->
+            when (ex.id) {
+                obliquesEx.id -> null // never trained
+                calvesEx.id -> calvesSet
+                else -> SetLog(sessionId = 1L, exerciseId = ex.id, weightKg = 50.0, reps = 10, targetReps = 10, loggedAtEpochMillis = 20L)
+            }
+        }
+        val calvesCoach = OverloadSuggestion(weightKg = 47.5, reps = 15, note = "", plateauStatus = PlateauStatus.PROGRESSING)
+
+        val state = buildQuickAddUiState(
+            allExercises = exercises,
+            setLogs = setLogs,
+            sessions = listOf(recentSession, oldSession),
+            variantIndex = VariantIndex(emptyMap(), emptyMap(), emptyMap()),
+            lastUsedVariants = emptyMap(),
+            sessionExerciseIds = emptySet(),
+            favoriteExerciseIds = emptySet(),
+            selectedRoutine = null,
+            activeSessionId = null,
+            suggestions = mapOf(calvesEx.id to calvesCoach),
+            holdSuggestions = emptyMap(),
+            lastWorkingSets = mapOf(calvesEx.id to calvesSet),
+            latestBodyWeightKg = null,
+            activePrescriptions = emptyMap(),
+            trainingProfile = TrainingProfile(),
+            today = today,
+        )
+
+        assertEquals(2, state.neglectedCards.size)
+
+        val neverCard = state.neglectedCards[0]
+        assertEquals(obliquesEx.id, neverCard.exercise.id)
+        assertEquals("Obliques", neverCard.primaryMuscleLabel)
+        assertEquals("Never", neverCard.pillMetaText)
+        assertNull(neverCard.lastTimeText)
+        assertFalse(neverCard.targetIsCoach)
+        assertEquals("Obliques not trained yet", neverCard.reasonText)
+
+        val staleCard = state.neglectedCards[1]
+        assertEquals(calvesEx.id, staleCard.exercise.id)
+        assertEquals("Calves", staleCard.primaryMuscleLabel)
+        assertEquals("41 d", staleCard.pillMetaText)
+        assertEquals("45kg x 15", staleCard.lastTimeText)
+        assertEquals("47.5kg x 15", staleCard.targetText)
+        assertTrue(staleCard.targetIsCoach)
+        assertEquals("Calves not trained in 41 days", staleCard.reasonText)
+    }
+
+    @Test
+    fun `formats neglected reason for never, singular day, and plural days`() {
+        assertEquals("Calves not trained yet", formatNeglectedReason(MuscleGroup.CALVES.name, null))
+        assertEquals("Calves not trained in 1 day", formatNeglectedReason(MuscleGroup.CALVES.name, 1))
+        assertEquals("Calves not trained in 41 days", formatNeglectedReason(MuscleGroup.CALVES.name, 41))
     }
 }

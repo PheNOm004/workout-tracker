@@ -8,8 +8,10 @@ import com.lsing.timego.data.MuscleGroup
 import com.lsing.timego.data.Prescription
 import com.lsing.timego.data.Routine
 import com.lsing.timego.data.SetLog
+import com.lsing.timego.data.TrainingLean
 import com.lsing.timego.data.WorkoutSession
 import com.lsing.timego.domain.HoldSuggestion
+import com.lsing.timego.domain.MAX_NEGLECTED_RECOMMENDATIONS
 import com.lsing.timego.domain.MuscleTrainingRhythm
 import com.lsing.timego.domain.OverloadSuggestion
 import com.lsing.timego.domain.QuickAddCandidate
@@ -22,16 +24,17 @@ import com.lsing.timego.domain.prescribeStandalone
 import com.lsing.timego.domain.prescriptionLabel
 import com.lsing.timego.domain.primaryMuscleGroups
 import com.lsing.timego.domain.rankQuickAddCandidates
+import com.lsing.timego.domain.recommendNeglectedMuscleExercises
 import com.lsing.timego.domain.targetAddedKg
 import com.lsing.timego.domain.untrainedMuscleGroups
 import com.lsing.timego.profile.TrainingProfile
 import com.lsing.timego.ui.common.exerciseDisplayRegion
 import com.lsing.timego.ui.common.formatEnumLabel
 import com.lsing.timego.ui.common.sessionDayLabel
+import com.lsing.timego.ui.common.sessionDisplayRegion
 import java.time.LocalDate
 
 private const val QUICK_ADD_PRIMARY_MUSCLE_THRESHOLD = 70
-internal const val MAX_NEGLECTED_MUSCLE_PILLS = 4
 
 @Immutable
 data class QuickAddCardModel(
@@ -43,13 +46,14 @@ data class QuickAddCardModel(
     val targetText: String?,
     val targetIsCoach: Boolean,
     val reasonText: String,
+    val pillMetaText: String? = null,
 )
 
 @Immutable
 data class QuickAddUiState(
     val contextEyebrow: String = "",
     val cards: List<QuickAddCardModel> = emptyList(),
-    val neglectedMuscles: List<MuscleTrainingRhythm> = emptyList(),
+    val neglectedCards: List<QuickAddCardModel> = emptyList(),
 )
 
 internal fun selectMostNeglectedMuscles(
@@ -58,7 +62,7 @@ internal fun selectMostNeglectedMuscles(
     sessionDateById: Map<Long, LocalDate>,
     today: LocalDate,
     lastWorkedByGroup: Map<String, LocalDate> = lastWorkedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById),
-    limit: Int = MAX_NEGLECTED_MUSCLE_PILLS,
+    limit: Int = MAX_NEGLECTED_RECOMMENDATIONS,
 ): List<MuscleTrainingRhythm> {
     if (limit <= 0) return emptyList()
     val allGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }.map { it.name }
@@ -167,6 +171,15 @@ internal fun resolveQuickAddContext(
     return "FITS ${dayLabel.uppercase()}" to dayLabel
 }
 
+internal fun formatNeglectedReason(muscleGroup: String, daysSince: Int?): String {
+    val label = formatEnumLabel(muscleGroup)
+    return when (daysSince) {
+        null -> "$label not trained yet"
+        1 -> "$label not trained in 1 day"
+        else -> "$label not trained in $daysSince days"
+    }
+}
+
 internal fun buildQuickAddUiState(
     allExercises: List<Exercise>,
     setLogs: List<SetLog>,
@@ -213,23 +226,46 @@ internal fun buildQuickAddUiState(
         today = today,
         activeSessionId = activeSessionId,
     )
-    if (candidates.isEmpty()) return QuickAddUiState(neglectedMuscles = neglectedMuscles)
-
-    val sessionExercises = sessionExerciseIds.mapNotNull { exercisesById[it] }
-    val (eyebrow, focusLabel) = resolveQuickAddContext(sessionExercises, selectedRoutine)
+    val neglectedRecs = if (neglectedMuscles.isNotEmpty()) {
+        recommendNeglectedMuscleExercises(
+            neglectedMuscles = neglectedMuscles,
+            allExercises = allExercises,
+            setLogs = setLogs,
+            sessions = sessions,
+            variantIndex = variantIndex,
+            lastUsedVariants = lastUsedVariants,
+            sessionExerciseIds = sessionExerciseIds,
+            favoriteExerciseIds = favoriteExerciseIds,
+            today = today,
+            activeSessionId = activeSessionId,
+            trainingLean = trainingProfile.modality ?: TrainingLean.BALANCED,
+        )
+    } else {
+        emptyList()
+    }
+    if (candidates.isEmpty() && neglectedRecs.isEmpty()) return QuickAddUiState()
 
     val closedSessionIds = sessions.asSequence()
         .filter { it.endEpochMillis != null && it.id != activeSessionId }
         .map { it.id }
         .toSet()
-    val candidateIds = candidates.mapTo(mutableSetOf()) { it.exercise.id }
+    val cardExerciseIds = buildSet {
+        candidates.forEach { add(it.exercise.id) }
+        neglectedRecs.forEach { add(it.exercise.id) }
+    }
     val latestCompletedByExercise = setLogs.asSequence()
-        .filter { it.exerciseId in candidateIds && it.sessionId in closedSessionIds }
+        .filter { it.exerciseId in cardExerciseIds && it.sessionId in closedSessionIds }
         .groupBy { it.exerciseId }
         .mapValues { (_, logs) -> logs.maxBy { it.loggedAtEpochMillis } }
 
-    val cards = candidates.map { candidate ->
-        val ex = candidate.exercise
+    fun toCardModel(
+        ex: Exercise,
+        displayName: String,
+        regionLabel: String,
+        primaryMuscleLabel: String?,
+        reasonText: String,
+        pillMetaText: String? = null,
+    ): QuickAddCardModel {
         val prescription = activePrescriptions[ex.name] ?: prescribeStandalone(ex, trainingProfile)
         val (targetText, isCoach) = formatTarget(
             exercise = ex,
@@ -238,11 +274,11 @@ internal fun buildQuickAddUiState(
             prescription = prescription,
             latestBodyWeightKg = latestBodyWeightKg,
         )
-        QuickAddCardModel(
+        return QuickAddCardModel(
             exercise = ex,
-            displayName = candidate.displayName,
-            regionLabel = exerciseDisplayRegion(ex),
-            primaryMuscleLabel = primaryMuscleLabel(ex),
+            displayName = displayName,
+            regionLabel = regionLabel,
+            primaryMuscleLabel = primaryMuscleLabel,
             lastTimeText = formatLastTimeSet(
                 exercise = ex,
                 lastWorkingSet = lastWorkingSets[ex.id],
@@ -250,13 +286,43 @@ internal fun buildQuickAddUiState(
             ),
             targetText = targetText,
             targetIsCoach = isCoach,
-            reasonText = formatQuickAddReason(candidate, focusLabel, today),
+            reasonText = reasonText,
+            pillMetaText = pillMetaText,
+        )
+    }
+
+    val (eyebrow, cards) = if (candidates.isNotEmpty()) {
+        val sessionExercises = sessionExerciseIds.mapNotNull { exercisesById[it] }
+        val (contextEyebrow, focusLabel) = resolveQuickAddContext(sessionExercises, selectedRoutine)
+        contextEyebrow to candidates.map { candidate ->
+            toCardModel(
+                ex = candidate.exercise,
+                displayName = candidate.displayName,
+                regionLabel = exerciseDisplayRegion(candidate.exercise),
+                primaryMuscleLabel = primaryMuscleLabel(candidate.exercise),
+                reasonText = formatQuickAddReason(candidate, focusLabel, today),
+            )
+        }
+    } else {
+        "" to emptyList()
+    }
+
+    val neglectedCards = neglectedRecs.map { rec ->
+        val regionLabel = sessionDisplayRegion(rec.muscleGroup, hasBackMuscles = false)?.label
+            ?: exerciseDisplayRegion(rec.exercise)
+        toCardModel(
+            ex = rec.exercise,
+            displayName = rec.displayName,
+            regionLabel = regionLabel,
+            primaryMuscleLabel = formatEnumLabel(rec.muscleGroup),
+            reasonText = formatNeglectedReason(rec.muscleGroup, rec.daysSince),
+            pillMetaText = rec.daysSince?.let { "$it d" } ?: "Never",
         )
     }
 
     return QuickAddUiState(
         contextEyebrow = eyebrow,
         cards = cards,
-        neglectedMuscles = neglectedMuscles,
+        neglectedCards = neglectedCards,
     )
 }

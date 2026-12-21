@@ -55,6 +55,12 @@ class QuickAddColorContrastTest {
                 "Dark $region onSurface on musclePillFill contrast was $pillTextRatio (< 4.5)",
                 pillTextRatio >= 4.5,
             )
+
+            val pillMetaRatio = wcagContrast(DarkScheme.onSurfaceVariant, pillFill)
+            assertTrue(
+                "Dark $region onSurfaceVariant on musclePillFill contrast was $pillMetaRatio (< 4.5)",
+                pillMetaRatio >= 4.5,
+            )
         }
     }
 
@@ -87,6 +93,12 @@ class QuickAddColorContrastTest {
             assertTrue(
                 "Light $region onSurface on musclePillFill contrast was $pillTextRatio (< 4.5)",
                 pillTextRatio >= 4.5,
+            )
+
+            val pillMetaRatio = wcagContrast(LightScheme.onSurfaceVariant, pillFill)
+            assertTrue(
+                "Light $region onSurfaceVariant on musclePillFill contrast was $pillMetaRatio (< 4.5)",
+                pillMetaRatio >= 4.5,
             )
         }
     }
