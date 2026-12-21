@@ -179,7 +179,8 @@ private enum class ActiveLogPage { SESSION, EXERCISE_PICKER }
 
 /** Per-exercise entry conventions, provided once at the top of LogScreen so every logging row (session list
  *  and picker) reads and toggles them without threading parameters through each layer. */
-private class SideModes(
+@androidx.compose.runtime.Immutable
+private data class SideModes(
     val combinedEntryIds: Set<Long>,
     val bothSidesIds: Set<Long>,
     val toggleCombinedEntry: (Long) -> Unit,
@@ -300,9 +301,9 @@ private fun ProgramDiffBar(label: String, value: Double, scale: Double, color: a
 }
 
 /** Per-exercise notes, left/right state and asymmetry flags, handed to every strength row without threading parameters. */
+@androidx.compose.runtime.Immutable
 private data class LogExtras(
     val routineNotes: Map<Long, String> = emptyMap(),
-    val draftNotes: Map<Long, String> = emptyMap(),
     val onDraftNoteChange: ((Long, String) -> Unit)? = null,
     val nextSides: Map<Long, String> = emptyMap(),
     val onToggleSide: ((Long) -> Unit)? = null,
@@ -313,6 +314,7 @@ private data class LogExtras(
     val systemicFatigue: com.lsing.timego.domain.SystemicFatigueSignal? = null,
 )
 private val LocalLogExtras = androidx.compose.runtime.compositionLocalOf { LogExtras() }
+private val LocalDraftSetNotesFlow = androidx.compose.runtime.compositionLocalOf<kotlinx.coroutines.flow.StateFlow<Map<Long, String>>?> { null }
 private const val EXPAND_FOLLOW_NANOS = 1_000_000_000L
 private const val EXPAND_FOLLOW_FRACTION = 0.25f
 private const val AUTO_COLLAPSE_ARM_FRACTION = 0.50f
@@ -327,16 +329,10 @@ private val LocalAutoScrollExpandedCard = androidx.compose.runtime.compositionLo
 fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
     val rpeEntryMode by viewModel.rpeEntryMode.collectAsStateWithLifecycle()
-    val landingSummary by viewModel.landingSummary.collectAsStateWithLifecycle()
-    val routines by viewModel.routines.collectAsStateWithLifecycle()
     val routineExercisesById by viewModel.routineExercisesById.collectAsStateWithLifecycle()
-    val landingBalanceTimeframe by viewModel.landingBalanceTimeframe.collectAsStateWithLifecycle()
-    val landingMuscleBalance by viewModel.landingMuscleBalance.collectAsStateWithLifecycle()
-    val routineLastCompleted by viewModel.routineLastCompleted.collectAsStateWithLifecycle()
     val activeTimer by viewModel.activeTimer.collectAsStateWithLifecycle()
     val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
     val exerciseLibrary by viewModel.exerciseLibrary.collectAsStateWithLifecycle()
-    val blockCountdown by viewModel.blockCountdown.collectAsStateWithLifecycle()
     val topVariantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
     val displayNames = remember(topVariantIndex, exerciseLibrary) {
         exerciseLibrary.filter { topVariantIndex.hasChoices(it) }.associate { it.name to topVariantIndex.displayName(it) }
@@ -344,20 +340,21 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val exerciseSubtitles = androidx.compose.runtime.remember(exerciseLibrary, guidanceByKey) {
         exerciseLibrary.mapNotNull { exercise -> exerciseSubtitle(guidanceByKey[baseCatalogueKey(exercise)], exercise)?.let { exercise.name to it } }.toMap()
     }
-    val activeProgramId by viewModel.activeProgramId.collectAsStateWithLifecycle()
-    val calisthenicsTier by viewModel.calisthenicsTier.collectAsStateWithLifecycle()
     val combinedEntryIds by viewModel.combinedEntryExerciseIds.collectAsStateWithLifecycle()
     val bothSidesIds by viewModel.bothSidesExerciseIds.collectAsStateWithLifecycle()
     val weightSteps by viewModel.weightSteps.collectAsStateWithLifecycle()
-    val sideModes = SideModes(combinedEntryIds, bothSidesIds, viewModel::toggleCombinedEntry, viewModel::toggleBothSides, weightSteps, viewModel::setWeightStep)
+    val sideModes = remember(combinedEntryIds, bothSidesIds, weightSteps, viewModel) {
+        SideModes(combinedEntryIds, bothSidesIds, viewModel::toggleCombinedEntry, viewModel::toggleBothSides, weightSteps, viewModel::setWeightStep)
+    }
     val routineNotes by viewModel.routineNotes.collectAsStateWithLifecycle()
-    val draftSetNotes by viewModel.draftSetNotes.collectAsStateWithLifecycle()
     val nextSides by viewModel.nextSide.collectAsStateWithLifecycle()
     val asymmetries by viewModel.asymmetryByExerciseId.collectAsStateWithLifecycle()
     val holdModifiers by viewModel.holdModifiers.collectAsStateWithLifecycle()
     val bestOneRepMaxByExercise by viewModel.bestOneRepMaxByExercise.collectAsStateWithLifecycle()
     val systemicFatigue by viewModel.systemicFatigue.collectAsStateWithLifecycle()
-    val logExtras = LogExtras(routineNotes, draftSetNotes, viewModel::setDraftSetNote, nextSides, viewModel::toggleNextSide, asymmetries, holdModifiers, viewModel::setHoldModifier, bestOneRepMaxByExercise, systemicFatigue)
+    val logExtras = remember(routineNotes, nextSides, asymmetries, holdModifiers, bestOneRepMaxByExercise, systemicFatigue, viewModel) {
+        LogExtras(routineNotes, viewModel::setDraftSetNote, nextSides, viewModel::toggleNextSide, asymmetries, holdModifiers, viewModel::setHoldModifier, bestOneRepMaxByExercise, systemicFatigue)
+    }
     var peekingLanding by rememberSaveable { mutableStateOf(false) }
     var expandedExerciseIds by rememberSaveable { mutableStateOf(listOf<Long>()) }
     var librarySearchQuery by rememberSaveable { mutableStateOf("") }
@@ -422,12 +419,16 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
         }
     }
 
+    val latestExerciseLibrary by androidx.compose.runtime.rememberUpdatedState(exerciseLibrary)
+    val showExerciseDetails = remember {
+        { name: String -> detailExercise = latestExerciseLibrary.firstOrNull { it.name == name } }
+    }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalSideModes provides sideModes,
         LocalLogExtras provides logExtras,
+        LocalDraftSetNotesFlow provides viewModel.draftSetNotes,
         LocalRpeEntryMode provides rpeEntryMode,
-        LocalShowExerciseDetails provides { name -> detailExercise = exerciseLibrary.firstOrNull { it.name == name } },
-        LocalBlockCountdown provides blockCountdown,
+        LocalShowExerciseDetails provides showExerciseDetails,
         LocalDisplayNames provides displayNames,
         LocalExerciseSubtitles provides exerciseSubtitles,
     ) {
@@ -442,9 +443,8 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     ) { state ->
         when (state) {
             is SessionUiState.Loading -> LogLoadingContent()
-            is SessionUiState.NoActiveSession -> LogLandingContent(
-                summary = landingSummary,
-                routines = routines,
+            is SessionUiState.NoActiveSession -> LogLandingHost(
+                viewModel = viewModel,
                 routineExercisesById = routineExercisesById,
                 isSessionActive = false,
                 onStartOrContinue = { routineId ->
@@ -452,16 +452,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                     viewModel.startSession(routineId)
                 },
                 onChooseAnother = viewModel::chooseAnotherSuggestion,
-                activeProgramId = activeProgramId,
-                onSetActiveProgramId = viewModel::setActiveProgramId,
-                programDiffFor = viewModel::programDiff,
-                calisthenicsTier = calisthenicsTier,
-                onSetCalisthenicsTier = viewModel::setCalisthenicsTier,
                 onOpenExerciseDetails = { detailExercise = it },
-                routineLastCompleted = routineLastCompleted,
-                balanceTimeframe = landingBalanceTimeframe,
-                muscleBalance = landingMuscleBalance,
-                onSelectBalanceTimeframe = viewModel::selectLandingBalanceTimeframe,
             )
             is SessionUiState.Active -> {
                 val activeViewStateHolder = rememberSaveableStateHolder()
@@ -477,23 +468,13 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                 ) { page ->
                     if (page == "LANDING") {
                         activeViewStateHolder.SaveableStateProvider("activeLanding") {
-                            LogLandingContent(
-                                summary = landingSummary,
-                                routines = routines,
+                            LogLandingHost(
+                                viewModel = viewModel,
                                 routineExercisesById = routineExercisesById,
                                 isSessionActive = true,
                                 onStartOrContinue = { peekingLanding = false },
                                 onChooseAnother = {},
-                                activeProgramId = activeProgramId,
-                                onSetActiveProgramId = viewModel::setActiveProgramId,
-                                programDiffFor = viewModel::programDiff,
-                                calisthenicsTier = calisthenicsTier,
-                                onSetCalisthenicsTier = viewModel::setCalisthenicsTier,
                                 onOpenExerciseDetails = { detailExercise = it },
-                                routineLastCompleted = routineLastCompleted,
-                                balanceTimeframe = landingBalanceTimeframe,
-                                muscleBalance = landingMuscleBalance,
-                                onSelectBalanceTimeframe = viewModel::selectLandingBalanceTimeframe,
                             )
                         }
                     } else if (page == ActiveLogPage.EXERCISE_PICKER.name) {
@@ -601,6 +582,45 @@ private fun LogLoadingContent() {
         Spacer(modifier = Modifier.height(Spacing.Medium))
         ShimmerLine(width = 150.dp, height = 16.dp)
         ShimmerLine(width = 280.dp, height = 88.dp, modifier = Modifier.padding(top = Spacing.Small))
+    }
+}
+
+@Composable
+private fun LogLandingHost(
+    viewModel: LogViewModel,
+    routineExercisesById: Map<Long, List<com.lsing.timego.data.Exercise>>,
+    isSessionActive: Boolean,
+    onStartOrContinue: (routineId: Long?) -> Unit,
+    onChooseAnother: () -> Unit,
+    onOpenExerciseDetails: (com.lsing.timego.data.Exercise) -> Unit,
+) {
+    val landingSummary by viewModel.landingSummary.collectAsStateWithLifecycle()
+    val routines by viewModel.routines.collectAsStateWithLifecycle()
+    val landingBalanceTimeframe by viewModel.landingBalanceTimeframe.collectAsStateWithLifecycle()
+    val landingMuscleBalance by viewModel.landingMuscleBalance.collectAsStateWithLifecycle()
+    val routineLastCompleted by viewModel.routineLastCompleted.collectAsStateWithLifecycle()
+    val activeProgramId by viewModel.activeProgramId.collectAsStateWithLifecycle()
+    val calisthenicsTier by viewModel.calisthenicsTier.collectAsStateWithLifecycle()
+    val blockCountdown by viewModel.blockCountdown.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalBlockCountdown provides blockCountdown) {
+        LogLandingContent(
+            summary = landingSummary,
+            routines = routines,
+            routineExercisesById = routineExercisesById,
+            isSessionActive = isSessionActive,
+            onStartOrContinue = onStartOrContinue,
+            onChooseAnother = onChooseAnother,
+            activeProgramId = activeProgramId,
+            onSetActiveProgramId = viewModel::setActiveProgramId,
+            programDiffFor = viewModel::programDiff,
+            calisthenicsTier = calisthenicsTier,
+            onSetCalisthenicsTier = viewModel::setCalisthenicsTier,
+            onOpenExerciseDetails = onOpenExerciseDetails,
+            routineLastCompleted = routineLastCompleted,
+            balanceTimeframe = landingBalanceTimeframe,
+            muscleBalance = landingMuscleBalance,
+            onSelectBalanceTimeframe = viewModel::selectLandingBalanceTimeframe,
+        )
     }
 }
 
@@ -2209,7 +2229,6 @@ private fun StrengthLogRow(
     // Notes and left/right state come from a local so the active list and the exercise picker share them.
     val extras = LocalLogExtras.current
     val routineNote = extras.routineNotes[exerciseId]
-    val draftNote = extras.draftNotes[exerciseId].orEmpty()
     val onDraftNoteChange = extras.onDraftNoteChange?.let { change -> { text: String -> change(exerciseId, text) } }
     val nextSide = if (exerciseId in sideModes.bothSidesIds) extras.nextSides[exerciseId] ?: com.lsing.timego.domain.Side.LEFT else null
     val onToggleSide = extras.onToggleSide?.let { toggle -> { toggle(exerciseId) } }
@@ -2533,6 +2552,12 @@ private fun StrengthLogRow(
                 }
                 var noteOpen by rememberSaveable(exerciseName) { mutableStateOf(false) }
                 var warmupRampOpen by rememberSaveable(exerciseName) { mutableStateOf(false) }
+                val draftNotesFlow = LocalDraftSetNotesFlow.current
+                val draftNote = if (draftNotesFlow != null) {
+                    draftNotesFlow.collectAsStateWithLifecycle().value[exerciseId].orEmpty()
+                } else {
+                    ""
+                }
                 val workingStoredKg = if (!isBodyweight) {
                     (enteredWeight ?: targetKg)?.let { com.lsing.timego.domain.combinedEntryToStored(it, combined) }
                 } else null
