@@ -10,6 +10,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
@@ -89,6 +90,22 @@ object RestTimerPrefs {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
+    fun registerListener(
+        context: Context,
+        listener: SharedPreferences.OnSharedPreferenceChangeListener,
+    ) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterListener(
+        context: Context,
+        listener: SharedPreferences.OnSharedPreferenceChangeListener,
+    ) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     /** Atomically claims delivery for [expectedEndAtMillis] so [RestAlarmReceiver] and [LogViewModel] never double-fire. */
     @Synchronized
     fun claimAlert(context: Context, expectedEndAtMillis: Long, nowMillis: Long): SavedRest? {
@@ -108,8 +125,9 @@ object RestTimerPrefs {
 object RestAlert {
     private const val LEGACY_CHANNEL_ID = "rest_timer"
     private const val LEGACY_ALERT_CHANNEL_ID = "rest_timer_alert"
+    private const val LEGACY_ONGOING_CHANNEL_ID = "rest_timer_ongoing"
     private const val ALERT_CHANNEL_ID = "rest_timer_alert_v2"
-    private const val ONGOING_CHANNEL_ID = "rest_timer_ongoing"
+    private const val ONGOING_CHANNEL_ID = "rest_timer_ongoing_v2"
     private const val NOTIFICATION_ID_FINISHED = 4201
     private const val NOTIFICATION_ID_ONGOING = 4202
 
@@ -117,6 +135,7 @@ object RestAlert {
     private const val REQ_TAP = 4211
     private const val REQ_ADD_15 = 4212
     private const val REQ_SKIP = 4213
+    private const val REQ_FINISHED_DELETE = 4214
 
     private val VIBRATION_PATTERN = longArrayOf(0, 200, 120, 200)
 
@@ -164,7 +183,16 @@ object RestAlert {
 
     fun cancelAll(context: Context) {
         val alarmManager = context.getSystemService(AlarmManager::class.java)
-        alarmManager?.cancel(alarmPendingIntent(context, 0L))
+        val existing = PendingIntent.getBroadcast(
+            context,
+            REQ_ALARM,
+            Intent(context, RestAlarmReceiver::class.java).setAction(RestAlarmReceiver.ACTION_REST_FINISHED),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
+        )
+        if (existing != null) {
+            alarmManager?.cancel(existing)
+            existing.cancel()
+        }
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.cancel(NOTIFICATION_ID_ONGOING)
         manager.cancel(NOTIFICATION_ID_FINISHED)
@@ -193,6 +221,8 @@ object RestAlert {
             playForegroundChime(context)
         } else if (canNotify(context)) {
             postFinishedNotification(context, claimed.exerciseName)
+        } else {
+            vibrateForeground(context)
         }
         if (refreshWidgets) {
             TimeGoWidgets.refreshRestWidgets(context)
@@ -255,6 +285,24 @@ object RestAlert {
     private fun postFinishedNotification(context: Context, exerciseName: String?) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         ensureChannels(manager)
+        val add15Intent = PendingIntent.getBroadcast(
+            context,
+            REQ_ADD_15,
+            Intent(context, RestAlarmReceiver::class.java).setAction(RestAlarmReceiver.ACTION_ADD_15S),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val doneIntent = PendingIntent.getBroadcast(
+            context,
+            REQ_SKIP,
+            Intent(context, RestAlarmReceiver::class.java).setAction(RestAlarmReceiver.ACTION_SKIP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val deleteIntent = PendingIntent.getBroadcast(
+            context,
+            REQ_FINISHED_DELETE,
+            Intent(context, RestAlarmReceiver::class.java).setAction(RestAlarmReceiver.ACTION_SKIP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val notification = NotificationCompat.Builder(context, ALERT_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Rest over")
@@ -263,6 +311,9 @@ object RestAlert {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(launchLogPendingIntent(context))
+            .setDeleteIntent(deleteIntent)
+            .addAction(0, "+15s", add15Intent)
+            .addAction(0, "Done", doneIntent)
             .setAutoCancel(true)
             .build()
         manager.notify(NOTIFICATION_ID_FINISHED, notification)
@@ -271,6 +322,7 @@ object RestAlert {
     private fun ensureChannels(manager: NotificationManager) {
         manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
         manager.deleteNotificationChannel(LEGACY_ALERT_CHANNEL_ID)
+        manager.deleteNotificationChannel(LEGACY_ONGOING_CHANNEL_ID)
         if (manager.getNotificationChannel(ALERT_CHANNEL_ID) == null) {
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             val audioAttrs = AudioAttributes.Builder()
@@ -293,7 +345,7 @@ object RestAlert {
             val ongoingChannel = NotificationChannel(
                 ONGOING_CHANNEL_ID,
                 "Rest countdown",
-                NotificationManager.IMPORTANCE_LOW,
+                NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 setSound(null, null)
                 enableVibration(false)
