@@ -165,10 +165,10 @@ class GymCompanionWidgetProvider : AppWidgetProvider() {
                     Intent(context, RestAlarmReceiver::class.java).setAction(RestAlarmReceiver.ACTION_ADD_15S),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
-                val skipIntent = PendingIntent.getBroadcast(
+                val skipIntent = PendingIntent.getActivity(
                     context,
                     4303,
-                    Intent(context, RestAlarmReceiver::class.java).setAction(RestAlarmReceiver.ACTION_SKIP),
+                    Intent(context, RestSkipActivity::class.java),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
                 views.setOnClickPendingIntent(R.id.gym_rest_add15, add15Intent)

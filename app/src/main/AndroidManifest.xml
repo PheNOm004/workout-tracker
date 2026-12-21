@@ -25,6 +25,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TimeGo">
         <activity
+            android:name=".widget.RestSkipActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:theme="@style/Theme.TimeGo"
