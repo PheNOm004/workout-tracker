@@ -386,10 +386,11 @@ class LogViewModel(
         }
         viewModelScope.launch {
             repository.seedMissingExercises(SEED_EXERCISES)
-            settingsRepository.repointFavouriteExercises(repository.mergeDuplicateExercises())
             catalogueRepository.ensureBundledImported()
             repository.seedMissingRoutines(ALL_SEED_ROUTINES)
             repository.mergeDuplicateSessions()
+            // After the other seeding so a failed merge (one rolled-back transaction) can never block it.
+            runCatching { settingsRepository.repointFavouriteExercises(repository.mergeDuplicateExercises()) }
             // This ViewModel is activity-scoped by the custom root-tab host. Its session state is
             // always collected while Log is STARTED, so subscriber presence is the lifecycle
             // signal that starts all Room/DataStore work and cancels it off-screen/backgrounded.
