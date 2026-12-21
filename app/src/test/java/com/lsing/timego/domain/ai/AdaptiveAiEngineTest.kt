@@ -103,6 +103,21 @@ class AdaptiveAiEngineTest {
     }
 
     @Test
+    fun testAdaptiveOverloadSuggester_repeatingClampsStaleTargetRepsToPlanUpperBound() {
+        val suggester = AdaptiveOverloadSuggester()
+        // Owner did 10 reps on RDL (plan 6-10) when an older target had been 11
+        val currentWorking = listOf(SetPerformance(weightKg = 100.0, reps = 10, targetReps = 11))
+        val repRange = RepRange(floor = 6, ceiling = 10)
+
+        val suggestion = suggester.suggestNext(emptyList(), currentWorking, weightIncrementKg = 2.5, repRange = repRange)
+        assertNotNull(suggestion)
+        assertEquals(100.0, suggestion!!.weightKg, 0.01)
+        assertEquals(10, suggestion.reps)
+        assertEquals(PlateauStatus.REPEATING, suggestion.plateauStatus)
+        assertTrue(suggestion.note.contains("10 reps"))
+    }
+
+    @Test
     fun testCategoryPreferenceLearner_adaptsToCalisthenics() {
         val learner = CategoryPreferenceLearner()
         // Log 5 calisthenics sessions in a row

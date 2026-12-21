@@ -2410,8 +2410,6 @@ private fun StrengthLogRow(
                         suggestion.note,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
                 if (isBodyweight && bodyWeight == null) {

@@ -48,10 +48,11 @@ class RuleBasedOverloadSuggester : OverloadSuggester {
     ): OverloadSuggestion? {
         if (currentSessionWorkingSets.isNotEmpty()) {
             val locked = currentSessionWorkingSets.first()
+            val targetReps = if (repRange != null) locked.targetReps.coerceIn(repRange.floor, repRange.ceiling) else locked.targetReps
             return OverloadSuggestion(
                 weightKg = locked.weightKg,
-                reps = locked.targetReps,
-                note = "Repeating today's working weight",
+                reps = targetReps,
+                note = "Repeating today's weight for $targetReps reps",
                 plateauStatus = PlateauStatus.REPEATING,
             )
         }
@@ -66,13 +67,13 @@ class RuleBasedOverloadSuggester : OverloadSuggester {
                 weightKg = (last.weightKg * 0.9).let { deloaded ->
                     if (weightIncrementKg == null) deloaded else roundDownToIncrement(deloaded, weightIncrementKg)
                 },
-                reps = last.targetReps,
+                reps = if (repRange != null) last.targetReps.coerceIn(repRange.floor, repRange.ceiling) else last.targetReps,
                 note = "Deload: missed target reps twice in a row",
                 plateauStatus = status,
             )
             PlateauStatus.PLATEAUING -> OverloadSuggestion(
                 weightKg = last.weightKg,
-                reps = last.targetReps,
+                reps = if (repRange != null) last.targetReps.coerceIn(repRange.floor, repRange.ceiling) else last.targetReps,
                 note = "Plateau: performance has been flat for several sessions, hold steady one more session before deciding",
                 plateauStatus = status,
             )

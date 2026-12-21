@@ -30,10 +30,11 @@ class AdaptiveOverloadSuggester(
         // In-session lock: never escalate between working sets within the same session
         if (currentSessionWorkingSets.isNotEmpty()) {
             val locked = currentSessionWorkingSets.first()
+            val targetReps = if (repRange != null) locked.targetReps.coerceIn(repRange.floor, repRange.ceiling) else locked.targetReps
             return OverloadSuggestion(
                 weightKg = locked.weightKg,
-                reps = locked.targetReps,
-                note = "Repeating today's working weight",
+                reps = targetReps,
+                note = "Repeating today's weight for $targetReps reps",
                 plateauStatus = PlateauStatus.REPEATING
             )
         }
@@ -51,9 +52,10 @@ class AdaptiveOverloadSuggester(
             val deloaded = (last.weightKg * deloadFactor).let {
                 if (weightIncrementKg == null) it else roundDownToIncrement(it, weightIncrementKg)
             }
+            val deloadReps = if (repRange != null) last.targetReps.coerceIn(repRange.floor, repRange.ceiling) else last.targetReps
             return OverloadSuggestion(
                 weightKg = deloaded,
-                reps = last.targetReps,
+                reps = deloadReps,
                 note = "Deload: recovery dip detected across consecutive sessions",
                 plateauStatus = status
             )
@@ -70,9 +72,10 @@ class AdaptiveOverloadSuggester(
 
         // 3. Check for Plateau status
         if (status == PlateauStatus.PLATEAUING || (sessionHistory.size >= 4 && abs(trendSlope) < maxOf(0.25, ema1RM * 0.005) && !hitFlags.last())) {
+            val holdReps = if (repRange != null) last.targetReps.coerceIn(repRange.floor, repRange.ceiling) else last.targetReps
             return OverloadSuggestion(
                 weightKg = last.weightKg,
-                reps = last.targetReps,
+                reps = holdReps,
                 note = "Performance holding steady; maintain load for adaptation",
                 plateauStatus = PlateauStatus.PLATEAUING
             )

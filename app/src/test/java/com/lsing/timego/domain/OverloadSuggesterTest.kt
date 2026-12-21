@@ -80,7 +80,7 @@ class OverloadSuggesterTest {
         assertEquals(65.0, result!!.weightKg, 0.001)
         assertEquals(8, result.reps)
         assertEquals(PlateauStatus.REPEATING, result.plateauStatus)
-        assertEquals("Repeating today's working weight", result.note)
+        assertEquals("Repeating today's weight for 8 reps", result.note)
     }
 
     @Test
