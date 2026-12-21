@@ -7,9 +7,13 @@ import com.lsing.timego.data.MuscleGroup
 import com.lsing.timego.data.Prescription
 import com.lsing.timego.data.Routine
 import com.lsing.timego.data.SetLog
+import com.lsing.timego.data.WorkoutSession
 import com.lsing.timego.domain.HoldSuggestion
 import com.lsing.timego.domain.OverloadSuggestion
 import com.lsing.timego.domain.PlateauStatus
+import com.lsing.timego.domain.VariantIndex
+import com.lsing.timego.profile.TrainingProfile
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -140,5 +144,93 @@ class QuickAddCardModelTest {
 
         assertEquals("FITS LEGS" to "Legs", resolveQuickAddContext(listOf(legCurl), null))
         assertEquals("FITS CARDIO" to "Cardio", resolveQuickAddContext(listOf(run), null))
+    }
+
+    @Test
+    fun `selects top 4 most neglected muscles never trained first then longest gap`() {
+        val today = LocalDate.of(2026, 12, 22)
+        val anatomicalGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }
+        val exercises = anatomicalGroups.mapIndexed { idx, group ->
+            Exercise(
+                id = idx + 1L,
+                name = "Ex ${group.name}",
+                muscleGroups = listOf(group.name),
+                isCustom = false,
+            )
+        }
+        val exercisesById = exercises.associateBy { it.id }
+
+        val sessions = listOf(
+            WorkoutSession(id = 1L, routineId = null, date = today.minusDays(2), startEpochMillis = 1L, endEpochMillis = 2L),
+            WorkoutSession(id = 2L, routineId = null, date = today.minusDays(14), startEpochMillis = 3L, endEpochMillis = 4L),
+            WorkoutSession(id = 3L, routineId = null, date = today.minusDays(41), startEpochMillis = 5L, endEpochMillis = 6L),
+        )
+        val sessionDateById = sessions.associate { it.id to it.date }
+
+        val setLogs = exercises.mapNotNull { ex ->
+            when (ex.muscleGroups.first()) {
+                MuscleGroup.CALVES.name -> null // never trained
+                MuscleGroup.OBLIQUES.name -> null // never trained
+                MuscleGroup.ADDUCTORS.name -> SetLog(sessionId = 3L, exerciseId = ex.id, weightKg = 40.0, reps = 12, targetReps = 12, loggedAtEpochMillis = 10L)
+                MuscleGroup.FOREARMS.name -> SetLog(sessionId = 2L, exerciseId = ex.id, weightKg = 20.0, reps = 15, targetReps = 15, loggedAtEpochMillis = 11L)
+                else -> SetLog(sessionId = 1L, exerciseId = ex.id, weightKg = 50.0, reps = 10, targetReps = 10, loggedAtEpochMillis = 12L)
+            }
+        }
+
+        val selected = selectMostNeglectedMuscles(
+            setLogs = setLogs,
+            exercisesById = exercisesById,
+            sessionDateById = sessionDateById,
+            today = today,
+        )
+
+        assertEquals(4, selected.size)
+        assertEquals(setOf(MuscleGroup.CALVES.name, MuscleGroup.OBLIQUES.name), selected.take(2).map { it.muscleGroup }.toSet())
+        assertTrue(selected.take(2).all { it.daysSince == null })
+        assertEquals(MuscleGroup.ADDUCTORS.name, selected[2].muscleGroup)
+        assertEquals(41, selected[2].daysSince)
+        assertEquals(MuscleGroup.FOREARMS.name, selected[3].muscleGroup)
+        assertEquals(14, selected[3].daysSince)
+    }
+
+    @Test
+    fun `returns empty neglected muscles when all groups were trained recently`() {
+        val today = LocalDate.of(2026, 12, 22)
+        val fullBodyEx = Exercise(id = 1L, name = "Full Body", muscleGroups = listOf(MuscleGroup.FULL_BODY.name), isCustom = false)
+        val sessions = listOf(WorkoutSession(id = 1L, routineId = null, date = today.minusDays(3), startEpochMillis = 1L, endEpochMillis = 2L))
+        val setLogs = listOf(SetLog(sessionId = 1L, exerciseId = 1L, weightKg = 50.0, reps = 10, targetReps = 10, loggedAtEpochMillis = 10L))
+
+        val selected = selectMostNeglectedMuscles(
+            setLogs = setLogs,
+            exercisesById = mapOf(1L to fullBodyEx),
+            sessionDateById = mapOf(1L to sessions.first().date),
+            today = today,
+        )
+
+        assertTrue(selected.isEmpty())
+    }
+
+    @Test
+    fun `buildQuickAddUiState hides neglected row when user has no training history`() {
+        val state = buildQuickAddUiState(
+            allExercises = listOf(legCurl, pullUp),
+            setLogs = emptyList(),
+            sessions = emptyList(),
+            variantIndex = VariantIndex(emptyMap(), emptyMap(), emptyMap()),
+            lastUsedVariants = emptyMap(),
+            sessionExerciseIds = emptySet(),
+            favoriteExerciseIds = emptySet(),
+            selectedRoutine = null,
+            activeSessionId = null,
+            suggestions = emptyMap(),
+            holdSuggestions = emptyMap(),
+            lastWorkingSets = emptyMap(),
+            latestBodyWeightKg = null,
+            activePrescriptions = emptyMap(),
+            trainingProfile = TrainingProfile(),
+            today = LocalDate.of(2026, 12, 22),
+        )
+        assertTrue(state.cards.isEmpty())
+        assertTrue(state.neglectedMuscles.isEmpty())
     }
 }

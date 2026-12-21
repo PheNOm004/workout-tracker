@@ -10,17 +10,20 @@ import com.lsing.timego.data.Routine
 import com.lsing.timego.data.SetLog
 import com.lsing.timego.data.WorkoutSession
 import com.lsing.timego.domain.HoldSuggestion
+import com.lsing.timego.domain.MuscleTrainingRhythm
 import com.lsing.timego.domain.OverloadSuggestion
 import com.lsing.timego.domain.QuickAddCandidate
 import com.lsing.timego.domain.VariantIndex
 import com.lsing.timego.domain.formatCalisthenicsWeight
 import com.lsing.timego.domain.formatQuickAddReason
 import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
+import com.lsing.timego.domain.muscleTrainingRhythms
 import com.lsing.timego.domain.prescribeStandalone
 import com.lsing.timego.domain.prescriptionLabel
 import com.lsing.timego.domain.primaryMuscleGroups
 import com.lsing.timego.domain.rankQuickAddCandidates
 import com.lsing.timego.domain.targetAddedKg
+import com.lsing.timego.domain.untrainedMuscleGroups
 import com.lsing.timego.profile.TrainingProfile
 import com.lsing.timego.ui.common.exerciseDisplayRegion
 import com.lsing.timego.ui.common.formatEnumLabel
@@ -28,6 +31,7 @@ import com.lsing.timego.ui.common.sessionDayLabel
 import java.time.LocalDate
 
 private const val QUICK_ADD_PRIMARY_MUSCLE_THRESHOLD = 70
+internal const val MAX_NEGLECTED_MUSCLE_PILLS = 4
 
 @Immutable
 data class QuickAddCardModel(
@@ -45,7 +49,30 @@ data class QuickAddCardModel(
 data class QuickAddUiState(
     val contextEyebrow: String = "",
     val cards: List<QuickAddCardModel> = emptyList(),
+    val neglectedMuscles: List<MuscleTrainingRhythm> = emptyList(),
 )
+
+internal fun selectMostNeglectedMuscles(
+    setLogs: List<SetLog>,
+    exercisesById: Map<Long, Exercise>,
+    sessionDateById: Map<Long, LocalDate>,
+    today: LocalDate,
+    lastWorkedByGroup: Map<String, LocalDate> = lastWorkedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById),
+    limit: Int = MAX_NEGLECTED_MUSCLE_PILLS,
+): List<MuscleTrainingRhythm> {
+    if (limit <= 0) return emptyList()
+    val allGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }.map { it.name }
+    val staleGroups = untrainedMuscleGroups(allGroups, lastWorkedByGroup, today)
+    if (staleGroups.isEmpty()) return emptyList()
+    return muscleTrainingRhythms(
+        groups = staleGroups,
+        setLogs = setLogs,
+        exercisesById = exercisesById,
+        sessionDateById = sessionDateById,
+        today = today,
+        lastWorkedByGroup = lastWorkedByGroup,
+    ).take(limit)
+}
 
 internal fun formatQuickAddNumber(value: Double): String =
     "%.2f".format(value).trimEnd('0').trimEnd('.')
@@ -162,6 +189,17 @@ internal fun buildQuickAddUiState(
     val exercisesById = allExercises.associateBy { it.id }
     val sessionDateById = sessions.associate { it.id to it.date }
     val lastWorked = lastWorkedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById)
+    val neglectedMuscles = if (lastWorked.isNotEmpty()) {
+        selectMostNeglectedMuscles(
+            setLogs = setLogs,
+            exercisesById = exercisesById,
+            sessionDateById = sessionDateById,
+            today = today,
+            lastWorkedByGroup = lastWorked,
+        )
+    } else {
+        emptyList()
+    }
 
     val candidates: List<QuickAddCandidate> = rankQuickAddCandidates(
         allExercises = allExercises,
@@ -175,7 +213,7 @@ internal fun buildQuickAddUiState(
         today = today,
         activeSessionId = activeSessionId,
     )
-    if (candidates.isEmpty()) return QuickAddUiState()
+    if (candidates.isEmpty()) return QuickAddUiState(neglectedMuscles = neglectedMuscles)
 
     val sessionExercises = sessionExerciseIds.mapNotNull { exercisesById[it] }
     val (eyebrow, focusLabel) = resolveQuickAddContext(sessionExercises, selectedRoutine)
@@ -219,5 +257,6 @@ internal fun buildQuickAddUiState(
     return QuickAddUiState(
         contextEyebrow = eyebrow,
         cards = cards,
+        neglectedMuscles = neglectedMuscles,
     )
 }
