@@ -39,3 +39,8 @@ keystore.properties
 
 # Jupyter server logs can include local session URLs and access tokens.
 /ml-prototype/jupyter.log
+
+# multiagents orchestrator
+.agents/
+.mcp.json
+.multiagents/
