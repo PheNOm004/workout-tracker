@@ -470,7 +470,12 @@ class LogViewModel(
     private val _setLoggedPulse = MutableStateFlow<SetLoggedPulse?>(null)
     val setLoggedPulse: StateFlow<SetLoggedPulse?> = _setLoggedPulse.asStateFlow()
 
+    private val restPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        syncRestFromPrefs()
+    }
+
     init {
+        RestTimerPrefs.registerListener(getApplication(), restPrefsListener)
         RestTimerPrefs.read(getApplication())?.let { saved ->
             com.lsing.timego.domain.restorableRest(
                 saved.state.startedAtMillis,
@@ -478,7 +483,11 @@ class LogViewModel(
                 System.currentTimeMillis(),
             )?.let { restored ->
                 restExerciseId = saved.exerciseId
-                setRest(restored)
+                setRest(
+                    restored,
+                    fallbackExerciseName = saved.exerciseName,
+                    fallbackSetLabel = saved.setLabel,
+                )
             }
         }
         viewModelScope.launch {
@@ -1227,7 +1236,12 @@ class LogViewModel(
         setRest(com.lsing.timego.domain.RestTimerState(System.currentTimeMillis(), seconds), justLoggedExerciseId = if (justLoggedWorkingSet) exerciseId else null)
     }
 
-    private fun setRest(state: com.lsing.timego.domain.RestTimerState?, justLoggedExerciseId: Long? = null) {
+    private fun setRest(
+        state: com.lsing.timego.domain.RestTimerState?,
+        justLoggedExerciseId: Long? = null,
+        fallbackExerciseName: String? = null,
+        fallbackSetLabel: String? = null,
+    ) {
         val app = getApplication<Application>()
         restAlertJob?.cancel()
         if (state == null) {
@@ -1256,17 +1270,17 @@ class LogViewModel(
         } else restExerciseId
 
         val (targetExerciseId, exerciseName, setLabel) = if (nextId != null && nextId != restExerciseId) {
-            val nextName = namesById[nextId]
+            val nextName = namesById[nextId] ?: fallbackExerciseName
             val nextPrescribed = nextName?.let { activePrescriptions.value[it]?.sets }
-            val label = if (nextPrescribed != null) "Next · Set 1/$nextPrescribed" else "Next exercise"
+            val label = if (nextPrescribed != null) "Next · Set 1/$nextPrescribed" else (fallbackSetLabel ?: "Next exercise")
             Triple(nextId, nextName, label)
         } else {
-            val currentName = restExerciseId?.let { namesById[it] }
+            val currentName = restExerciseId?.let { namesById[it] } ?: fallbackExerciseName
             val label = restExerciseId?.let { id ->
                 val done = doneSetsFor(id)
                 val prescribed = currentName?.let { activePrescriptions.value[it]?.sets }
-                if (done <= 0) null else if (prescribed != null) "Set $done/$prescribed" else "Set $done"
-            }
+                if (done <= 0) fallbackSetLabel else if (prescribed != null) "Set $done/$prescribed" else "Set $done"
+            } ?: fallbackSetLabel
             Triple(restExerciseId, currentName, label)
         }
 
@@ -1279,21 +1293,49 @@ class LogViewModel(
             RestAlert.schedule(app, state, exerciseName, setLabel)
             restAlertJob = viewModelScope.launch {
                 kotlinx.coroutines.delay(remainingMillis)
-                RestAlert.claimAndDeliverFinished(app, endAt)
-                if (lastAdvancedEndAtMillis != endAt) {
+                if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
                     lastAdvancedEndAtMillis = endAt
                     emitAdvanceAfterRest(userInitiated = false)
                 }
             }
         } else {
             RestAlert.cancelAll(app)
-            RestAlert.claimAndDeliverFinished(app, endAt)
-            if (lastAdvancedEndAtMillis != endAt) {
+            if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
                 lastAdvancedEndAtMillis = endAt
                 emitAdvanceAfterRest(userInitiated = false)
             }
         }
         com.lsing.timego.widget.TimeGoWidgets.refreshRestWidgets(app)
+    }
+
+    /** Keeps in-app rest UI synced when notification-shade or widget +15s / Skip / Done fires while alive. */
+    private fun syncRestFromPrefs() {
+        val app = getApplication<Application>()
+        val saved = RestTimerPrefs.read(app)
+        if (saved == null) {
+            if (_restTimer.value != null) {
+                restAlertJob?.cancel()
+                _rpePromptSetId.value = null
+                _restTimer.value = null
+            }
+            return
+        }
+        if (saved.state != _restTimer.value) {
+            restExerciseId = saved.exerciseId
+            _restTimer.value = saved.state
+            val now = System.currentTimeMillis()
+            val endAt = saved.state.startedAtMillis + saved.state.totalSeconds * 1000L
+            restAlertJob?.cancel()
+            if (endAt > now) {
+                restAlertJob = viewModelScope.launch {
+                    kotlinx.coroutines.delay(endAt - now)
+                    if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
+                        lastAdvancedEndAtMillis = endAt
+                        emitAdvanceAfterRest(userInitiated = false)
+                    }
+                }
+            }
+        }
     }
 
     /** Syncs rest state when returning to the app (clears finished notifications and picks up lock-screen/widget +15s or Skip). */
@@ -1312,6 +1354,10 @@ class LogViewModel(
         }
         val now = System.currentTimeMillis()
         val endAt = saved.state.startedAtMillis + saved.state.totalSeconds * 1000L
+        if (com.lsing.timego.domain.isRestTooStaleToRestore(endAt, now)) {
+            dismissRest()
+            return
+        }
         if (saved.state != _restTimer.value) {
             restExerciseId = saved.exerciseId
             _restTimer.value = saved.state
@@ -1320,15 +1366,13 @@ class LogViewModel(
             restAlertJob?.cancel()
             restAlertJob = viewModelScope.launch {
                 kotlinx.coroutines.delay(endAt - now)
-                RestAlert.claimAndDeliverFinished(app, endAt)
-                if (lastAdvancedEndAtMillis != endAt) {
+                if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
                     lastAdvancedEndAtMillis = endAt
                     emitAdvanceAfterRest(userInitiated = false)
                 }
             }
         } else if (saved.alertedEndAt != endAt) {
-            RestAlert.claimAndDeliverFinished(app, endAt)
-            if (lastAdvancedEndAtMillis != endAt) {
+            if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
                 lastAdvancedEndAtMillis = endAt
                 emitAdvanceAfterRest(userInitiated = false)
             }
@@ -1364,10 +1408,18 @@ class LogViewModel(
     }
 
     fun adjustRest(deltaSeconds: Int) {
-        _restTimer.value?.let { setRest(it.extendedBy(deltaSeconds, System.currentTimeMillis())) }
+        val current = _restTimer.value ?: return
+        val updated = current.extendedBy(deltaSeconds, System.currentTimeMillis())
+        if (updated == current) return
+        setRest(updated)
     }
 
     fun dismissRest() = setRest(null)
+
+    override fun onCleared() {
+        RestTimerPrefs.unregisterListener(getApplication(), restPrefsListener)
+        super.onCleared()
+    }
 
     /** Closes the "reps left" prompt without recording an effort. */
     fun dismissRpePrompt() { _rpePromptSetId.value = null }

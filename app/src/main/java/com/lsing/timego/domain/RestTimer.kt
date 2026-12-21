@@ -30,21 +30,60 @@ fun shouldFireRestAlert(
         alertedEndAtMillis != currentEndAtMillis &&
         nowMillis >= currentEndAtMillis - 500L
 
+enum class RestAlarmDisposition {
+    DELIVER_NOW,
+    WAIT_SHORT,
+    RESCHEDULE,
+    IGNORE,
+}
+
+private const val MAX_ALARM_SHORT_WAIT_MILLIS = 5_000L
+
+/** Decides how [RestAlarmReceiver] should handle an incoming expiry broadcast so an early wakeup
+ *  neither silently drops the expiry nor leaves the rest widget stuck in RESTING. */
+fun restAlarmDisposition(
+    currentEndAtMillis: Long,
+    expectedEndAtMillis: Long,
+    alertedEndAtMillis: Long,
+    nowMillis: Long,
+): RestAlarmDisposition {
+    if (currentEndAtMillis <= 0L ||
+        currentEndAtMillis != expectedEndAtMillis ||
+        alertedEndAtMillis == currentEndAtMillis
+    ) {
+        return RestAlarmDisposition.IGNORE
+    }
+    val remaining = currentEndAtMillis - nowMillis
+    return when {
+        remaining <= 500L -> RestAlarmDisposition.DELIVER_NOW
+        remaining <= MAX_ALARM_SHORT_WAIT_MILLIS -> RestAlarmDisposition.WAIT_SHORT
+        else -> RestAlarmDisposition.RESCHEDULE
+    }
+}
+
 fun RestTimerState.adjusted(deltaSeconds: Int): RestTimerState =
     copy(totalSeconds = (totalSeconds + deltaSeconds).coerceAtLeast(MIN_REST_SECONDS))
 
 /** Extends the rest timer by [deltaSeconds]. If the rest has already run out and [deltaSeconds] is positive,
- *  starts a fresh countdown from [nowMillis] so it doesn't stay in the past and re-fire immediately. */
-fun RestTimerState.extendedBy(deltaSeconds: Int, nowMillis: Long): RestTimerState =
-    if (deltaSeconds > 0 && endAtMillis <= nowMillis) {
+ *  starts a fresh countdown from [nowMillis] so it doesn't stay in the past and re-fire immediately.
+ *  Negative adjustments on an already-finished rest are a no-op so they never re-trigger the end alert. */
+fun RestTimerState.extendedBy(deltaSeconds: Int, nowMillis: Long): RestTimerState = when {
+    deltaSeconds > 0 && endAtMillis <= nowMillis ->
         RestTimerState(startedAtMillis = nowMillis, totalSeconds = deltaSeconds.coerceAtLeast(MIN_REST_SECONDS))
-    } else {
-        adjusted(deltaSeconds)
-    }
+    deltaSeconds < 0 && endAtMillis <= nowMillis -> this
+    else -> adjusted(deltaSeconds)
+}
 
 /** True when the rest period has elapsed or its completion alert has already been claimed. */
 fun isRestOver(endAtMillis: Long, alertedEndAtMillis: Long, nowMillis: Long): Boolean =
     endAtMillis > 0L && (nowMillis >= endAtMillis || alertedEndAtMillis == endAtMillis)
+
+/** A finished rest older than this is cleared when the app reopens instead of showing a stale overrun
+ *  bar or firing a late chime hours later. */
+const val STALE_REST_OVER_MILLIS = 15L * 60L * 1000L
+
+fun isRestTooStaleToRestore(endAtMillis: Long, nowMillis: Long): Boolean =
+    endAtMillis > 0L && nowMillis - endAtMillis > STALE_REST_OVER_MILLIS
 
 /** A rest saved before the process died, only while it still has time left: a finished one would buzz on launch.
  *  A start in the future means the clock moved, so it is dropped. */

@@ -99,10 +99,34 @@ class RestTimerTest {
     }
 
     @Test
-    fun `extendedBy starts fresh countdown when rest is already over`() {
+    fun `extendedBy starts fresh countdown when rest is already over and ignores negative adjustment`() {
         val over = RestTimerState(startedAtMillis = 1_000L, totalSeconds = 60)
         val extended = over.extendedBy(15, nowMillis = 80_000L)
         assertEquals(80_000L, extended.startedAtMillis)
         assertEquals(15, extended.totalSeconds)
+
+        // Negative delta on an already-finished rest must be a no-op so it never re-fires the alert
+        val unchanged = over.extendedBy(-15, nowMillis = 80_000L)
+        assertEquals(over, unchanged)
+    }
+
+    @Test
+    fun `isRestTooStaleToRestore flags finished rests older than 15 minutes`() {
+        val endAt = 100_000L
+        assertEquals(false, isRestTooStaleToRestore(endAt, nowMillis = endAt + 60_000L))
+        assertEquals(false, isRestTooStaleToRestore(endAt, nowMillis = endAt + STALE_REST_OVER_MILLIS))
+        assertEquals(true, isRestTooStaleToRestore(endAt, nowMillis = endAt + STALE_REST_OVER_MILLIS + 1L))
+        assertEquals(false, isRestTooStaleToRestore(0L, nowMillis = 1_000_000L))
+    }
+
+    @Test
+    fun `restAlarmDisposition handles on-time, short early wakeup, large early wakeup, and stale alarms`() {
+        assertEquals(RestAlarmDisposition.DELIVER_NOW, restAlarmDisposition(121_000L, 121_000L, 0L, 121_000L))
+        assertEquals(RestAlarmDisposition.DELIVER_NOW, restAlarmDisposition(121_000L, 121_000L, 0L, 120_500L))
+        assertEquals(RestAlarmDisposition.WAIT_SHORT, restAlarmDisposition(121_000L, 121_000L, 0L, 118_500L))
+        assertEquals(RestAlarmDisposition.RESCHEDULE, restAlarmDisposition(121_000L, 121_000L, 0L, 110_000L))
+        assertEquals(RestAlarmDisposition.IGNORE, restAlarmDisposition(121_000L, 121_000L, 121_000L, 121_000L))
+        assertEquals(RestAlarmDisposition.IGNORE, restAlarmDisposition(136_000L, 121_000L, 0L, 121_000L))
+        assertEquals(RestAlarmDisposition.IGNORE, restAlarmDisposition(0L, 121_000L, 0L, 121_000L))
     }
 }

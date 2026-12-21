@@ -24,12 +24,15 @@ import com.lsing.timego.data.MuscleGroup
 import com.lsing.timego.domain.NeglectedMuscleWidgetRow
 import com.lsing.timego.domain.WeeklyStripSummary
 import com.lsing.timego.domain.WidgetPlateRegion
+import com.lsing.timego.domain.buildRegionLegendRows
 import com.lsing.timego.domain.plateRegionForMuscleGroup
 import com.lsing.timego.ui.common.BACK_BODY_PATHS
 import com.lsing.timego.ui.common.BACK_BODY_VIEWBOX
 import com.lsing.timego.ui.common.FRONT_BODY_PATHS
 import com.lsing.timego.ui.common.FRONT_BODY_VIEWBOX
 import com.lsing.timego.ui.common.MusclePathSpec
+import com.lsing.timego.ui.common.muscleGroupColorArgb
+import com.lsing.timego.ui.common.regionColorArgb
 
 private data class CachedWidgetShape(
     val path: Path,
@@ -71,22 +74,9 @@ object WidgetBitmapRenderer {
     private const val STRUCTURAL_TONE = 0.08f
     /** Extra neutral alpha for a region worked in the last 7 days (brightness, never hue: the lit muscle stays the only colour). */
     private const val LOAD_BRIGHTNESS = 0.12f
-    /** Sub-group strength inside a lit region (1 = full plate colour); lower steps toward the ground. */
-    private val ACTIVE_SHADE = mapOf(
-        "FOREARMS" to 0.70f, "TRICEPS" to 0.86f, "UPPER_BACK" to 0.84f, "TRAPS" to 0.68f, "REAR_DELTS" to 0.90f,
-        "SIDE_DELTS" to 0.90f,
-    )
 
-    private fun mixChannel(fg: Int, bg: Int, k: Float): Int = (fg * k + bg * (1f - k)).toInt().coerceIn(0, 255)
-
-    fun plateColorInt(region: WidgetPlateRegion, darkTheme: Boolean): Int = when (region) {
-        WidgetPlateRegion.CHEST -> Color.parseColor(if (darkTheme) "#BB8AEF" else "#7F36BC")
-        WidgetPlateRegion.BACK -> Color.parseColor(if (darkTheme) "#65A7FA" else "#145EC1")
-        WidgetPlateRegion.SHOULDERS -> Color.parseColor(if (darkTheme) "#F8CC2F" else "#B37900")
-        WidgetPlateRegion.LEGS -> Color.parseColor(if (darkTheme) "#3EC87D" else "#007840")
-        WidgetPlateRegion.ARMS -> Color.parseColor(if (darkTheme) "#F0F2F4" else "#14161A")
-        WidgetPlateRegion.CORE -> Color.parseColor(if (darkTheme) "#A7AFB5" else "#5D646A")
-    }
+    fun plateColorInt(region: WidgetPlateRegion, darkTheme: Boolean): Int =
+        regionColorArgb(region.label, darkTheme)
 
     /**
      * Renders a zoomed partial anatomical vector cropped to [cropGroups], highlighting [activeGroups]
@@ -161,7 +151,12 @@ object WidgetBitmapRenderer {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
         }
         val ink = if (darkTheme) Color.parseColor("#F0F2F4") else Color.parseColor("#14161A")
-        val ground = if (darkTheme) Color.parseColor("#14181E") else Color.parseColor("#EFF0F3")
+        val hasBackMuscles = activeGroups.any {
+            it == MuscleGroup.LATS.name ||
+                it == MuscleGroup.UPPER_BACK.name ||
+                it == MuscleGroup.LOWER_BACK.name ||
+                it == MuscleGroup.TRAPS.name
+        }
 
         for (shape in shapes) {
             if (shape.isOutline) canvas.drawPath(shape.path, outlineFill)
@@ -173,14 +168,8 @@ object WidgetBitmapRenderer {
             if (shape.isOutline) continue
             val group = shape.muscleGroup?.name
             if (group != null && group in activeGroups) {
-                val base = plateColorInt(plateRegionForMuscleGroup(group), darkTheme)
-                val shade = ACTIVE_SHADE[group] ?: 1f
-                activePaint.color = Color.argb(
-                    200,
-                    mixChannel(Color.red(base), Color.red(ground), shade),
-                    mixChannel(Color.green(base), Color.green(ground), shade),
-                    mixChannel(Color.blue(base), Color.blue(ground), shade),
-                )
+                val shaded = muscleGroupColorArgb(group, darkTheme, hasBackMuscles)
+                activePaint.color = Color.argb(200, Color.red(shaded), Color.green(shaded), Color.blue(shaded))
                 canvas.drawPath(shape.path, activePaint)
             } else {
                 val load = group?.let { regionLoads[plateRegionForMuscleGroup(it)] } ?: 0f
@@ -204,7 +193,7 @@ object WidgetBitmapRenderer {
         maskPaint.shader = LinearGradient(
             0f, 0f, widthPx.toFloat(), 0f,
             intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.BLACK, Color.BLACK),
-            floatArrayOf(0f, 0.16f, 0.50f, 1f),
+            floatArrayOf(0f, 0.26f, 0.58f, 1f),
             Shader.TileMode.CLAMP,
         )
         canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), maskPaint)
@@ -305,44 +294,39 @@ object WidgetBitmapRenderer {
         return bitmap
     }
 
-    /** Legend column (440x384 px, 110x96 dp): a plate dot, the region name and days since it was trained. */
+    /** Legend column (480x432 px): a plate dot, the region name and days since trained for all six regions. */
     fun renderRegionLegend(regionDaysSince: Map<WidgetPlateRegion, Int?>, darkTheme: Boolean): Bitmap {
-        val width = 440
-        val height = 384
+        val width = 480
+        val height = 432
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        val regions = listOf(
-            WidgetPlateRegion.CHEST,
-            WidgetPlateRegion.BACK,
-            WidgetPlateRegion.LEGS,
-            WidgetPlateRegion.ARMS,
-        )
+        val rows = buildRegionLegendRows(regionDaysSince)
         val shadow = if (darkTheme) Color.parseColor("#99000000") else Color.TRANSPARENT
         val textColor = Color.parseColor(if (darkTheme) "#D9DBE0" else "#4A4D54")
         val dotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 52f
+            textSize = 38f
             isFakeBoldText = true
             color = textColor
             setShadowLayer(8f, 0f, 3f, shadow)
         }
         val daysPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 44f
+            textSize = 34f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             color = textColor
             setShadowLayer(8f, 0f, 3f, shadow)
         }
 
-        val rowHeight = height / regions.size.toFloat()
-        val daysX = 52f + regions.maxOf { namePaint.measureText(it.label) } + 28f
-        regions.forEachIndexed { idx, region ->
+        val rowHeight = height / rows.size.toFloat()
+        val daysX = 42f + rows.maxOf { namePaint.measureText(it.region.label) } + 24f
+        rows.forEachIndexed { idx, row ->
             val cy = idx * rowHeight + rowHeight / 2f
-            dotFill.color = plateColorInt(region, darkTheme)
-            canvas.drawCircle(18f, cy, 17f, dotFill)
-            canvas.drawText(region.label, 52f, cy + 18f, namePaint)
-            val days = regionDaysSince[region]
-            canvas.drawText(if (days == null) "-" else "${days}d", daysX, cy + 15f, daysPaint)
+            dotFill.color = plateColorInt(row.region, darkTheme)
+            canvas.drawCircle(14f, cy, 12f, dotFill)
+            canvas.drawText(row.region.label, 42f, cy + 13f, namePaint)
+            val days = row.daysSince
+            canvas.drawText(if (days == null) "-" else "${days}d", daysX, cy + 12f, daysPaint)
         }
         return bitmap
     }

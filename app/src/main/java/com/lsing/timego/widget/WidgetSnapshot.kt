@@ -8,6 +8,7 @@ import com.lsing.timego.domain.NeglectedMusclesWidgetSummary
 import com.lsing.timego.domain.ProgressTimeframe
 import com.lsing.timego.domain.WeeklyStripSummary
 import com.lsing.timego.domain.WidgetPlateRegion
+import com.lsing.timego.domain.buildLastSessionLabel
 import com.lsing.timego.domain.buildNeglectedMusclesWidgetSummary
 import com.lsing.timego.domain.buildWeeklyStripSummary
 import com.lsing.timego.domain.flexibleRoutines
@@ -20,10 +21,11 @@ import com.lsing.timego.domain.muscleTrainingRhythms
 import com.lsing.timego.domain.nextFlexibleRoutineByRecovery
 import com.lsing.timego.domain.plateRegionForMuscleGroup
 import com.lsing.timego.domain.primaryMuscleGroups
-import com.lsing.timego.domain.routineLastCompletedDates
+import com.lsing.timego.domain.regionDaysSinceTrained
 import com.lsing.timego.domain.routinesForActiveProgram
 import com.lsing.timego.domain.routinesForToday
 import com.lsing.timego.domain.untrainedMuscleGroups
+import com.lsing.timego.domain.widgetRoutineLastDoneDates
 import com.lsing.timego.ui.log.RestTimerPrefs
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -49,6 +51,30 @@ data class WidgetSnapshot(
 )
 
 object WidgetSnapshotLoader {
+    /** Fast path for rest-timer updates (start, +15s, expiry) so [RestAlarmReceiver] flips the
+     *  Gym Companion widget without scanning all sessions, sets, and neglected-muscle history. */
+    suspend fun loadRestFast(context: Context): WidgetSnapshot? {
+        val activeRest = RestTimerPrefs.read(context) ?: return null
+        val db = TimeGoDatabase.getInstance(context)
+        val activeRestGroups = activeRest.exerciseId?.let { id -> db.exerciseDao().getById(id)?.muscleGroups }.orEmpty()
+        return WidgetSnapshot(
+            activeRest = activeRest,
+            activeRestGroups = activeRestGroups,
+            nextRoutineName = "Start Workout",
+            nextRoutineGroups = emptyList(),
+            nextRoutineRegions = emptyList(),
+            nextRoutineLastLabel = "",
+            weeklyStrip = WeeklyStripSummary(emptyList(), 0, 0),
+            muscleIntensities = emptyMap(),
+            regionLoads = emptyMap(),
+            freshRegions = emptyList(),
+            lastSessionLabel = "",
+            regionDaysSince = emptyMap(),
+            nextRoutineDaysSince = null,
+            neglectedMuscles = NeglectedMusclesWidgetSummary(emptyList(), 0),
+        )
+    }
+
     suspend fun load(context: Context): WidgetSnapshot {
         val db = TimeGoDatabase.getInstance(context)
         val sessions = db.sessionDao().getAll()
@@ -73,12 +99,7 @@ object WidgetSnapshotLoader {
         }
         val scopedSteps = routineExercisesMap.filterKeys { id -> scopedRoutines.any { it.id == id } }
         val inferred = inferredRoutineLastDone(sessions, sets, scopedSteps, exercisesById)
-        val routineLastDone = buildMap {
-            putAll(inferred)
-            routineLastCompletedDates(sessions).forEach { (id, date) ->
-                merge(id, date) { a, b -> maxOf(a, b) }
-            }
-        }
+        val routineLastDone = widgetRoutineLastDoneDates(sessions, sets, inferred)
         val sessionDateById = sessions.associate { it.id to it.date }
         val lastWorked = lastWorkedDatesByMuscleGroup(sets, exercisesById, sessionDateById)
 
@@ -115,13 +136,7 @@ object WidgetSnapshotLoader {
         )
         val freshRegions = freshMuscleRegionsSummary(muscleIntensities, limit = 2)
 
-        val lastClosed = sessions.filter { it.endEpochMillis != null }.maxByOrNull { it.endEpochMillis ?: it.startEpochMillis }
-        val lastSessionLabel = if (lastClosed == null) {
-            "No sessions yet"
-        } else {
-            val rName = lastClosed.routineId?.let { id -> routines.firstOrNull { it.id == id }?.name } ?: "Freeform"
-            "$rName · ${formatDaysSince(lastClosed.date, today)}"
-        }
+        val lastSessionLabel = buildLastSessionLabel(sessions, sets, routines, today)
 
         val activeRestGroups = activeRest?.exerciseId?.let { id -> exercisesById[id]?.muscleGroups }.orEmpty()
         val nextRoutineGroups = nextRoutine?.let { routine ->
@@ -132,9 +147,7 @@ object WidgetSnapshotLoader {
         }
 
         fun daysSince(date: LocalDate): Int = ChronoUnit.DAYS.between(date, today).toInt().coerceAtLeast(0)
-        val regionDaysSince = WidgetPlateRegion.entries.associateWith { region ->
-            lastWorked.filterKeys { plateRegionForMuscleGroup(it) == region }.values.maxOrNull()?.let(::daysSince)
-        }
+        val regionDaysSince = regionDaysSinceTrained(sets, exercisesById, sessionDateById, today)
         val nextRoutineDaysSince = nextRoutine?.let { routineLastDone[it.id] }?.let(::daysSince)
         val allGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }.map { it.name }
         val staleGroups = untrainedMuscleGroups(allGroups, lastWorked, today)

@@ -2,10 +2,12 @@ package com.lsing.timego.domain
 
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.ExerciseCategory
+import com.lsing.timego.data.Routine
 import com.lsing.timego.data.SetLog
 import com.lsing.timego.data.WorkoutSession
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 
 /** Plate-colour region buckets used by home-screen widgets. */
@@ -18,9 +20,10 @@ enum class WidgetPlateRegion(val label: String) {
     CORE("Core"),
 }
 
-fun plateRegionForMuscleGroup(groupName: String): WidgetPlateRegion = when (groupName.uppercase()) {
+fun plateRegionForMuscleGroup(groupName: String, hasBackMuscles: Boolean = false): WidgetPlateRegion = when (groupName.uppercase()) {
     "CHEST" -> WidgetPlateRegion.CHEST
-    "LATS", "UPPER_BACK", "LOWER_BACK", "TRAPS", "REAR_DELTS", "BACK" -> WidgetPlateRegion.BACK
+    "LATS", "UPPER_BACK", "LOWER_BACK", "TRAPS", "BACK" -> WidgetPlateRegion.BACK
+    "REAR_DELTS" -> if (hasBackMuscles) WidgetPlateRegion.BACK else WidgetPlateRegion.SHOULDERS
     "SHOULDERS", "FRONT_DELTS", "SIDE_DELTS" -> WidgetPlateRegion.SHOULDERS
     "QUADS", "HAMSTRINGS", "GLUTES", "CALVES", "LEGS", "ADDUCTORS", "ABDUCTORS" -> WidgetPlateRegion.LEGS
     "BICEPS", "TRICEPS", "FOREARMS", "ARMS" -> WidgetPlateRegion.ARMS
@@ -120,6 +123,75 @@ fun freshMuscleRegionsSummary(
     val sorted = maxByRegion.entries.sortedBy { it.value }
     val fresh = sorted.filter { it.value <= 0.5f }.map { it.key.label }
     return (if (fresh.isNotEmpty()) fresh else sorted.map { it.key.label }).take(limit)
+}
+
+data class RegionLegendRow(
+    val region: WidgetPlateRegion,
+    val daysSince: Int?,
+)
+
+/** Builds the Muscle Freshness widget legend rows across all six plate regions so no READY group is omitted. */
+fun buildRegionLegendRows(regionDaysSince: Map<WidgetPlateRegion, Int?>): List<RegionLegendRow> =
+    WidgetPlateRegion.entries.map { region ->
+        RegionLegendRow(region = region, daysSince = regionDaysSince[region])
+    }
+
+/** Whole days since each plate region was genuinely trained (primary movers only, weight >= 70).
+ *  Synergists/stabilizers (e.g. Forearms on a deadlift or Triceps on bench) do not mark a region 0d. */
+fun regionDaysSinceTrained(
+    setLogs: List<SetLog>,
+    exercisesById: Map<Long, Exercise>,
+    sessionDateById: Map<Long, LocalDate>,
+    today: LocalDate,
+): Map<WidgetPlateRegion, Int?> {
+    val lastTrained = lastTrainedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById)
+    return WidgetPlateRegion.entries.associateWith { region ->
+        lastTrained
+            .filterKeys { plateRegionForMuscleGroup(it) == region }
+            .values
+            .maxOrNull()
+            ?.let { date -> ChronoUnit.DAYS.between(date, today).toInt().coerceAtLeast(0) }
+    }
+}
+
+/** Latest date per routine across closed sessions, inferred freeform matches, and any active
+ *  session that already has at least one logged set (so today's in-progress routine counts in the
+ *  rotation immediately, while an empty abandoned session is ignored). */
+fun widgetRoutineLastDoneDates(
+    sessions: List<WorkoutSession>,
+    setLogs: List<SetLog>,
+    inferredLastDone: Map<Long, LocalDate>,
+): Map<Long, LocalDate> {
+    val sessionIdsWithSets = setLogs.mapTo(mutableSetOf()) { it.sessionId }
+    return buildMap {
+        putAll(inferredLastDone)
+        for (session in sessions) {
+            val routineId = session.routineId ?: continue
+            if (session.endEpochMillis == null && session.id !in sessionIdsWithSets) continue
+            merge(routineId, session.date) { a, b -> maxOf(a, b) }
+        }
+    }
+}
+
+/** Formats the most recent trained session for widgets (e.g. "Lower B · Today"). Includes active
+ *  sessions that have at least one logged set so a workout in progress today is not shadowed by an
+ *  older closed session, and orders by calendar date before timestamp. */
+fun buildLastSessionLabel(
+    sessions: List<WorkoutSession>,
+    setLogs: List<SetLog>,
+    routines: List<Routine>,
+    today: LocalDate,
+): String {
+    val sessionIdsWithSets = setLogs.mapTo(mutableSetOf()) { it.sessionId }
+    val latest = sessions
+        .filter { it.endEpochMillis != null || it.id in sessionIdsWithSets }
+        .maxWithOrNull(
+            compareBy<WorkoutSession> { it.date }
+                .thenBy { it.endEpochMillis ?: it.startEpochMillis }
+                .thenBy { it.id },
+        ) ?: return "No sessions yet"
+    val routineName = latest.routineId?.let { id -> routines.firstOrNull { it.id == id }?.name } ?: "Freeform"
+    return "$routineName · ${formatDaysSince(latest.date, today)}"
 }
 
 data class NeglectedMuscleWidgetRow(
