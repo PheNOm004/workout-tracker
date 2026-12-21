@@ -58,11 +58,30 @@ fun RoutineFormDialog(
     onDismiss: () -> Unit,
     onCreate: (name: String, exerciseIds: List<Long>, daysOfWeek: List<String>, notes: Map<Long, String>) -> Unit,
     initial: RoutineFormInitial? = null,
+    guidanceByKey: Map<String, com.lsing.timego.data.guidance.ExerciseGuidance> = emptyMap(),
 ) {
     var routineName by remember { mutableStateOf(initial?.name.orEmpty()) }
     val selectedExerciseIds = remember { mutableStateOf(initial?.exerciseIds.orEmpty()) }
     val selectedDays = remember { mutableStateOf(initial?.days.orEmpty()) }
     val notes = remember { mutableStateOf(initial?.notes.orEmpty()) }
+    var swapTargetId by remember { mutableStateOf<Long?>(null) }
+    val exercisesById = remember(exercises) { exercises.associateBy { it.id } }
+    swapTargetId?.let { exercisesById[it] }?.let { target ->
+        val alternatives = com.lsing.timego.domain.alternativesFor(target, exercises).filter { it.id !in selectedExerciseIds.value }
+        com.lsing.timego.ui.log.RoutineSwapSheet(
+            original = target,
+            alternatives = alternatives,
+            guidanceByKey = guidanceByKey,
+            footnote = "Replaces it in this routine when you save. Your logged history stays.",
+            onPick = { alternative ->
+                val (ids, newNotes) = com.lsing.timego.domain.replaceInRoutine(selectedExerciseIds.value, notes.value, target.id, alternative.id)
+                selectedExerciseIds.value = ids
+                notes.value = newNotes
+                swapTargetId = null
+            },
+            onDismiss = { swapTargetId = null },
+        )
+    }
 
     TimeGoDialog(
         onDismissRequest = onDismiss,
@@ -185,6 +204,10 @@ fun RoutineFormDialog(
                     onReorder = { selectedExerciseIds.value = it },
                     notes = notes.value,
                     onNoteChange = { id, text -> notes.value = notes.value + (id to text.take(140)) },
+                    onSwap = { swapTargetId = it },
+                    swappableIds = selectedExerciseIds.value.filter { id ->
+                        exercisesById[id]?.let { com.lsing.timego.domain.alternativesFor(it, exercises).isNotEmpty() } == true
+                    }.toSet(),
                 )
                 Spacer(Modifier.height(Spacing.Small))
             }

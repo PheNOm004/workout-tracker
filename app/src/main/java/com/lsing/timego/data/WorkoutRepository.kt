@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import com.lsing.timego.domain.ExerciseMergePlan
+import com.lsing.timego.domain.RoutineLinkChange
+import com.lsing.timego.domain.routineLinkChange
 import com.lsing.timego.domain.planExerciseMerges
 import com.lsing.timego.sync.SyncRepository
 
@@ -105,6 +107,19 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
             plan.exerciseDeletes.forEach { syncRepository.markDeleted("exercise", it) }
         }
         return plan.favouriteRepoints
+    }
+
+    /** Permanently swaps [fromId] for [toId] inside a saved routine (keeping its position and note), as the routine editor
+     *  and the end-of-block rotation do. */
+    suspend fun replaceRoutineExercise(routineId: Long, fromId: Long, toId: Long) {
+        db.withTransaction {
+            when (val change = routineLinkChange(db.routineDao().exercisesForRoutine(routineId), fromId, toId)) {
+                is RoutineLinkChange.Repoint -> db.routineDao().repointLink(change.linkId, toId)
+                is RoutineLinkChange.Delete -> db.routineDao().deleteLink(change.linkId)
+                null -> return@withTransaction
+            }
+            syncRepository.markPending("routine", routineId)
+        }
     }
 
     suspend fun addCustomExercise(name: String, muscleGroups: List<String>, category: String): Long {

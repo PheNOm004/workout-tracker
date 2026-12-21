@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,6 +94,10 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
     val routineExercisesById by viewModel.routineExercisesById.collectAsStateWithLifecycle()
     val routineNotesById by viewModel.routineNotesById.collectAsStateWithLifecycle()
     val exercises by viewModel.exercises.collectAsStateWithLifecycle()
+    val blockStartEpochDay by viewModel.blockStartEpochDay.collectAsStateWithLifecycle()
+    val blockLengthWeeks by viewModel.blockLengthWeeks.collectAsStateWithLifecycle()
+    var showRotation by rememberSaveable { mutableStateOf(false) }
+    val activeProgramId by viewModel.activeProgramId.collectAsStateWithLifecycle()
     val untrainedGroups by viewModel.untrainedGroups.collectAsStateWithLifecycle()
     val holdDelaySeconds by viewModel.holdDelaySeconds.collectAsStateWithLifecycle()
     val restTimerSeconds by viewModel.restTimerSeconds.collectAsStateWithLifecycle()
@@ -226,6 +231,7 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             exercises = exercises,
             onDismiss = { editingRoutine = null },
             onCreate = { name, exerciseIds, days, notes -> viewModel.updateRoutine(routine.id, name, exerciseIds, days, notes) },
+            guidanceByKey = guidanceByKey,
             initial = RoutineFormInitial(
                 name = routine.name,
                 exerciseIds = routineExercisesById[routine.id].orEmpty().map { it.id },
@@ -236,10 +242,24 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
         )
     }
 
+    if (showRotation) {
+        RotationSheet(
+            routines = routines.filter { it.programId == null || it.programId == activeProgramId },
+            routineExercisesById = routineExercisesById,
+            exercises = exercises,
+            guidanceByKey = guidanceByKey,
+            onReplace = viewModel::replaceRoutineExercise,
+            onStartNewBlock = viewModel::startNewBlock,
+            onDismiss = { showRotation = false },
+        )
+    }
+
     if (showSettingsSheet) {
         SettingsBottomSheet(
             holdDelaySeconds = holdDelaySeconds,
             onSetHoldDelaySeconds = viewModel::setHoldDelaySeconds,
+            blockLengthWeeks = blockLengthWeeks,
+            onSetBlockLengthWeeks = viewModel::setBlockLengthWeeks,
             restTimerSeconds = restTimerSeconds,
             onSetRestTimerSeconds = viewModel::setRestTimerSeconds,
             restAdaptive = restAdaptive,
@@ -349,6 +369,10 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = Spacing.Small),
                 )
+                blockStartEpochDay?.let { start ->
+                    val status = com.lsing.timego.domain.blockStatus(start, blockLengthWeeks, LocalDate.now().toEpochDay())
+                    if (!onPreinstalledPage) BlockCard(com.lsing.timego.domain.blockCountdownText(status), status.due) { showRotation = true }
+                }
                 if (onPreinstalledPage) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

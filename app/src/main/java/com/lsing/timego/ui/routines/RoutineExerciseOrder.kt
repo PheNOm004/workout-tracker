@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,8 @@ internal fun RoutineExerciseOrder(
     onReorder: (List<Long>) -> Unit,
     notes: Map<Long, String> = emptyMap(),
     onNoteChange: ((Long, String) -> Unit)? = null,
+    onSwap: ((Long) -> Unit)? = null,
+    swappableIds: Set<Long> = emptySet(),
 ) {
     val currentIds by rememberUpdatedState(ids)
     val currentOnReorder by rememberUpdatedState(onReorder)
@@ -89,6 +92,15 @@ internal fun RoutineExerciseOrder(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
+                                    )
+                                }
+                            }
+                            if (onSwap != null && id in swappableIds) {
+                                IconButton(onClick = { onSwap(id) }, modifier = Modifier.size(40.dp)) {
+                                    Icon(
+                                        Icons.Filled.SwapHoriz,
+                                        contentDescription = "Swap ${nameOf(id)}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }

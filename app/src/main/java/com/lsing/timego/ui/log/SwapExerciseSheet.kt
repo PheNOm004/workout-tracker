@@ -20,6 +20,9 @@ import com.lsing.timego.ui.theme.Spacing
 internal val LocalSwapExercise = compositionLocalOf<((String) -> Unit)?> { null }
 
 /** Names of exercises that currently have alternatives to offer, so the header only shows a swap icon where it does something. */
+/** Landing-page line such as "Accessory swap in 12 days"; null when no block exists. */
+internal val LocalBlockCountdown = compositionLocalOf<String?> { null }
+
 internal val LocalSwappableNames = compositionLocalOf<Set<String>> { emptySet() }
 
 /** One alternative: how it differs from the main exercise, and its own last set when it has one. */
@@ -42,6 +45,7 @@ internal fun SwapExerciseSheet(
     mainMuscles: String?,
     mainLast: ReferenceSet?,
     alternatives: List<AlternativeRow>,
+    footnote: String = "For this workout only. Change a program from its settings.",
     onPick: (Exercise) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -56,7 +60,7 @@ internal fun SwapExerciseSheet(
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             Text(
-                "For this workout only. Change a program from its settings.",
+                footnote,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Spacing.ExtraSmall, bottom = Spacing.Small),
@@ -79,4 +83,32 @@ internal fun SwapExerciseSheet(
             }
         }
     }
+}
+
+/** The alternatives sheet for the routine editor and the block rotation: no last set, just how each option differs. */
+@Composable
+internal fun RoutineSwapSheet(
+    original: Exercise,
+    alternatives: List<Exercise>,
+    guidanceByKey: Map<String, com.lsing.timego.data.guidance.ExerciseGuidance>,
+    footnote: String,
+    onPick: (Exercise) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val originalGuidance = guidanceByKey[original.catalogueKey]
+    SwapExerciseSheet(
+        original = original,
+        mainMuscles = musclesLabel(originalGuidance, original, count = 3),
+        mainLast = null,
+        alternatives = alternatives.map { alternative ->
+            AlternativeRow(
+                exercise = alternative,
+                difference = com.lsing.timego.domain.differenceNote(original, originalGuidance, alternative, guidanceByKey[alternative.catalogueKey]),
+                ownLast = null,
+            )
+        },
+        footnote = footnote,
+        onPick = onPick,
+        onDismiss = onDismiss,
+    )
 }

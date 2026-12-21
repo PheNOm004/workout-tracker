@@ -61,6 +61,8 @@ import kotlinx.coroutines.launch
 fun SettingsBottomSheet(
     holdDelaySeconds: Int,
     onSetHoldDelaySeconds: (Int) -> Unit,
+    blockLengthWeeks: Int,
+    onSetBlockLengthWeeks: (Int) -> Unit,
     restTimerSeconds: Int,
     onSetRestTimerSeconds: (Int) -> Unit,
     restAdaptive: Boolean,
@@ -117,6 +119,14 @@ fun SettingsBottomSheet(
             )
 
             SettingsGroup("Workout", Icons.Filled.FitnessCenter) {
+                SettingStepper(
+                    label = "Training block length",
+                    value = "$blockLengthWeeks weeks",
+                    onMinus = { onSetBlockLengthWeeks((blockLengthWeeks - 1).coerceAtLeast(6)) },
+                    onPlus = { onSetBlockLengthWeeks((blockLengthWeeks + 1).coerceAtMost(8)) },
+                    minusDescription = "Shorten training block",
+                    plusDescription = "Lengthen training block",
+                )
                 SettingStepper(
                     label = "Rest timer between sets",
                     value = if (restTimerSeconds == 0) "Off" else "${restTimerSeconds}s",

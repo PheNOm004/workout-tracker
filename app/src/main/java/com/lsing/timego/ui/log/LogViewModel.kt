@@ -162,6 +162,11 @@ class LogViewModel(
         emptyMap(),
     )
     private val settingsRepository = SettingsRepository(application)
+
+    /** "Accessory swap in 12 days" for the landing page; null until a block exists. */
+    val blockCountdown: StateFlow<String?> = combine(settingsRepository.blockStartEpochDay, settingsRepository.blockLengthWeeks) { start, weeks ->
+        start?.let { com.lsing.timego.domain.blockCountdownText(com.lsing.timego.domain.blockStatus(it, weeks, java.time.LocalDate.now().toEpochDay())) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val profileRepository = ProfileRepository(application)
     private val suggester: com.lsing.timego.domain.OverloadSuggester = AdaptiveOverloadSuggester()
     private val preferenceLearner = CategoryPreferenceLearner()
@@ -391,6 +396,11 @@ class LogViewModel(
             repository.mergeDuplicateSessions()
             // After the other seeding so a failed merge (one rolled-back transaction) can never block it.
             runCatching { settingsRepository.repointFavouriteExercises(repository.mergeDuplicateExercises()) }
+            // The first launch that knows about blocks starts one today; scheduling is replaced, never duplicated.
+            runCatching {
+                settingsRepository.ensureBlockStarted(java.time.LocalDate.now().toEpochDay())
+                com.lsing.timego.data.BlockRotation.reschedule(getApplication())
+            }
             // This ViewModel is activity-scoped by the custom root-tab host. Its session state is
             // always collected while Log is STARTED, so subscriber presence is the lifecycle
             // signal that starts all Room/DataStore work and cancels it off-screen/backgrounded.

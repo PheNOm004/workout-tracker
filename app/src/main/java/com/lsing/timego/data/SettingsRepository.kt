@@ -3,6 +3,7 @@ package com.lsing.timego.data
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -157,6 +158,34 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    /** Epoch day the current training block started; null until the first launch that knows about blocks. */
+    val blockStartEpochDay: Flow<Long?> = context.settingsDataStore.data.map { prefs -> prefs[BLOCK_START_KEY] }
+
+    val blockLengthWeeks: Flow<Int> = context.settingsDataStore.data.map { prefs -> prefs[BLOCK_WEEKS_KEY] ?: DEFAULT_BLOCK_WEEKS }
+
+    /** The block start the "time to rotate" notification was already sent for, so it fires once per block. */
+    val blockNotifiedForStart: Flow<Long?> = context.settingsDataStore.data.map { prefs -> prefs[BLOCK_NOTIFIED_KEY] }
+
+    /** Starts the first block today if none exists; never moves an existing one. */
+    suspend fun ensureBlockStarted(todayEpochDay: Long) {
+        context.settingsDataStore.edit { prefs -> if (prefs[BLOCK_START_KEY] == null) prefs[BLOCK_START_KEY] = todayEpochDay }
+    }
+
+    suspend fun startNewBlock(todayEpochDay: Long) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[BLOCK_START_KEY] = todayEpochDay
+            prefs.remove(BLOCK_NOTIFIED_KEY)
+        }
+    }
+
+    suspend fun setBlockLengthWeeks(weeks: Int) {
+        context.settingsDataStore.edit { prefs -> prefs[BLOCK_WEEKS_KEY] = weeks.coerceIn(MIN_BLOCK_WEEKS, MAX_BLOCK_WEEKS) }
+    }
+
+    suspend fun markBlockNotified(startEpochDay: Long) {
+        context.settingsDataStore.edit { prefs -> prefs[BLOCK_NOTIFIED_KEY] = startEpochDay }
+    }
+
     suspend fun setCalisthenicsTier(tier: CalisthenicsTier) {
         context.settingsDataStore.edit { prefs -> prefs[CALISTHENICS_TIER_KEY] = tier.name }
     }
@@ -164,6 +193,12 @@ class SettingsRepository(private val context: Context) {
     companion object {
         const val DEFAULT_HOLD_DELAY_SECONDS = 5
         const val DEFAULT_REST_TIMER_SECONDS = 120
+        const val DEFAULT_BLOCK_WEEKS = 6
+        const val MIN_BLOCK_WEEKS = 6
+        const val MAX_BLOCK_WEEKS = 8
+        private val BLOCK_START_KEY = longPreferencesKey("block_start_epoch_day")
+        private val BLOCK_WEEKS_KEY = intPreferencesKey("block_length_weeks")
+        private val BLOCK_NOTIFIED_KEY = longPreferencesKey("block_notified_for_start")
         private val HOLD_DELAY_SECONDS_KEY = intPreferencesKey("hold_delay_seconds")
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         private val REST_TIMER_SECONDS_KEY = intPreferencesKey("rest_timer_seconds")

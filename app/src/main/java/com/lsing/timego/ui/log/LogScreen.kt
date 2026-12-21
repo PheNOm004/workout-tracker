@@ -327,6 +327,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val activeTimer by viewModel.activeTimer.collectAsStateWithLifecycle()
     val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
     val exerciseLibrary by viewModel.exerciseLibrary.collectAsStateWithLifecycle()
+    val blockCountdown by viewModel.blockCountdown.collectAsStateWithLifecycle()
     val exerciseSubtitles = androidx.compose.runtime.remember(exerciseLibrary, guidanceByKey) {
         exerciseLibrary.mapNotNull { exercise -> exerciseSubtitle(guidanceByKey[exercise.catalogueKey], exercise)?.let { exercise.name to it } }.toMap()
     }
@@ -412,6 +413,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
         LocalLogExtras provides logExtras,
         LocalRpeEntryMode provides rpeEntryMode,
         LocalShowExerciseDetails provides { name -> detailExercise = exerciseLibrary.firstOrNull { it.name == name } },
+        LocalBlockCountdown provides blockCountdown,
         LocalExerciseSubtitles provides exerciseSubtitles,
     ) {
     AnimatedContent(
@@ -907,6 +909,9 @@ private fun LogLandingContent(
             } ?: "Custom routines"
             var programMenuExpanded by rememberSaveable { mutableStateOf(false) }
             SectionHeader("Program", topPadding = Spacing.Small)
+            LocalBlockCountdown.current?.let { countdown ->
+                Text(countdown, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Spacing.ExtraSmall))
+            }
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.Small),
                 hero = false,

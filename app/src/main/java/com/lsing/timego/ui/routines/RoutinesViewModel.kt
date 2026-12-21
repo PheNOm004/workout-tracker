@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -182,6 +183,33 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
 
     fun setRestAdaptive(adaptive: Boolean) {
         viewModelScope.launch { settingsRepository.setRestAdaptive(adaptive) }
+    }
+
+    val activeProgramId: StateFlow<String?> = settingsRepository.activeProgramId
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+
+    val blockStartEpochDay: StateFlow<Long?> = settingsRepository.blockStartEpochDay
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+    val blockLengthWeeks: StateFlow<Int> = settingsRepository.blockLengthWeeks
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, SettingsRepository.DEFAULT_BLOCK_WEEKS)
+
+    fun startNewBlock() {
+        viewModelScope.launch {
+            settingsRepository.startNewBlock(java.time.LocalDate.now().toEpochDay())
+            com.lsing.timego.data.BlockRotation.reschedule(getApplication())
+        }
+    }
+
+    fun setBlockLengthWeeks(weeks: Int) {
+        viewModelScope.launch {
+            settingsRepository.setBlockLengthWeeks(weeks)
+            com.lsing.timego.data.BlockRotation.reschedule(getApplication())
+        }
+    }
+
+    /** A permanent swap inside a saved routine, used by the end-of-block rotation. */
+    fun replaceRoutineExercise(routineId: Long, fromId: Long, toId: Long) {
+        viewModelScope.launch { repository.replaceRoutineExercise(routineId, fromId, toId) }
     }
 
     fun setRestTimerSeconds(seconds: Int) {
