@@ -33,6 +33,12 @@ class ExerciseSubtitleTest {
     }
 
     @Test
+    fun musclesLabelListsTheRequestedNumberOfMuscles() {
+        assertEquals("Triceps, chest, front delts", musclesLabel(guidance(listOf("TRICEPS", "CHEST", "FRONT_DELTS", "ABS"), emptyList()), exercise(emptyList()), count = 3))
+        assertNull(musclesLabel(null, exercise(emptyList()), count = 3))
+    }
+
+    @Test
     fun customExerciseWithNoMusclesHasNoSubtitle() {
         assertNull(exerciseSubtitle(null, exercise(emptyList())))
     }

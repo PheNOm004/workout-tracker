@@ -1174,12 +1174,14 @@ private fun LoggingContent(
         val rows = com.lsing.timego.domain.alternativesFor(target, libraryExercises).filter { it.id !in inSession }.map { alternative ->
             AlternativeRow(
                 exercise = alternative,
-                subtitle = exerciseSubtitle(guidanceByKey[alternative.catalogueKey], alternative),
-                reference = com.lsing.timego.domain.referenceSetFor(alternative, libraryExercises, lastWorkingSets, swappedFromId = target.id),
+                difference = com.lsing.timego.domain.differenceNote(target, guidanceByKey[target.catalogueKey], alternative, guidanceByKey[alternative.catalogueKey]),
+                ownLast = lastWorkingSets[alternative.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
             )
         }
         SwapExerciseSheet(
             original = target,
+            mainMuscles = musclesLabel(guidanceByKey[target.catalogueKey], target, count = 3),
+            mainLast = lastWorkingSets[target.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
             alternatives = rows,
             onPick = { alternative ->
                 swapTargetId = null

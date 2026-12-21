@@ -22,7 +22,8 @@ internal val LocalSwapExercise = compositionLocalOf<((String) -> Unit)?> { null 
 /** Names of exercises that currently have alternatives to offer, so the header only shows a swap icon where it does something. */
 internal val LocalSwappableNames = compositionLocalOf<Set<String>> { emptySet() }
 
-internal data class AlternativeRow(val exercise: Exercise, val subtitle: String?, val reference: ReferenceSet?)
+/** One alternative: how it differs from the main exercise, and its own last set when it has one. */
+internal data class AlternativeRow(val exercise: Exercise, val difference: String?, val ownLast: ReferenceSet?)
 
 /** "Last 100 kg x 8", plus the exercise it came from when it is borrowed from another one. */
 internal fun referenceLine(reference: ReferenceSet?): String? {
@@ -38,6 +39,8 @@ internal fun referenceLine(reference: ReferenceSet?): String? {
 @Composable
 internal fun SwapExerciseSheet(
     original: Exercise,
+    mainMuscles: String?,
+    mainLast: ReferenceSet?,
     alternatives: List<AlternativeRow>,
     onPick: (Exercise) -> Unit,
     onDismiss: () -> Unit,
@@ -45,11 +48,18 @@ internal fun SwapExerciseSheet(
     TimeGoBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = Spacing.Large).padding(bottom = Spacing.Large)) {
             Text("Swap ${original.name}", style = MaterialTheme.typography.titleMedium)
+            // What the main exercise trains and your last set on it are shown once here, not repeated on every row.
+            mainMuscles?.let {
+                Text("Trains ${it.replaceFirstChar { c -> c.lowercase() }}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
+            }
+            referenceLine(mainLast)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
             Text(
                 "For this workout only. Change a program from its settings.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp, bottom = Spacing.Small),
+                modifier = Modifier.padding(top = Spacing.ExtraSmall, bottom = Spacing.Small),
             )
             alternatives.forEach { row ->
                 Column(
@@ -59,10 +69,10 @@ internal fun SwapExerciseSheet(
                         .padding(vertical = Spacing.Small),
                 ) {
                     Text(row.exercise.name, style = MaterialTheme.typography.titleSmall)
-                    row.subtitle?.let {
-                        Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    row.difference?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    referenceLine(row.reference)?.let {
+                    referenceLine(row.ownLast)?.let {
                         Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
