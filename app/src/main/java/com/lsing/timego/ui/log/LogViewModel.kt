@@ -201,6 +201,30 @@ class LogViewModel(
     private val _exerciseLibrary = MutableStateFlow<List<Exercise>>(emptyList())
     val exerciseLibrary: StateFlow<List<Exercise>> = _exerciseLibrary.asStateFlow()
 
+    /** Equipment families over the whole library: which exercises are the same movement on different equipment. */
+    val variantIndex: StateFlow<com.lsing.timego.domain.VariantIndex> = combine(_exerciseLibrary, guidanceByKey) { library, guidance ->
+        com.lsing.timego.domain.buildVariantIndex(library, { key -> guidance[key]?.equipment })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, com.lsing.timego.domain.buildVariantIndex(emptyList(), { null }))
+
+    /** The equipment last logged for each family, offered first next time ("remember my last pick"). */
+    val lastUsedVariants: StateFlow<Map<String, Long>> = combine(_exerciseLibrary, repository.setLogs, guidanceByKey) { library, sets, guidance ->
+        com.lsing.timego.domain.lastUsedVariantByFamily(library, sets, { key -> guidance[key]?.equipment })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** Switches [exercise] to the version on [label] equipment, creating that version the first time it is picked, and tells the
+     *  caller which exercise to use from now on. */
+    fun chooseEquipment(exercise: Exercise, label: String, onReady: (Long) -> Unit) {
+        viewModelScope.launch {
+            val index = variantIndex.value
+            val choice = index.choicesFor(exercise).firstOrNull { it.label == label } ?: return@launch
+            val id = choice.exerciseId ?: run {
+                val info = index.infoOf(exercise) ?: return@launch
+                repository.ensureVariantExercise(exercise, info, label)
+            }
+            onReady(id)
+        }
+    }
+
     private val _quickAddExercises = MutableStateFlow<List<Exercise>>(emptyList())
     val quickAddExercises: StateFlow<List<Exercise>> = _quickAddExercises.asStateFlow()
 
@@ -286,7 +310,11 @@ class LogViewModel(
                 val routineSources = sources.filter { it.routineId == routineId }
                 // A swapped-in exercise follows the prescription of the slot it took over: stored for permanent swaps in
                 // this routine, and for this workout's swaps from the exercise they replaced.
-                val aliases = routineSources.mapNotNull { source -> nameOf(source.exerciseId)?.let { it to source.sourceName } }.toMap() +
+                // A created equipment version follows the prescription of the exercise it was made from.
+                val variantAliases = allExercises.filter { it.catalogueKey?.contains('#') == true }.mapNotNull { variant ->
+                    allExercises.firstOrNull { it.catalogueKey == com.lsing.timego.domain.baseCatalogueKey(variant) }?.let { variant.name to it.name }
+                }.toMap()
+                val aliases = variantAliases + routineSources.mapNotNull { source -> nameOf(source.exerciseId)?.let { it to source.sourceName } }.toMap() +
                     swaps.mapNotNull { (fromId, toId) ->
                         val toName = nameOf(toId) ?: return@mapNotNull null
                         val source = routineSources.firstOrNull { it.exerciseId == fromId }?.sourceName ?: nameOf(fromId) ?: return@mapNotNull null

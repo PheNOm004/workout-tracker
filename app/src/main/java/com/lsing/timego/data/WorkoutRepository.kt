@@ -122,6 +122,14 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
         }
     }
 
+    /** The row for [base] on [label] equipment, creating it the first time it is chosen so each equipment keeps its own history,
+     *  targets and progress. Returns its id; an existing row is reused, never duplicated. */
+    suspend fun ensureVariantExercise(base: Exercise, info: com.lsing.timego.domain.VariantInfo, label: String): Long = db.withTransaction {
+        val row = com.lsing.timego.domain.variantRowFor(base, info, label)
+        db.exerciseDao().findByCatalogueKey(row.catalogueKey!!)?.id
+            ?: db.exerciseDao().insert(row).also { syncRepository.markPending("exercise", it) }
+    }
+
     suspend fun addCustomExercise(name: String, muscleGroups: List<String>, category: String): Long {
         val loggingType = if (category == ExerciseCategory.CARDIO.name || category == ExerciseCategory.WARMUP.name) {
             LoggingType.DURATION_DISTANCE.name

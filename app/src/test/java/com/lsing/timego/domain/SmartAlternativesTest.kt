@@ -148,4 +148,24 @@ class SmartAlternativesTest {
         val result = smartAlternativesFor(crunch, listOf(crunch, row), listOf(listOf(crunch) + extra), emptySet(), null, curated, emptyMap()).map { it.name }
         assertEquals(listOf("Cable Row Alt"), result) // nothing else fits, so the fallback still offers it rather than an empty sheet
     }
+
+    @Test
+    fun theSameMovementOnOtherEquipmentIsNotAnAlternativeAndNeitherIsOneTheProgramAlreadyHasInAnotherEquipment() {
+        val members = mapOf(
+            "k.Barbell Bench" to com.lsing.timego.data.guidance.VariantMember("family.bench", "Bench Press", "Barbell", "k.Barbell Bench"),
+            "k.Dumbbell Bench" to com.lsing.timego.data.guidance.VariantMember("family.bench", "Bench Press", "Dumbbell", "k.Barbell Bench"),
+            "k.Cable Bench" to com.lsing.timego.data.guidance.VariantMember("family.bench", "Bench Press", "Cable", "k.Barbell Bench"),
+            "k.Incline Dumbbell" to com.lsing.timego.data.guidance.VariantMember("family.incline", "Incline Press", "Dumbbell", "k.Incline Dumbbell"),
+            "k.Incline Machine" to com.lsing.timego.data.guidance.VariantMember("family.incline", "Incline Press", "Machine", "k.Incline Dumbbell"),
+        )
+        val barbellBench = ex("Barbell Bench", "CHEST")
+        val dumbbellBench = ex("Dumbbell Bench", "CHEST")
+        val cableBench = ex("Cable Bench", "CHEST")
+        val inclineDumbbell = ex("Incline Dumbbell", "CHEST")
+        val inclineMachine = ex("Incline Machine", "CHEST")
+        val curated = mapOf(barbellBench.catalogueKey!! to listOf(dumbbellBench, cableBench, inclineDumbbell, inclineMachine).map { it.catalogueKey!! })
+        val library = listOf(barbellBench, dumbbellBench, cableBench, inclineDumbbell, inclineMachine)
+        val result = smartAlternativesFor(barbellBench, library, listOf(listOf(barbellBench), listOf(inclineDumbbell)), emptySet(), null, curated, emptyMap(), members = members)
+        assertEquals(emptyList<String>(), result.map { it.name }.filter { it.contains("Bench") || it.startsWith("Incline") })
+    }
 }

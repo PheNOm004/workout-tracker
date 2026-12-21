@@ -108,4 +108,46 @@ class ExerciseVariantsTest {
         assertEquals(dumbbellBench.id, used["family.bench-press"])
         assertNull(used["k.neutral-press"])
     }
+
+    @Test
+    fun theIndexGivesEachExerciseItsChoicesAndAUnifiedDisplayName() {
+        val machine = ex("Neutral-Grip Shoulder Press (Machine)", "k.neutral-press#machine", "FRONT_DELTS")
+        val library = listOf(barbellBench, dumbbellBench, neutralPress, machine, plank)
+        val index = buildVariantIndex(library, equipmentOf, members)
+        assertEquals("Bench Press", index.displayName(dumbbellBench))
+        assertEquals("Neutral-Grip Shoulder Press", index.displayName(machine))
+        assertEquals("Machine", index.equipmentOf(machine))
+        assertEquals(index.choicesFor(neutralPress), index.choicesFor(machine))
+        assertEquals("Plank", index.displayName(plank))
+        assertEquals(emptyList<EquipmentChoice>(), index.choicesFor(plank))
+    }
+
+    @Test
+    fun theCollapsedPickerShowsOneRowPerFamilyPreferringTheChosenThenTheLastUsedThenThePrimary() {
+        val library = listOf(barbellBench, dumbbellBench, neutralPress, plank)
+        val index = buildVariantIndex(library, equipmentOf, members)
+        val base = pickerRepresentatives(library, index, lastUsed = emptyMap(), chosen = emptyMap())
+        assertEquals(listOf(barbellBench, neutralPress, plank), base)
+        val lastUsed = pickerRepresentatives(library, index, lastUsed = mapOf("family.bench-press" to dumbbellBench.id), chosen = emptyMap())
+        assertEquals(listOf(dumbbellBench, neutralPress, plank), lastUsed)
+        val chosen = pickerRepresentatives(library, index, lastUsed = mapOf("family.bench-press" to dumbbellBench.id), chosen = mapOf("family.bench-press" to barbellBench.id))
+        assertEquals(listOf(barbellBench, neutralPress, plank), chosen)
+    }
+
+    @Test
+    fun equipmentBoundExercisesDoNotOfferEquipmentTheyCannotBeDoneWith() {
+        val hack = ex("Hack Squat", "k.hack", "QUADS", "GLUTES")
+        val seatedDumbbell = ex("Seated Dumbbell Shoulder Press", "k.seated-db", "FRONT_DELTS", "SIDE_DELTS", "TRICEPS")
+        val lookup: (String) -> List<String>? = { key -> when (key) { "k.hack" -> listOf("machine"); "k.seated-db" -> listOf("dumbbells"); else -> null } }
+        assertEquals(emptyList<EquipmentChoice>(), equipmentChoices(hack, lookup, listOf(hack), members))
+        assertEquals(emptyList<EquipmentChoice>(), equipmentChoices(seatedDumbbell, lookup, listOf(seatedDumbbell), members))
+    }
+
+    @Test
+    fun aGenericFreeWeightExerciseOffersTheUsualEquipmentWithItsOwnDefaultSelected() {
+        val lateral = ex("Lateral Raise", "k.lateral", "SIDE_DELTS")
+        val info = variantInfo(lateral, { null }, members)!!
+        assertEquals("Dumbbell", info.equipment)
+        assertTrue(equipmentChoices(lateral, { null }, listOf(lateral), members).map { it.label }.containsAll(listOf("Dumbbell", "Cable", "Machine")))
+    }
 }

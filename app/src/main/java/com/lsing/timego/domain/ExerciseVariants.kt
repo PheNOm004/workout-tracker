@@ -46,8 +46,15 @@ private fun labelForSlug(slug: String): String =
  *  found under its base exercise. */
 fun baseCatalogueKey(exercise: Exercise): String? = exercise.catalogueKey?.substringBefore(VARIANT_SEPARATOR)
 
-private fun patternOptions(exercise: Exercise): List<String> =
-    if (exercise.category == "STRENGTH" && exercise.loggingType == "WEIGHT_REPS") EQUIPMENT_BY_PATTERN[movementPattern(exercise)].orEmpty() else emptyList()
+private val EQUIPMENT_WORDS = Regex("dumbbell|barbell|cable|machine|smith|kettlebell|ez-bar|landmine|band|ring|trap bar|plate|sandbag", RegexOption.IGNORE_CASE)
+
+/** Extra equipment is only offered for a free-weight movement that is not tied to particular equipment: not a machine or cable
+ *  exercise, and not one whose name already says what it is done with. */
+private fun patternOptions(exercise: Exercise, catalogueLabel: String?): List<String> {
+    val freeWeight = catalogueLabel == null || catalogueLabel == "Dumbbell" || catalogueLabel == "Barbell"
+    val eligible = exercise.category == "STRENGTH" && exercise.loggingType == "WEIGHT_REPS" && freeWeight && !EQUIPMENT_WORDS.containsMatchIn(exercise.name.substringBefore(" ("))
+    return if (eligible) EQUIPMENT_BY_PATTERN[movementPattern(exercise)].orEmpty() else emptyList()
+}
 
 private fun catalogueEquipmentLabel(equipment: List<String>?): String? = equipment.orEmpty().firstNotNullOfOrNull { item ->
     when (item.lowercase()) {
@@ -74,7 +81,8 @@ fun variantInfo(
     val member = members[base]
     val suffixLabel = suffix.takeIf { it.isNotEmpty() }?.let(::labelForSlug)
     val familyName = member?.familyName ?: suffixLabel?.let { exercise.name.removeSuffix(" ($it)") } ?: exercise.name
-    val equipment = suffixLabel ?: member?.equipment ?: catalogueEquipmentLabel(equipmentOf(base)) ?: patternOptions(exercise).firstOrNull()
+    val catalogueLabel = catalogueEquipmentLabel(equipmentOf(base))
+    val equipment = suffixLabel ?: member?.equipment ?: catalogueLabel ?: patternOptions(exercise, null).firstOrNull()
     return VariantInfo(member?.familyKey ?: base, familyName, equipment, member?.primaryKey ?: base)
 }
 
@@ -93,7 +101,8 @@ fun equipmentChoices(
         val label = rowInfo?.equipment
         if (rowInfo?.familyKey == info.familyKey && label != null && label !in existing) existing[label] = row.id
     }
-    val labels = (existing.keys + patternOptions(exercise)).distinct()
+    val ownCatalogueLabel = catalogueEquipmentLabel(equipmentOf(info.primaryKey))
+    val labels = (existing.keys + patternOptions(exercise, ownCatalogueLabel)).distinct()
         .withIndex().sortedBy { (index, label) -> EQUIPMENT_ORDER.indexOf(label).let { if (it >= 0) it else 100 + index } }.map { it.value }
     val choices = labels.map { EquipmentChoice(it, existing[it]) }
     return if (choices.size >= 2) choices else emptyList()
@@ -121,4 +130,55 @@ fun lastUsedVariantByFamily(
     return sets.filter { it.exerciseId in familyByExercise }
         .groupBy { familyByExercise.getValue(it.exerciseId) }
         .mapValues { (_, familySets) -> familySets.maxBy { it.loggedAtEpochMillis }.exerciseId }
+}
+
+/** Everything the screens need to treat equipment versions as one exercise, computed once for the whole library. */
+class VariantIndex(
+    private val infoById: Map<Long, VariantInfo>,
+    private val choicesByFamily: Map<String, List<EquipmentChoice>>,
+    private val primaryKeyByFamily: Map<String, String>,
+) {
+    fun infoOf(exercise: Exercise): VariantInfo? = infoById[exercise.id]
+
+    /** The equipment options for this exercise's family; empty when there is nothing to choose between. */
+    fun choicesFor(exercise: Exercise): List<EquipmentChoice> = infoById[exercise.id]?.let { choicesByFamily[it.familyKey] }.orEmpty()
+
+    fun equipmentOf(exercise: Exercise): String? = infoById[exercise.id]?.equipment
+
+    /** "Bench Press" for "Dumbbell Bench Press": the one name shown when equipment can be chosen; the row's own name otherwise. */
+    fun displayName(exercise: Exercise): String = infoById[exercise.id]?.takeIf { choicesFor(exercise).isNotEmpty() }?.familyName ?: exercise.name
+
+    fun primaryKeyOf(familyKey: String): String? = primaryKeyByFamily[familyKey]
+}
+
+fun buildVariantIndex(
+    library: List<Exercise>,
+    equipmentOf: (String) -> List<String>?,
+    members: Map<String, VariantMember> = EXERCISE_VARIANT_MEMBERS,
+): VariantIndex {
+    val infoById = library.mapNotNull { row -> variantInfo(row, equipmentOf, members)?.let { row.id to it } }.toMap()
+    val rowsByFamily = library.filter { it.id in infoById }.groupBy { infoById.getValue(it.id).familyKey }
+    val choices = rowsByFamily.mapValues { (_, rows) -> equipmentChoices(rows.first(), equipmentOf, rows, members) }
+    return VariantIndex(infoById, choices, infoById.values.associate { it.familyKey to it.primaryKey })
+}
+
+/** The library as the collapsed exercise picker lists it: one row per equipment family. The row shown is the one picked on screen,
+ *  else the equipment used last time, else the family's primary row. A family sits where its first member sits. */
+fun pickerRepresentatives(
+    library: List<Exercise>,
+    index: VariantIndex,
+    lastUsed: Map<String, Long>,
+    chosen: Map<String, Long>,
+): List<Exercise> {
+    val byId = library.associateBy { it.id }
+    val seen = mutableSetOf<String>()
+    return library.mapNotNull { row ->
+        val info = index.infoOf(row)
+        if (info == null || index.choicesFor(row).isEmpty()) return@mapNotNull row
+        if (!seen.add(info.familyKey)) return@mapNotNull null
+        chosen[info.familyKey]?.let(byId::get)
+            ?: lastUsed[info.familyKey]?.let(byId::get)
+            ?: library.firstOrNull { it.catalogueKey == info.primaryKey }
+            ?: row
+    }
 }

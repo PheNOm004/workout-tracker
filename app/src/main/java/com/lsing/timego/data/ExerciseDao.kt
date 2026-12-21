@@ -21,6 +21,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercises WHERE id = :id")
     suspend fun getById(id: Long): Exercise?
 
+    @Query("SELECT * FROM exercises WHERE catalogueKey = :key LIMIT 1")
+    suspend fun findByCatalogueKey(key: String): Exercise?
+
     @Query("SELECT * FROM exercises WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
     suspend fun findByName(name: String): Exercise?
 

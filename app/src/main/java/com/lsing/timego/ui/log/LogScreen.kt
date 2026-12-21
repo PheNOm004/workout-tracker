@@ -331,6 +331,10 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
     val exerciseLibrary by viewModel.exerciseLibrary.collectAsStateWithLifecycle()
     val blockCountdown by viewModel.blockCountdown.collectAsStateWithLifecycle()
+    val topVariantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
+    val displayNames = remember(topVariantIndex, exerciseLibrary) {
+        exerciseLibrary.filter { topVariantIndex.choicesFor(it).isNotEmpty() }.associate { it.name to topVariantIndex.displayName(it) }
+    }
     val exerciseSubtitles = androidx.compose.runtime.remember(exerciseLibrary, guidanceByKey) {
         exerciseLibrary.mapNotNull { exercise -> exerciseSubtitle(guidanceByKey[baseCatalogueKey(exercise)], exercise)?.let { exercise.name to it } }.toMap()
     }
@@ -418,6 +422,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
         LocalRpeEntryMode provides rpeEntryMode,
         LocalShowExerciseDetails provides { name -> detailExercise = exerciseLibrary.firstOrNull { it.name == name } },
         LocalBlockCountdown provides blockCountdown,
+        LocalDisplayNames provides displayNames,
         LocalExerciseSubtitles provides exerciseSubtitles,
     ) {
     AnimatedContent(
@@ -531,6 +536,10 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                                     sessionSwapPairs = sessionSwapPairs + "$fromId:$toId"
                                     viewModel.recordSwap(fromId, toId)
                                     expandedExerciseIds = listOf(toId)
+                                },
+                                onRememberedEquipment = { fromId, toId ->
+                                    sessionSwapPairs = sessionSwapPairs + "$fromId:$toId"
+                                    viewModel.recordSwap(fromId, toId)
                                 },
                                 onEndSession = viewModel::endActiveSession,
                                 onBackToLanding = { peekingLanding = true },
@@ -1135,6 +1144,7 @@ private fun LoggingContent(
     onSelectExercise: (Long) -> Unit,
     swaps: List<Pair<Long, Long>>,
     onSwapExercise: (fromId: Long, toId: Long) -> Unit,
+    onRememberedEquipment: (fromId: Long, toId: Long) -> Unit,
     onEndSession: () -> Unit,
     onBackToLanding: () -> Unit,
 ) {
@@ -1184,6 +1194,21 @@ private fun LoggingContent(
     val planLabels = remember(prescriptions) { prescriptions.mapValues { (_, rx) -> com.lsing.timego.domain.prescriptionLabel(rx) } }
     val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
     val allRoutines by viewModel.routines.collectAsStateWithLifecycle()
+    val variantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
+    val lastUsedVariants by viewModel.lastUsedVariants.collectAsStateWithLifecycle()
+    // Remember the last pick: an exercise whose equipment was chosen before opens on that equipment, once per exercise per workout.
+    // It goes through the same swap list as a manual choice, so prescriptions and the next-exercise logic stay in step.
+    var rememberedFor by rememberSaveable(sessionId) { mutableStateOf(listOf<Long>()) }
+    LaunchedEffect(selectedExerciseIds, lastUsedVariants, variantIndex) {
+        selectedExerciseIds.forEach { id ->
+            if (id in rememberedFor) return@forEach
+            val exercise = libraryExercises.firstOrNull { it.id == id } ?: return@forEach
+            val familyKey = variantIndex.infoOf(exercise)?.familyKey ?: return@forEach
+            rememberedFor = rememberedFor + id
+            val used = lastUsedVariants[familyKey]
+            if (used != null && used != id && swaps.none { it.first == id } && activeSessionSetsByExercise[id].isNullOrEmpty()) onRememberedEquipment(id, used)
+        }
+    }
     val routineExercisesByRoutine by viewModel.routineExercisesById.collectAsStateWithLifecycle()
     val selectedRoutineId by viewModel.selectedRoutineId.collectAsStateWithLifecycle()
     val profile by viewModel.trainingProfile.collectAsStateWithLifecycle()
@@ -1392,6 +1417,9 @@ private fun LoggingContent(
                             lastWorkingSet = lastWorkingSets[exercise.id] ?: swaps.lastOrNull { it.second == exercise.id }?.first?.let { lastWorkingSets[it] },
                             currentSessionSets = currentExerciseSets,
                             prescription = prescriptions[exercise.name],
+                            equipmentChoices = variantIndex.choicesFor(exercise),
+                            selectedEquipment = variantIndex.equipmentOf(exercise),
+                            onSelectEquipment = { label -> viewModel.chooseEquipment(exercise, label) { toId -> onSwapExercise(exercise.id, toId) } },
                             isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
                             latestBodyWeightKg = latestBodyWeightKg,
                             isFavorite = exercise.id in favoriteExerciseIds,
@@ -1525,6 +1553,13 @@ private fun ExercisePickerContent(
     val prescriptionFor = { exercise: com.lsing.timego.data.Exercise ->
         routinePrescriptions[exercise.name] ?: standaloneCache.getOrPut(exercise.name) { com.lsing.timego.domain.prescribeStandalone(exercise, planProfile) }
     }
+    val variantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
+    val lastUsedVariants by viewModel.lastUsedVariants.collectAsStateWithLifecycle()
+    var chosenByFamily by remember { mutableStateOf(mapOf<String, Long>()) }
+    // One row per exercise, equipment picked on the card; searching shows every version so a specific one can still be found.
+    val listedExercises = remember(exercises, variantIndex, lastUsedVariants, chosenByFamily, searchQuery) {
+        if (searchQuery.isBlank()) com.lsing.timego.domain.pickerRepresentatives(exercises, variantIndex, lastUsedVariants, chosenByFamily) else exercises
+    }
     val muscleContext = expandedExerciseId?.let { id ->
         exercises.firstOrNull { it.id == id }?.muscleGroups?.let(::formatMuscleGroupList)
     }
@@ -1605,7 +1640,7 @@ private fun ExercisePickerContent(
             ) {
                 val dismissPickerKeyboard = com.lsing.timego.ui.common.rememberDismissKeyboard()
                 ExerciseSections(
-                    exercises = exercises,
+                    exercises = listedExercises,
                     searchQuery = searchQuery,
                     onSearchQueryChange = onSearchQueryChange,
                     showSearchField = false,
@@ -1616,6 +1651,14 @@ private fun ExercisePickerContent(
                     ExercisePickerRow(
                         exercise = exercise,
                         prescription = if (expandedExerciseId == exercise.id) prescriptionFor(exercise) else null,
+                        equipmentChoices = if (expandedExerciseId == exercise.id) variantIndex.choicesFor(exercise) else emptyList(),
+                        selectedEquipment = variantIndex.equipmentOf(exercise),
+                        onSelectEquipment = { label ->
+                            viewModel.chooseEquipment(exercise, label) { toId ->
+                                variantIndex.infoOf(exercise)?.let { chosenByFamily = chosenByFamily + (it.familyKey to toId) }
+                                expandedExerciseId = toId
+                            }
+                        },
                         expanded = expandedExerciseId == exercise.id,
                         suggestion = suggestions[exercise.id],
                         holdSuggestion = holdSuggestions[exercise.id],
@@ -1696,6 +1739,9 @@ private fun ExercisePickerContent(
 private fun ExercisePickerRow(
     exercise: com.lsing.timego.data.Exercise,
     prescription: com.lsing.timego.data.Prescription?,
+    equipmentChoices: List<com.lsing.timego.domain.EquipmentChoice>,
+    selectedEquipment: String?,
+    onSelectEquipment: (String) -> Unit,
     expanded: Boolean,
     suggestion: com.lsing.timego.domain.OverloadSuggestion?,
     holdSuggestion: HoldSuggestion?,
@@ -1759,6 +1805,9 @@ private fun ExercisePickerRow(
             lastWorkingSet = lastWorkingSet,
             currentSessionSets = currentSessionSets,
             prescription = prescription,
+            equipmentChoices = equipmentChoices,
+            selectedEquipment = selectedEquipment,
+            onSelectEquipment = onSelectEquipment,
             isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
             latestBodyWeightKg = latestBodyWeightKg,
             isFavorite = isFavorite,
@@ -1821,9 +1870,10 @@ private fun ExerciseRowHeader(
         }
         Column(modifier = Modifier.weight(1f)) {
             val swapExercise = LocalSwapExercise.current
+            val shownName = LocalDisplayNames.current[exerciseName] ?: exerciseName
             if (swapExercise != null && !LocalKeepCardHeaderVisible.current && exerciseName in LocalSwappableNames.current) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(exerciseName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                    Text(shownName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
                     IconButton(onClick = { swapExercise(exerciseName) }, modifier = Modifier.size(32.dp)) {
                         Icon(
                             Icons.Outlined.SwapHoriz,
@@ -1834,7 +1884,7 @@ private fun ExerciseRowHeader(
                     }
                 }
             } else {
-                Text(exerciseName, style = MaterialTheme.typography.titleSmall)
+                Text(shownName, style = MaterialTheme.typography.titleSmall)
             }
             // Picker rows only (LocalKeepCardHeaderVisible is provided there): look-alike names need telling apart before a tap.
             if (LocalKeepCardHeaderVisible.current) LocalExerciseSubtitles.current[exerciseName]?.let { subtitle ->
@@ -1988,6 +2038,9 @@ private fun StrengthLogRow(
     pulseId: Long,
     onToggle: () -> Unit,
     onLog: (weightKg: Double, reps: Int, targetReps: Int, isWarmup: Boolean, addedWeightKg: Double?, rpe: Int?, targetProvenance: TargetProvenance) -> Unit,
+    equipmentChoices: List<com.lsing.timego.domain.EquipmentChoice> = emptyList(),
+    selectedEquipment: String? = null,
+    onSelectEquipment: ((String) -> Unit)? = null,
 ) {
     // Bodyweight exercises (Pull-Up, Push-Up, Dip, ...) ask for just the added weight k (e.g. a
     // weighted vest) -- blank/0 means bodyweight-only, not "no weight logged." weightKg (the
@@ -2139,6 +2192,7 @@ private fun StrengthLogRow(
                 verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
             ) {
                 val allPrescribedDone = prescription != null && workingDone >= prescription.sets
+                if (equipmentChoices.isNotEmpty() && onSelectEquipment != null) EquipmentChips(equipmentChoices, selectedEquipment, onSelectEquipment)
                 SetTimeline(done = workingDone, planned = prescription?.sets)
                 if (prescription != null && !allPrescribedDone) {
                     Text(
