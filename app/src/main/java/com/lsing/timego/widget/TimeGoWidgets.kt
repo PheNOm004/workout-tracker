@@ -41,7 +41,8 @@ object TimeGoWidgets {
         val gymIds = manager.getAppWidgetIds(ComponentName(appContext, GymCompanionWidgetProvider::class.java))
         val stripIds = manager.getAppWidgetIds(ComponentName(appContext, WeeklyStripWidgetProvider::class.java))
         val bodyIds = manager.getAppWidgetIds(ComponentName(appContext, BodymapWidgetProvider::class.java))
-        if (gymIds.isEmpty() && stripIds.isEmpty() && bodyIds.isEmpty()) return
+        val neglectedIds = manager.getAppWidgetIds(ComponentName(appContext, NeglectedMusclesWidgetProvider::class.java))
+        if (gymIds.isEmpty() && stripIds.isEmpty() && bodyIds.isEmpty() && neglectedIds.isEmpty()) return
 
         scope.launch {
             refreshMutex.withLock {
@@ -58,6 +59,10 @@ object TimeGoWidgets {
                 if (bodyIds.isNotEmpty()) {
                     val bodyViews = BodymapWidgetProvider.buildViews(appContext, snapshot, dark)
                     for (id in bodyIds) manager.updateAppWidget(id, bodyViews)
+                }
+                if (neglectedIds.isNotEmpty()) {
+                    val neglectedViews = NeglectedMusclesWidgetProvider.buildViews(appContext, snapshot, dark)
+                    for (id in neglectedIds) manager.updateAppWidget(id, neglectedViews)
                 }
             }
         }

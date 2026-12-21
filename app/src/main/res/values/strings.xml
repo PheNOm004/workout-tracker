@@ -6,4 +6,6 @@
     <string name="widget_weekly_strip_desc">This week\u2019s training days coloured by muscle group, plus weekly streak.</string>
     <string name="widget_bodymap_label">Muscle Freshness</string>
     <string name="widget_bodymap_desc">7-day muscle load bodymap showing which regions are freshest.</string>
+    <string name="widget_neglected_muscles_label">Neglected Muscles</string>
+    <string name="widget_neglected_muscles_desc">Longest-neglected muscle groups with 12-week training rhythm.</string>
 </resources>
