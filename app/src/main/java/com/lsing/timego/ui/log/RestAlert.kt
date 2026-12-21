@@ -330,7 +330,8 @@ object RestAlert {
 
     private fun vibrateForeground(context: Context) {
         val effect = VibrationEffect.createWaveform(VIBRATION_PATTERN, -1)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        // The attributes overload of vibrate() needs API 33; 31 and 32 take the plain call below.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val vm = context.getSystemService(VibratorManager::class.java) ?: return
             val attrs = VibrationAttributes.Builder()
                 .setUsage(VibrationAttributes.USAGE_ALARM)
