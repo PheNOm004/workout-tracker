@@ -1,5 +1,6 @@
 package com.lsing.timego.ui.routines
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,14 +8,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.Routine
@@ -37,6 +42,7 @@ import com.lsing.timego.domain.accessoryExerciseIds
 import com.lsing.timego.domain.alternativesFor
 import com.lsing.timego.domain.decodeRotation
 import com.lsing.timego.domain.encodeRotation
+import com.lsing.timego.domain.prescriptionLabel
 import com.lsing.timego.domain.stageSwap
 import com.lsing.timego.domain.stagedTargets
 import com.lsing.timego.domain.unstageSwap
@@ -175,6 +181,7 @@ internal fun RotationSheet(
     exercises: List<Exercise>,
     guidanceByKey: Map<String, ExerciseGuidance>,
     lengthWeeks: Int,
+    prescriptionFor: (Routine, Exercise) -> com.lsing.timego.data.Prescription?,
     onApply: (List<RotationSwap>) -> Unit,
     onStartNewBlock: () -> Unit,
     onDismiss: () -> Unit,
@@ -237,9 +244,18 @@ internal fun RotationSheet(
     }
     TimeGoBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = Spacing.Large).padding(bottom = Spacing.Large).verticalScroll(rememberScrollState())) {
-            Text("Review accessory swaps", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Review accessory swaps", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (staged.isNotEmpty()) {
+                    Text(
+                        "${staged.size} ready",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             Text(
-                "Main lifts, the first two in each routine, stay fixed. Tap an accessory to choose a replacement. Nothing is saved until you press Apply, and closing this list discards your choices.",
+                "Tap an accessory to pick a replacement. Nothing is saved until you press Apply, and closing this list discards your choices.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = Spacing.Small),
@@ -247,35 +263,55 @@ internal fun RotationSheet(
             val withAccessories = routines.mapNotNull { routine ->
                 val ordered = routineExercisesById[routine.id].orEmpty()
                 val accessoryIds = accessoryExerciseIds(ordered.map { it.id }).toSet()
-                ordered.filter { it.id in accessoryIds }.takeIf { it.isNotEmpty() }?.let { routine to it }
+                val accessories = ordered.filter { it.id in accessoryIds }.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                Triple(routine, ordered.filter { it.id !in accessoryIds }, accessories)
             }
             if (withAccessories.isEmpty()) {
                 Text("None of your routines has accessories yet.", style = MaterialTheme.typography.bodyMedium)
             }
-            withAccessories.forEach { (routine, accessories) ->
-                Text(routine.name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.Small))
+            withAccessories.forEachIndexed { index, (routine, mainLifts, accessories) ->
+                if (index > 0) HorizontalDivider(modifier = Modifier.padding(top = Spacing.Medium), color = MaterialTheme.colorScheme.outlineVariant)
+                Text(routine.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = Spacing.Medium))
+                if (mainLifts.isNotEmpty()) {
+                    Text(
+                        "Fixed: ${mainLifts.joinToString(" \u00b7 ") { it.name }}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = Spacing.ExtraSmall),
+                    )
+                }
                 accessories.forEach { exercise ->
                     val choice = staged.firstOrNull { it.routineId == routine.id && it.fromId == exercise.id }
                     val hasOptions = alternativesFor(exercise, exercises).isNotEmpty()
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = hasOptions) { target = routine.id to exercise.id }
-                            .padding(vertical = Spacing.Small),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(exercise.name, style = MaterialTheme.typography.bodyMedium)
-                            choice?.let { Text("Replace with ${exercisesById[it.toId]?.name.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                        }
-                        when {
-                            choice != null -> TextButton(onClick = { stagedEncoded = encodeRotation(unstageSwap(staged, routine.id, exercise.id)).toList() }) { Text("Undo") }
-                            hasOptions -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Swap", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+                    val prescription = prescriptionFor(routine, exercise)?.let(::prescriptionLabel)
+                    if (choice != null) {
+                        StagedSwapRow(
+                            from = exercise.name,
+                            to = exercisesById[choice.toId]?.name.orEmpty(),
+                            prescription = prescription,
+                            onUndo = { stagedEncoded = encodeRotation(unstageSwap(staged, routine.id, exercise.id)).toList() },
+                            onChange = { target = routine.id to exercise.id },
+                        )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = hasOptions) { target = routine.id to exercise.id }
+                                .padding(vertical = Spacing.Small),
+                        ) {
+                            Text(
+                                exercise.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (hasOptions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            prescription?.let {
+                                Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = Spacing.Small))
                             }
-                            else -> Text("No options", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (hasOptions) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Choose a replacement for ${exercise.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
@@ -287,5 +323,28 @@ internal fun RotationSheet(
             ) { Text(if (staged.isEmpty()) "Choose swaps to apply" else "Apply ${staged.size} ${if (staged.size == 1) "swap" else "swaps"}") }
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close without changes") }
         }
+    }
+}
+
+/** A swap chosen but not yet applied: tinted so it stands out, the old exercise struck through, the new one in bold, and the
+ *  sets and reps it will keep. */
+@Composable
+private fun StagedSwapRow(from: String, to: String, prescription: String?, onUndo: () -> Unit, onChange: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = Spacing.ExtraSmall)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .clickable(onClick = onChange)
+            .padding(start = Spacing.Medium, top = Spacing.Small, bottom = Spacing.Small, end = Spacing.ExtraSmall),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(from, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
+            Text(to, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            prescription?.let { Text("Keeps $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        TextButton(onClick = onUndo) { Text("Undo") }
     }
 }

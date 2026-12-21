@@ -98,6 +98,7 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
     val blockLengthWeeks by viewModel.blockLengthWeeks.collectAsStateWithLifecycle()
     var showRotation by rememberSaveable { mutableStateOf(false) }
     val lastRotation by viewModel.lastRotation.collectAsStateWithLifecycle()
+    val prescriptionSources by viewModel.prescriptionSources.collectAsStateWithLifecycle()
     val activeProgramId by viewModel.activeProgramId.collectAsStateWithLifecycle()
     val untrainedGroups by viewModel.untrainedGroups.collectAsStateWithLifecycle()
     val holdDelaySeconds by viewModel.holdDelaySeconds.collectAsStateWithLifecycle()
@@ -233,6 +234,7 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             onDismiss = { editingRoutine = null },
             onCreate = { name, exerciseIds, days, notes -> viewModel.updateRoutine(routine.id, name, exerciseIds, days, notes) },
             guidanceByKey = guidanceByKey,
+            onSwapped = { viewModel.carryPrescriptions(routine.id, it) },
             initial = RoutineFormInitial(
                 name = routine.name,
                 exerciseIds = routineExercisesById[routine.id].orEmpty().map { it.id },
@@ -250,6 +252,12 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             exercises = exercises,
             guidanceByKey = guidanceByKey,
             lengthWeeks = blockLengthWeeks,
+            prescriptionFor = { routine, exercise ->
+                if (routine.programId == com.lsing.timego.data.RIR_PROGRAM_ID) {
+                    val source = prescriptionSources.firstOrNull { it.routineId == routine.id && it.exerciseId == exercise.id }?.sourceName ?: exercise.name
+                    com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS[source]
+                } else null
+            },
             onApply = viewModel::applyRotation,
             onStartNewBlock = viewModel::startNewBlock,
             onDismiss = { showRotation = false },

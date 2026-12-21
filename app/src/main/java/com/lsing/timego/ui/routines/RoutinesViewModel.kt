@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -210,11 +211,35 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     val lastRotation: StateFlow<List<com.lsing.timego.domain.RotationSwap>> = settingsRepository.lastRotation
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
 
+    val prescriptionSources: StateFlow<List<com.lsing.timego.domain.PrescriptionSource>> = settingsRepository.prescriptionSources
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
+
+    /** After permanent swaps in [routineId] (replaced id to new id), the new exercises keep the replaced ones' sets and reps. */
+    fun carryPrescriptions(routineId: Long, swaps: List<Pair<Long, Long>>) {
+        if (swaps.isEmpty()) return
+        viewModelScope.launch {
+            val names = exercises.value.associate { it.id to it.name }
+            val sources = swaps.fold(settingsRepository.prescriptionSources.first()) { acc, (fromId, toId) ->
+                com.lsing.timego.domain.carrySource(
+                    existing = acc,
+                    routineId = routineId,
+                    fromId = fromId,
+                    fromName = names[fromId].orEmpty(),
+                    toId = toId,
+                    hasPrescription = { it in com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS },
+                    toName = names[toId],
+                )
+            }
+            settingsRepository.savePrescriptionSources(sources)
+        }
+    }
+
     /** Applies a reviewed rotation in one go and remembers it so it can be undone. */
     fun applyRotation(swaps: List<com.lsing.timego.domain.RotationSwap>) {
         if (swaps.isEmpty()) return
         viewModelScope.launch {
             swaps.forEach { repository.replaceRoutineExercise(it.routineId, it.fromId, it.toId) }
+            swaps.groupBy { it.routineId }.forEach { (routineId, group) -> carryPrescriptions(routineId, group.map { it.fromId to it.toId }) }
             settingsRepository.saveLastRotation(swaps)
         }
     }
@@ -223,6 +248,7 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     fun restoreLastRotation() {
         viewModelScope.launch {
             lastRotation.value.forEach { swap -> swap.reversed().let { repository.replaceRoutineExercise(it.routineId, it.fromId, it.toId) } }
+            lastRotation.value.groupBy { it.routineId }.forEach { (routineId, group) -> carryPrescriptions(routineId, group.map { it.toId to it.fromId }) }
             settingsRepository.saveLastRotation(emptyList())
         }
     }

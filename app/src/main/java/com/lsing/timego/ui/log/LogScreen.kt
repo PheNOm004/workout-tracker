@@ -380,6 +380,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
             activeLogPageName = ActiveLogPage.SESSION.name
             selectedExerciseIds = pendingRoutineExerciseIds ?: emptyList()
             sessionSwapPairs = emptyList()
+            viewModel.clearSessionSwaps()
             pendingRoutineExerciseIds = null
         }
     }
@@ -525,6 +526,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                                 },
                                 onSwapExercise = { fromId, toId ->
                                     sessionSwapPairs = sessionSwapPairs + "$fromId:$toId"
+                                    viewModel.recordSwap(fromId, toId)
                                     expandedExerciseIds = listOf(toId)
                                 },
                                 onEndSession = viewModel::endActiveSession,

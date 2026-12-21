@@ -254,16 +254,34 @@ class LogViewModel(
     private val _selectedRoutineId = MutableStateFlow<Long?>(null)
     val selectedRoutineId: StateFlow<Long?> = _selectedRoutineId.asStateFlow()
 
+    private val _sessionSwaps = MutableStateFlow<List<Pair<Long, Long>>>(emptyList())
+
     /** Program prescriptions (sets, rep range, target RPE, rest, tempo) for the selected routine, keyed by
      *  exercise name; empty for freeform sessions and programs without prescriptions. */
     val activePrescriptions: StateFlow<Map<String, com.lsing.timego.data.Prescription>> =
-        combine(_selectedRoutineId, _routines) { routineId, routines ->
+        combine(_selectedRoutineId, _routines, settingsRepository.prescriptionSources, _sessionSwaps) { routineId, routines, sources, swaps ->
             if (routines.firstOrNull { it.id == routineId }?.programId == com.lsing.timego.data.RIR_PROGRAM_ID) {
-                com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS
+                val base = com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS
+                val nameOf = { id: Long -> allExercises.firstOrNull { it.id == id }?.name }
+                val routineSources = sources.filter { it.routineId == routineId }
+                // A swapped-in exercise follows the prescription of the slot it took over: stored for permanent swaps in
+                // this routine, and for this workout's swaps from the exercise they replaced.
+                val aliases = routineSources.mapNotNull { source -> nameOf(source.exerciseId)?.let { it to source.sourceName } }.toMap() +
+                    swaps.mapNotNull { (fromId, toId) ->
+                        val toName = nameOf(toId) ?: return@mapNotNull null
+                        val source = routineSources.firstOrNull { it.exerciseId == fromId }?.sourceName ?: nameOf(fromId) ?: return@mapNotNull null
+                        toName to source
+                    }
+                com.lsing.timego.domain.prescriptionsWithAliases(base, aliases)
             } else {
                 emptyMap()
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** This workout's swaps (replaced id to new id), so the new exercise keeps the replaced one's sets and reps. */
+    fun recordSwap(fromId: Long, toId: Long) { _sessionSwaps.value = _sessionSwaps.value + (fromId to toId) }
+
+    fun clearSessionSwaps() { _sessionSwaps.value = emptyList() }
 
     /** Notes for the selected routine's exercises (exerciseId to note); shown under the set card. */
     val routineNotes: StateFlow<Map<Long, String>> =

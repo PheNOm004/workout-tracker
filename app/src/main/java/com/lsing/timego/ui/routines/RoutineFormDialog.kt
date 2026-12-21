@@ -59,12 +59,14 @@ fun RoutineFormDialog(
     onCreate: (name: String, exerciseIds: List<Long>, daysOfWeek: List<String>, notes: Map<Long, String>) -> Unit,
     initial: RoutineFormInitial? = null,
     guidanceByKey: Map<String, com.lsing.timego.data.guidance.ExerciseGuidance> = emptyMap(),
+    onSwapped: (List<Pair<Long, Long>>) -> Unit = {},
 ) {
     var routineName by remember { mutableStateOf(initial?.name.orEmpty()) }
     val selectedExerciseIds = remember { mutableStateOf(initial?.exerciseIds.orEmpty()) }
     val selectedDays = remember { mutableStateOf(initial?.days.orEmpty()) }
     val notes = remember { mutableStateOf(initial?.notes.orEmpty()) }
     var swapTargetId by remember { mutableStateOf<Long?>(null) }
+    var swapRecords by remember { mutableStateOf(listOf<Pair<Long, Long>>()) }
     val exercisesById = remember(exercises) { exercises.associateBy { it.id } }
     swapTargetId?.let { exercisesById[it] }?.let { target ->
         val alternatives = com.lsing.timego.domain.alternativesFor(target, exercises).filter { it.id !in selectedExerciseIds.value }
@@ -77,6 +79,7 @@ fun RoutineFormDialog(
                 val (ids, newNotes) = com.lsing.timego.domain.replaceInRoutine(selectedExerciseIds.value, notes.value, target.id, alternative.id)
                 selectedExerciseIds.value = ids
                 notes.value = newNotes
+                swapRecords = swapRecords + (target.id to alternative.id)
                 swapTargetId = null
             },
             onDismiss = { swapTargetId = null },
@@ -96,6 +99,7 @@ fun RoutineFormDialog(
             Button(
                 onClick = {
                     if (routineName.isNotBlank() && selectedExerciseIds.value.isNotEmpty()) {
+                        onSwapped(swapRecords.filter { (_, toId) -> toId in selectedExerciseIds.value })
                         onCreate(routineName, selectedExerciseIds.value.toList(), selectedDays.value.toList(), notes.value.filterKeys { it in selectedExerciseIds.value })
                         dismiss()
                     }
