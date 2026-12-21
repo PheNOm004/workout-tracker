@@ -18,6 +18,10 @@ import com.lsing.timego.data.adaptive.ShadowSourceFingerprint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import com.lsing.timego.domain.ExerciseMergePlan
+import com.lsing.timego.domain.RoutineLinkChange
+import com.lsing.timego.domain.routineLinkChange
+import com.lsing.timego.domain.planExerciseMerges
 import com.lsing.timego.sync.SyncRepository
 
 class WorkoutRepository(private val db: TimeGoDatabase) {
@@ -75,6 +79,57 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
         }
     }
 
+    /** Applies [planExerciseMerges] once, in one transaction, so every launch after the first is a no-op. Returns the
+     *  favourite-id repoints the caller applies to settings (the repository has no DataStore access). */
+    suspend fun mergeDuplicateExercises(merges: Map<String, String> = EXERCISE_MERGES): Map<Long, Long> {
+        val plan = planExerciseMerges(db.exerciseDao().allForShadowSnapshot(), db.routineDao().allRoutineExercisesOnce(), merges)
+        if (plan == ExerciseMergePlan()) return emptyMap()
+        val movedSetIds = mutableListOf<Long>()
+        val touchedRoutineIds = mutableSetOf<Long>()
+        db.withTransaction {
+            plan.setLogRepoints.forEach { (from, to) ->
+                movedSetIds += db.setLogDao().idsForExercise(from)
+                db.setLogDao().repointExercise(from, to)
+            }
+            plan.routineLinkRepoints.forEach { (linkId, to) ->
+                db.routineDao().routineIdForLink(linkId)?.let(touchedRoutineIds::add)
+                db.routineDao().repointLink(linkId, to)
+            }
+            plan.routineLinkDeletes.forEach { linkId ->
+                db.routineDao().routineIdForLink(linkId)?.let(touchedRoutineIds::add)
+                db.routineDao().deleteLink(linkId)
+            }
+            val byId = db.exerciseDao().allForShadowSnapshot().associateBy { it.id }
+            plan.exerciseRenames.forEach { (id, name) -> byId[id]?.let { db.exerciseDao().update(it.copy(name = name)) } }
+            plan.exerciseDeletes.forEach { db.exerciseDao().deleteById(it) }
+            movedSetIds.forEach { syncRepository.markPending("set_log", it) }
+            touchedRoutineIds.forEach { syncRepository.markPending("routine", it) }
+            plan.exerciseDeletes.forEach { syncRepository.markDeleted("exercise", it) }
+        }
+        return plan.favouriteRepoints
+    }
+
+    /** Permanently swaps [fromId] for [toId] inside a saved routine (keeping its position and note), as the routine editor
+     *  and the end-of-block rotation do. */
+    suspend fun replaceRoutineExercise(routineId: Long, fromId: Long, toId: Long) {
+        db.withTransaction {
+            when (val change = routineLinkChange(db.routineDao().exercisesForRoutine(routineId), fromId, toId)) {
+                is RoutineLinkChange.Repoint -> db.routineDao().repointLink(change.linkId, toId)
+                is RoutineLinkChange.Delete -> db.routineDao().deleteLink(change.linkId)
+                null -> return@withTransaction
+            }
+            syncRepository.markPending("routine", routineId)
+        }
+    }
+
+    /** The row for [base] on [label] equipment, creating it the first time it is chosen so each equipment keeps its own history,
+     *  targets and progress. Returns its id; an existing row is reused, never duplicated. */
+    suspend fun ensureVariantExercise(base: Exercise, info: com.lsing.timego.domain.VariantInfo, label: String): Long = db.withTransaction {
+        val row = com.lsing.timego.domain.variantRowFor(base, info, label)
+        db.exerciseDao().findByCatalogueKey(row.catalogueKey!!)?.id
+            ?: db.exerciseDao().insert(row).also { syncRepository.markPending("exercise", it) }
+    }
+
     suspend fun addCustomExercise(name: String, muscleGroups: List<String>, category: String): Long {
         val loggingType = if (category == ExerciseCategory.CARDIO.name || category == ExerciseCategory.WARMUP.name) {
             LoggingType.DURATION_DISTANCE.name
@@ -82,10 +137,16 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
             LoggingType.WEIGHT_REPS.name
         }
         return db.withTransaction {
-            val id = db.exerciseDao().insert(Exercise(name = name, muscleGroups = muscleGroups, isCustom = true, category = category, loggingType = loggingType))
+            val cleanName = name.trim()
+            db.exerciseDao().findByName(cleanName)?.let { return@withTransaction it.id }
+            val id = db.exerciseDao().insert(Exercise(name = cleanName, muscleGroups = muscleGroups, isCustom = true, category = category, loggingType = loggingType))
             syncRepository.markPending("exercise", id)
             id
         }
+    }
+
+    suspend fun setSessionReadiness(sessionId: Long, readiness: Int) {
+        db.sessionDao().setReadiness(sessionId, readiness.coerceIn(1, 5))
     }
 
     suspend fun startSession(routineId: Long?): WorkoutSession {
@@ -103,6 +164,13 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
             db.sessionDao().closeSession(sessionId, endEpochMillis)
             syncRepository.markPending("session", sessionId)
         }
+    }
+
+    /** Ends a workout, or removes it when nothing was logged so it never counts as completed. True if it was removed. */
+    suspend fun endOrDiscardSession(sessionId: Long, endEpochMillis: Long): Boolean = db.withTransaction {
+        val empty = db.setLogDao().idsForSession(sessionId).isEmpty()
+        if (empty) deleteSession(sessionId) else endSession(sessionId, endEpochMillis)
+        empty
     }
 
     /** Reopens a finished session so a forgotten exercise can be logged into it. */
@@ -156,7 +224,9 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
         addedWeightKg: Double? = null,
         rpe: Int? = null,
         targetProvenance: String = TargetProvenance.UNKNOWN.name,
-    ) {
+        note: String? = null,
+        side: String? = null,
+    ): Long {
         requireValidWeightRepsLog(
             sessionId = sessionId,
             exerciseId = exerciseId,
@@ -167,7 +237,7 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
             rpe = rpe,
             targetProvenance = targetProvenance,
         )
-        db.withTransaction {
+        return db.withTransaction {
         val id = db.setLogDao().insert(
             SetLog(
                 sessionId = sessionId,
@@ -180,9 +250,21 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
                 addedWeightKg = addedWeightKg,
                 rpe = rpe,
                 targetProvenance = targetProvenance,
+                note = com.lsing.timego.domain.normalizeNote(note),
+                side = side,
             ),
         )
         syncRepository.markPending("set_log", id)
+        id
+        }
+    }
+
+    /** Adds or changes the RPE of an already logged set, e.g. when it is asked for on the rest timer. */
+    suspend fun setSetRpe(setId: Long, rpe: Int?) {
+        require(rpe == null || rpe in 1..10) { "RPE must be 1 to 10" }
+        db.withTransaction {
+            db.setLogDao().updateRpe(setId, rpe)
+            syncRepository.markPending("set_log", setId)
         }
     }
 
@@ -212,6 +294,8 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
         targetDurationSeconds: Int,
         isWarmup: Boolean = false,
         targetProvenance: String = TargetProvenance.UNKNOWN.name,
+        modifierKind: String? = null,
+        modifierValue: String? = null,
     ) {
         requireValidHoldLog(sessionId, exerciseId, durationSeconds, targetDurationSeconds, targetProvenance)
         db.withTransaction {
@@ -227,6 +311,8 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
                 targetHoldSeconds = targetDurationSeconds,
                 isWarmup = isWarmup,
                 targetProvenance = targetProvenance,
+                modifierKind = modifierKind,
+                modifierValue = modifierValue,
             ),
         )
         syncRepository.markPending("set_log", id)
@@ -430,21 +516,24 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
         }
     }
 
-    suspend fun createRoutine(name: String, exerciseIds: List<Long>, daysOfWeek: List<String>): Long = db.withTransaction {
-        val routineId = db.routineDao().insertRoutine(Routine(name = name, daysOfWeek = daysOfWeek))
-        exerciseIds.forEachIndexed { index, exerciseId ->
-            db.routineDao().insertRoutineExercise(RoutineExercise(routineId = routineId, exerciseId = exerciseId, orderIndex = index))
+    suspend fun createRoutine(name: String, exerciseIds: List<Long>, daysOfWeek: List<String>, notes: Map<Long, String> = emptyMap()): Long = db.withTransaction {
+        val cleanName = name.trim()
+        db.routineDao().findUserRoutineByName(cleanName)?.let { return@withTransaction it.id }
+        val routineId = db.routineDao().insertRoutine(Routine(name = cleanName, daysOfWeek = daysOfWeek))
+        com.lsing.timego.domain.relinkRoutineExercises(routineId, emptyList(), exerciseIds, notes).forEach {
+            db.routineDao().insertRoutineExercise(it)
         }
         syncRepository.markPending("routine", routineId)
         routineId
     }
 
-    suspend fun updateRoutine(routineId: Long, name: String, exerciseIds: List<Long>, daysOfWeek: List<String>) = db.withTransaction {
+    suspend fun updateRoutine(routineId: Long, name: String, exerciseIds: List<Long>, daysOfWeek: List<String>, notes: Map<Long, String>? = null) = db.withTransaction {
         val existing = db.routineDao().getRoutineById(routineId) ?: return@withTransaction
         db.routineDao().updateRoutine(existing.copy(name = name, daysOfWeek = daysOfWeek))
+        val previous = db.routineDao().exercisesForRoutine(routineId)
         db.routineDao().deleteRoutineExercises(routineId)
-        exerciseIds.forEachIndexed { index, exerciseId ->
-            db.routineDao().insertRoutineExercise(RoutineExercise(routineId = routineId, exerciseId = exerciseId, orderIndex = index))
+        com.lsing.timego.domain.relinkRoutineExercises(routineId, previous, exerciseIds, notes).forEach {
+            db.routineDao().insertRoutineExercise(it)
         }
         syncRepository.markPending("routine", routineId)
     }

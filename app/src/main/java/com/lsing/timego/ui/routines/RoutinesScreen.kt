@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,19 +85,28 @@ import com.lsing.timego.ui.account.CloudBackupScreen
 import com.lsing.timego.ui.exercise.ExerciseDetailSheet
 import com.lsing.timego.ui.exercise.buildExerciseDetail
 
-private val SESSION_HISTORY_DATE_FORMATTER = DateTimeFormatter.ofPattern("MMM d, yyyy")
+private val SESSION_HISTORY_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 @Composable
 fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
     val isHydrated by viewModel.isHydrated.collectAsStateWithLifecycle()
     val routines = viewModel.routines.collectAsStateWithLifecycle().value
     val routineExercisesById by viewModel.routineExercisesById.collectAsStateWithLifecycle()
+    val routineNotesById by viewModel.routineNotesById.collectAsStateWithLifecycle()
     val exercises by viewModel.exercises.collectAsStateWithLifecycle()
+    val blockStartEpochDay by viewModel.blockStartEpochDay.collectAsStateWithLifecycle()
+    val blockLengthWeeks by viewModel.blockLengthWeeks.collectAsStateWithLifecycle()
+    var showRotation by rememberSaveable { mutableStateOf(false) }
+    val lastRotation by viewModel.lastRotation.collectAsStateWithLifecycle()
+    val prescriptionSources by viewModel.prescriptionSources.collectAsStateWithLifecycle()
+    val activeProgramId by viewModel.activeProgramId.collectAsStateWithLifecycle()
     val untrainedGroups by viewModel.untrainedGroups.collectAsStateWithLifecycle()
     val holdDelaySeconds by viewModel.holdDelaySeconds.collectAsStateWithLifecycle()
     val restTimerSeconds by viewModel.restTimerSeconds.collectAsStateWithLifecycle()
     val restAdaptive by viewModel.restAdaptive.collectAsStateWithLifecycle()
+    val readinessTapEnabled by viewModel.readinessTapEnabled.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val rpeEntryMode by viewModel.rpeEntryMode.collectAsStateWithLifecycle()
     val trainingLean by viewModel.trainingLean.collectAsStateWithLifecycle()
     val sessionHistory by viewModel.sessionHistory.collectAsStateWithLifecycle()
     val backupResult by viewModel.backupResult.collectAsStateWithLifecycle()
@@ -131,6 +141,15 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             onBack = { showCloudBackup = false },
         )
         return
+    }
+
+    // These screens are plain state, not destinations, so system Back must be handled or it leaves the tab.
+    androidx.activity.compose.BackHandler(enabled = showAccount || showCloudBackup || showReports) {
+        when {
+            showReports -> showReports = false
+            showCloudBackup -> showCloudBackup = false
+            else -> showAccount = false
+        }
     }
 
     if (showReports) {
@@ -205,7 +224,10 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
         RoutineFormDialog(
             exercises = exercises,
             onDismiss = { showRoutineForm = false },
-            onCreate = viewModel::createRoutine,
+            onCreate = { name, exerciseIds, days, notes -> viewModel.createRoutine(name, exerciseIds, days, notes) },
+            guidanceByKey = guidanceByKey,
+            programOthers = com.lsing.timego.domain.programScopeOthers(routines, routineExercisesById, null),
+            profile = trainingProfile,
         )
     }
 
@@ -213,13 +235,51 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
         RoutineFormDialog(
             exercises = exercises,
             onDismiss = { editingRoutine = null },
-            onCreate = { name, exerciseIds, days -> viewModel.updateRoutine(routine.id, name, exerciseIds, days) },
+            onCreate = { name, exerciseIds, days, notes -> viewModel.updateRoutine(routine.id, name, exerciseIds, days, notes) },
+            guidanceByKey = guidanceByKey,
+            onSwapped = { viewModel.carryPrescriptions(routine.id, it) },
+            programOthers = com.lsing.timego.domain.programScopeOthers(routines, routineExercisesById, routine),
+            profile = trainingProfile,
             initial = RoutineFormInitial(
                 name = routine.name,
                 exerciseIds = routineExercisesById[routine.id].orEmpty().map { it.id },
                 days = routine.daysOfWeek.toSet(),
+                notes = routineNotesById[routine.id].orEmpty(),
                 nameEditable = routine.programId == null || routine.programId == com.lsing.timego.data.RIR_PROGRAM_ID,
             ),
+        )
+    }
+
+    if (showRotation) {
+        RotationSheet(
+            routines = routines.filter { it.programId == null || it.programId == activeProgramId },
+            routineExercisesById = routineExercisesById,
+            exercises = exercises,
+            guidanceByKey = guidanceByKey,
+            lengthWeeks = blockLengthWeeks,
+            profile = trainingProfile,
+            prescriptionFor = { routine, exercise ->
+                if (routine.programId == com.lsing.timego.data.RIR_PROGRAM_ID) {
+                    val source = prescriptionSources.firstOrNull { it.routineId == routine.id && it.exerciseId == exercise.id }?.sourceName ?: exercise.name
+                    com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS[source]
+                } else {
+                    val others = routines.filter { it.id != routine.id && it.daysOfWeek.isNotEmpty() }.map { routineExercisesById[it.id].orEmpty() }
+                    com.lsing.timego.domain.prescribeRoutine(routineExercisesById[routine.id].orEmpty(), trainingProfile, others)[exercise.name]
+                }
+            },
+            replacementPrescriptionFor = { routine, from, to ->
+                if (routine.programId == com.lsing.timego.data.RIR_PROGRAM_ID) {
+                    val source = prescriptionSources.firstOrNull { it.routineId == routine.id && it.exerciseId == from.id }?.sourceName ?: from.name
+                    com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS[to.name] ?: com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS[source]
+                } else {
+                    val others = routines.filter { it.id != routine.id && it.daysOfWeek.isNotEmpty() }.map { routineExercisesById[it.id].orEmpty() }
+                    val replaced = routineExercisesById[routine.id].orEmpty().map { if (it.id == from.id) to else it }
+                    com.lsing.timego.domain.prescribeRoutine(replaced, trainingProfile, others)[to.name]
+                }
+            },
+            onApply = viewModel::applyRotation,
+            onStartNewBlock = viewModel::startNewBlock,
+            onDismiss = { showRotation = false },
         )
     }
 
@@ -227,10 +287,16 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
         SettingsBottomSheet(
             holdDelaySeconds = holdDelaySeconds,
             onSetHoldDelaySeconds = viewModel::setHoldDelaySeconds,
+            blockLengthWeeks = blockLengthWeeks,
+            onSetBlockLengthWeeks = viewModel::setBlockLengthWeeks,
             restTimerSeconds = restTimerSeconds,
             onSetRestTimerSeconds = viewModel::setRestTimerSeconds,
             restAdaptive = restAdaptive,
             onSetRestAdaptive = viewModel::setRestAdaptive,
+            readinessTapEnabled = readinessTapEnabled,
+            onSetReadinessTapEnabled = viewModel::setReadinessTapEnabled,
+            rpeEntryMode = rpeEntryMode,
+            onSetRpeEntryMode = viewModel::setRpeEntryMode,
             themeMode = themeMode,
             onSetThemeMode = viewModel::setThemeMode,
             trainingLean = trainingLean,
@@ -332,6 +398,21 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = Spacing.Small),
                 )
+                blockStartEpochDay?.let { start ->
+                    val status = com.lsing.timego.domain.blockStatus(start, blockLengthWeeks, LocalDate.now().toEpochDay())
+                    if (!onPreinstalledPage) {
+                        BlockCard(
+                            countdown = com.lsing.timego.domain.blockCountdownText(status),
+                            due = status.due,
+                            lengthWeeks = blockLengthWeeks,
+                            canRestore = lastRotation.isNotEmpty(),
+                            onSetLengthWeeks = viewModel::setBlockLengthWeeks,
+                            onReview = { showRotation = true },
+                            onRestore = viewModel::restoreLastRotation,
+                            onRestartCountdown = viewModel::startNewBlock,
+                        )
+                    }
+                }
                 if (onPreinstalledPage) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -446,7 +527,7 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
         }
     }
     detailExercise?.let { exercise ->
-        val model = buildExerciseDetail(exercise, exercise.catalogueKey?.let(guidanceByKey::get))
+        val model = buildExerciseDetail(exercise, com.lsing.timego.domain.baseCatalogueKey(exercise)?.let(guidanceByKey::get))
         val easierExercise = model.easierVariationKey?.let { key -> exercises.firstOrNull { it.catalogueKey == key } }
         ExerciseDetailSheet(
             model = model,

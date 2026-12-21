@@ -1,6 +1,7 @@
 package com.lsing.timego.domain
 
 import com.lsing.timego.data.BodyMetric
+import com.lsing.timego.data.EXERCISE_MERGES
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.Routine
 import com.lsing.timego.data.RoutineExercise
@@ -15,7 +16,7 @@ data class BackupSessionImport(val session: WorkoutSession, val sets: List<SetLo
 
 /** A routine ready to insert (`id = 0`), with its exercise ids already resolved to the live
  *  database and kept in original order. */
-data class BackupRoutineImport(val routine: Routine, val exerciseIds: List<Long>)
+data class BackupRoutineImport(val routine: Routine, val exerciseIds: List<Long>, val exerciseNotes: List<String?> = emptyList())
 
 /** Everything a backup restore can safely add on top of live data, plus counts of what it
  *  deliberately left alone. Never contains an instruction to delete or overwrite a live row --
@@ -41,7 +42,9 @@ private fun resolveLiveExerciseId(
     liveByName: Map<String, Exercise>,
 ): Long? {
     backupExercise.catalogueKey?.let { key -> liveByCatalogueKey[key]?.let { return it.id } }
-    return liveByName[backupExercise.name]?.id
+    liveByName[backupExercise.name]?.let { return it.id }
+    // A name merged away by EXERCISE_MERGES (an older backup) resolves to the exercise it was folded into.
+    return EXERCISE_MERGES[backupExercise.name]?.let { liveByName[it]?.id }
 }
 
 /** Plans a restore as a pure diff against live data: a backup session is imported only when no
@@ -91,12 +94,14 @@ fun planBackupMerge(
     val routineImports = backupRoutines
         .filter { it.name !in liveRoutineNames }
         .map { routine ->
-            val exerciseIds = backupRoutineExercisesByRoutine[routine.id].orEmpty()
+            val resolved = backupRoutineExercisesByRoutine[routine.id].orEmpty()
                 .sortedBy { it.orderIndex }
                 .mapNotNull { entry ->
-                    backupExercisesById[entry.exerciseId]?.let { resolveLiveExerciseId(it, liveByCatalogueKey, liveByName) }
+                    backupExercisesById[entry.exerciseId]
+                        ?.let { resolveLiveExerciseId(it, liveByCatalogueKey, liveByName) }
+                        ?.let { liveId -> liveId to entry.note }
                 }
-            BackupRoutineImport(routine = routine.copy(id = 0), exerciseIds = exerciseIds)
+            BackupRoutineImport(routine = routine.copy(id = 0), exerciseIds = resolved.map { it.first }, exerciseNotes = resolved.map { it.second })
         }
     val skippedRoutineCount = backupRoutines.size - routineImports.size
 

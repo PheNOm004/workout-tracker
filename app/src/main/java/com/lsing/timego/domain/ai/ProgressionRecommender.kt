@@ -25,7 +25,7 @@ class ProgressionRecommender(
     ): ProgressionRecommendation? {
         if (sessionHistory.size < 2) return null
 
-        val profile = BiomechanicalRegistry.getProfile(exercise.catalogueKey)
+        val profile = BiomechanicalRegistry.getProfile(com.lsing.timego.domain.baseCatalogueKey(exercise))
             ?: CustomExerciseClassifier.classify(exercise.name, exercise.category, exercise.muscleWeights)
 
         val lastPerformance = sessionHistory.last()

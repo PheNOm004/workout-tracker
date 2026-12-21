@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_card_bg">#1CF9FAFC</color>
+    <color name="widget_well">#38E9EBEF</color>
+    <color name="widget_card_raised">#E1E3E7</color>
+    <color name="widget_hairline">#CBCED3</color>
+    <color name="widget_text_primary">#14161A</color>
+    <color name="widget_text_secondary">#4A4D54</color>
+    <color name="widget_text_shadow">#00000000</color>
+    <color name="widget_action_red">#BD2900</color>
+    <color name="widget_on_action_red">#FFFBF9</color>
+    <color name="widget_blue">#145EC1</color>
+    <color name="widget_yellow">#B37900</color>
+    <color name="widget_green">#007840</color>
+    <color name="widget_status_blue_bg">#24145EC1</color>
+    <color name="widget_status_yellow_bg">#28B37900</color>
+    <color name="widget_streak_green_bg">#22007840</color>
+</resources>

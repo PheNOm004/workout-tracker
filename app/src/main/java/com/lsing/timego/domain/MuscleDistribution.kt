@@ -39,10 +39,15 @@ fun muscleDistributionForTimeframe(
     // Effort-weighted sets, not kg x reps: load is not comparable across muscles (a lateral raise is never
     // going to move what a squat does), so volume left small muscles looking untrained on the heatmap.
     val rawDistribution = muscleGroupEffectiveSetDistribution(sets, exercisesById, sessionDateById, since)
-    // FULL_BODY is a catch-all tag, not a drawable muscle: letting it set the maximum would dim every real group.
-    val maxSets = rawDistribution.filterKeys { it != MuscleGroup.FULL_BODY.name }.values.maxOrNull() ?: return emptyMap()
-    if (maxSets <= 0.0) return emptyMap()
-    return rawDistribution.mapValues { (_, effectiveSets) -> heatIntensity(effectiveSets / maxSets) }
+    return normalizedHeat(rawDistribution)
+}
+
+/** Raw per-muscle totals scaled to 0 to 1 heat. FULL_BODY is a catch-all tag, not a drawable muscle:
+ *  letting it set the maximum would dim every real group. */
+internal fun normalizedHeat(raw: Map<String, Double>): Map<String, Float> {
+    val maxValue = raw.filterKeys { it != MuscleGroup.FULL_BODY.name }.values.maxOrNull() ?: return emptyMap()
+    if (maxValue <= 0.0) return emptyMap()
+    return raw.mapValues { (_, value) -> heatIntensity(value / maxValue) }
 }
 
 /** Total volume per muscle group across WEIGHT_REPS/HOLD sets logged on or after [since] -- an
@@ -270,12 +275,12 @@ fun muscleGroupSetSummaryForTimeframe(
         val date = sessionDateById[log.sessionId] ?: continue
         if (date.isBefore(since)) continue
 
-        val volume = log.weightKg * log.reps
+        val score = estimatedOneRepMax(log.weightKg, log.reps)
         for (group in exercise.muscleGroups) {
             val acc = byGroup.getOrPut(group) { Acc() }
             acc.setCount++
-            if (volume > acc.bestVolume) {
-                acc.bestVolume = volume
+            if (score > acc.bestVolume) {
+                acc.bestVolume = score
                 acc.bestWeightKg = log.weightKg
                 acc.bestReps = log.reps
             }
@@ -291,18 +296,23 @@ data class TrainingStats(
     val totalSets: Int,
 )
 
-/** [totalDurationMinutes] is an estimate -- sessions have no explicit start/end time, so it's the
- *  span between each session's first and last logged set timestamp, summed across sessions. A
- *  session with only one set contributes 0 (no span to measure). */
+/** Start to end of a finished workout, the figure the recap shows. Without a usable end (still running,
+ *  or imported data) it falls back to the span between the first and last logged set. */
+fun sessionMinutes(session: WorkoutSession?, sets: List<SetLog>): Double {
+    val end = session?.endEpochMillis
+    if (end != null && end > session.startEpochMillis) return (end - session.startEpochMillis) / 60_000.0
+    if (sets.isEmpty()) return 0.0
+    return (sets.maxOf { it.loggedAtEpochMillis } - sets.minOf { it.loggedAtEpochMillis }) / 60_000.0
+}
+
+/** Workout, duration, volume and set totals since a date. */
 fun trainingStats(sessions: List<WorkoutSession>, sets: List<SetLog>, since: LocalDate): TrainingStats {
     val sessionIdsSince = sessions.filter { !it.date.isBefore(since) }.map { it.id }.toSet()
     val setsSince = sets.filter { it.sessionId in sessionIdsSince }
+    val sessionsById = sessions.associateBy { it.id }
     val durationMinutes = setsSince.groupBy { it.sessionId }
-        .values
-        .sumOf { sessionSets ->
-            val timestamps = sessionSets.map { it.loggedAtEpochMillis }
-            ((timestamps.max() - timestamps.min()) / 60_000.0)
-        }
+        .entries
+        .sumOf { (id, sessionSets) -> sessionMinutes(sessionsById[id], sessionSets) }
     return TrainingStats(
         workouts = sessionIdsSince.size,
         totalDurationMinutes = durationMinutes,
@@ -337,10 +347,7 @@ fun trainingStatsByDay(sessions: List<WorkoutSession>, sets: List<SetLog>, since
         .groupBy { it.date }
         .map { (date, daySessions) ->
             val daySets = daySessions.flatMap { setsBySession[it.id].orEmpty() }
-            val durationMinutes = daySessions.sumOf { session ->
-                val timestamps = setsBySession[session.id].orEmpty().map { it.loggedAtEpochMillis }
-                if (timestamps.isEmpty()) 0.0 else (timestamps.max() - timestamps.min()) / 60_000.0
-            }
+            val durationMinutes = daySessions.sumOf { sessionMinutes(it, setsBySession[it.id].orEmpty()) }
             DayTrainingStats(
                 date = date,
                 workouts = daySessions.size,

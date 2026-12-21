@@ -9,8 +9,8 @@ import com.lsing.timego.domain.RepRange
 import com.lsing.timego.domain.SetPerformance
 import com.lsing.timego.domain.classifyPlateauStatus
 import com.lsing.timego.domain.escalationTierForRpe
-import com.lsing.timego.domain.estimatedOneRepMax
 import com.lsing.timego.domain.roundDownToIncrement
+import com.lsing.timego.domain.rpeAdjustedOneRepMax
 import kotlin.math.abs
 
 /**
@@ -41,7 +41,7 @@ class AdaptiveOverloadSuggester(
         if (sessionHistory.isEmpty()) return null
 
         val last = sessionHistory.last()
-        val oneRepMaxes = sessionHistory.map { estimatedOneRepMax(it.weightKg, it.reps) }
+        val oneRepMaxes = sessionHistory.map { rpeAdjustedOneRepMax(it.weightKg, it.reps, it.rpe) }
         val hitFlags = sessionHistory.map { it.reps >= it.targetReps }
         val status = classifyPlateauStatus(oneRepMaxes, hitFlags)
 
@@ -69,7 +69,7 @@ class AdaptiveOverloadSuggester(
         val trendSlope = last1RM - ema1RM
 
         // 3. Check for Plateau status
-        if (status == PlateauStatus.PLATEAUING || (sessionHistory.size >= 4 && abs(trendSlope) < 0.25 && !hitFlags.last())) {
+        if (status == PlateauStatus.PLATEAUING || (sessionHistory.size >= 4 && abs(trendSlope) < maxOf(0.25, ema1RM * 0.005) && !hitFlags.last())) {
             return OverloadSuggestion(
                 weightKg = last.weightKg,
                 reps = last.targetReps,
@@ -86,7 +86,7 @@ class AdaptiveOverloadSuggester(
                 OverloadSuggestion(
                     weightKg = last.weightKg + stepKg,
                     reps = last.targetReps,
-                    note = "Target reps achieved -- increasing load",
+                    note = "Target reps achieved, increasing load",
                     plateauStatus = status
                 )
             } else {
@@ -114,7 +114,7 @@ class AdaptiveOverloadSuggester(
             EscalationTier.FULL -> {
                 val isBodyweight = weightIncrementKg == null
                 val nextWeight = if (isBodyweight) last.weightKg else last.weightKg + stepKg
-                val nextReps = if (isBodyweight) repRange.ceiling + 1 else repRange.ceiling
+                val nextReps = if (isBodyweight) repRange.ceiling + 1 else repRange.floor
                 val note = if (isBodyweight) {
                     "Ceiling hit with reserve: push volume (+1 rep) or ready for progression upgrade"
                 } else {
@@ -128,21 +128,31 @@ class AdaptiveOverloadSuggester(
                 )
             }
             EscalationTier.PARTIAL -> {
-                val halfStep = if (weightIncrementKg == null) stepKg / 2.0 else roundDownToIncrement(stepKg / 2.0, DEFAULT_WEIGHT_INCREMENT_KG)
-                if (halfStep <= 0.0) {
+                if (weightIncrementKg == null) {
                     OverloadSuggestion(
                         weightKg = last.weightKg,
                         reps = repRange.ceiling,
-                        note = "Ceiling reached near limit: solidify at this weight",
+                        note = "Ceiling hit at high effort: consolidate form before escalating",
                         plateauStatus = status
                     )
                 } else {
-                    OverloadSuggestion(
-                        weightKg = last.weightKg + halfStep,
-                        reps = repRange.ceiling,
-                        note = "Ceiling reached with moderate effort: small load increase",
-                        plateauStatus = status
-                    )
+                    val stepQuantum = if (stepKg < DEFAULT_WEIGHT_INCREMENT_KG) 1.0 else DEFAULT_WEIGHT_INCREMENT_KG
+                    val halfStep = roundDownToIncrement(stepKg / 2.0, stepQuantum)
+                    if (halfStep <= 0.0) {
+                        OverloadSuggestion(
+                            weightKg = last.weightKg,
+                            reps = repRange.ceiling,
+                            note = "Ceiling reached near limit: solidify at this weight",
+                            plateauStatus = status
+                        )
+                    } else {
+                        OverloadSuggestion(
+                            weightKg = last.weightKg + halfStep,
+                            reps = repRange.floor,
+                            note = "Ceiling reached with moderate effort: small load increase",
+                            plateauStatus = status
+                        )
+                    }
                 }
             }
             EscalationTier.HOLD -> OverloadSuggestion(

@@ -9,6 +9,20 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
+/** Filters routines to the user's active program (or custom routines when [activeProgramId] is null). */
+fun routinesForActiveProgram(
+    routines: List<Routine>,
+    activeProgramId: String?,
+    calisthenicsTierName: String,
+): List<Routine> = routines.filter { routine ->
+    when {
+        activeProgramId == null -> routine.programId == null
+        routine.programId != activeProgramId -> false
+        activeProgramId == "calisthenics_progression" -> routine.tier == calisthenicsTierName
+        else -> true
+    }
+}
+
 fun routinesForToday(routines: List<Routine>, today: DayOfWeek): List<Routine> =
     routines.filter { today.name in it.daysOfWeek }
 

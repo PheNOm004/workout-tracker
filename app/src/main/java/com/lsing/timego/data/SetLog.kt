@@ -13,6 +13,7 @@ import androidx.room.PrimaryKey
  *  excluded from the overload suggester's working-set baseline (see [sessionWorkingSetHistory])
  *  -- only meaningful for WEIGHT_REPS/HOLD sets, which are the only logging types with a
  *  suggester; CARDIO/WARMUP-category sets never set it. */
+@androidx.compose.runtime.Immutable
 @Entity(
     tableName = "set_logs",
     // Schema-10 indices remain part of the migration contract. Session deletion uses sessionId;
@@ -46,4 +47,11 @@ data class SetLog(
      * [TargetProvenance.UNKNOWN], so downstream analysis cannot misread `target == reps` as a
      * successful planned target. */
     val targetProvenance: String = TargetProvenance.UNKNOWN.name,
+    /** "LEFT" or "RIGHT" for one side of a unilateral set; null for bilateral and all historic rows. */
+    val side: String? = null,
+    /** Optional free-text note for this set. Local only: kept in backups, never sent by account sync. */
+    val note: String? = null,
+    /** Easier-variation tag on a hold (BAND or ASSIST_KG) and its value; null for a clean set. Holds with a tag never count toward records. */
+    val modifierKind: String? = null,
+    val modifierValue: String? = null,
 )

@@ -1,0 +1,3 @@
+# Pre-compile the app's own code at install, so first scrolls and expands do not stutter while ART warms up.
+HSPLcom/lsing/timego/**->**(**)**
+Lcom/lsing/timego/**;

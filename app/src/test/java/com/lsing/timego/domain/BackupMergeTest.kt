@@ -22,6 +22,28 @@ private fun setLog(id: Long, sessionId: Long, exerciseId: Long) =
 class BackupMergeTest {
 
     @Test
+    fun `backup set under a merged-away exercise name resolves to the kept live exercise`() {
+        val backupExercise = exercise(id = 1, name = "Reverse Fly", catalogueKey = "timego.seed.v1.reverse-fly")
+        val liveExercise = exercise(id = 99, name = "Rear Delt Fly", catalogueKey = "timego.seed.v1.rear-delt-fly")
+
+        val plan = planBackupMerge(
+            backupSessions = listOf(session(id = 1, startEpochMillis = 111L)),
+            backupSetLogs = listOf(setLog(id = 1, sessionId = 1, exerciseId = 1)),
+            backupExercises = listOf(backupExercise),
+            backupRoutines = emptyList(),
+            backupRoutineExercises = emptyList(),
+            backupBodyMetrics = emptyList(),
+            liveSessions = emptyList(),
+            liveExercises = listOf(liveExercise),
+            liveRoutines = emptyList(),
+            liveBodyMetrics = emptyList(),
+        )
+
+        assertEquals(99L, plan.sessionsToImport.single().sets.single().exerciseId)
+        assertEquals(0, plan.skippedSetCountUnknownExercise)
+    }
+
+    @Test
     fun `session absent from live is imported with its sets, exercise ids resolved by catalogue key`() {
         val backupExercise = exercise(id = 1, name = "Bench Press", catalogueKey = "timego.seed.v1.bench-press")
         val liveExercise = exercise(id = 99, name = "Bench Press", catalogueKey = "timego.seed.v1.bench-press")
@@ -156,7 +178,26 @@ class BackupMergeTest {
         val imported = plan.routinesToImport.single()
         assertEquals(0L, imported.routine.id)
         assertEquals(listOf(20L, 10L), imported.exerciseIds)
+        assertEquals(listOf<String?>(null, null), imported.exerciseNotes)
         assertEquals(0, plan.skippedRoutineCount)
+    }
+
+    @Test
+    fun `imported routine carries each exercise note in order`() {
+        val ex = { id: Long -> Exercise(id = id, name = "E$id", muscleGroups = listOf("CHEST"), isCustom = false) }
+        val plan = planBackupMerge(
+            backupSessions = emptyList(), backupSetLogs = emptyList(),
+            backupExercises = listOf(ex(1), ex(2)),
+            backupRoutines = listOf(Routine(id = 1, name = "R", daysOfWeek = emptyList())),
+            backupRoutineExercises = listOf(
+                RoutineExercise(id = 1, routineId = 1, exerciseId = 1, orderIndex = 1, note = "second"),
+                RoutineExercise(id = 2, routineId = 1, exerciseId = 2, orderIndex = 0, note = "first"),
+            ),
+            backupBodyMetrics = emptyList(),
+            liveSessions = emptyList(), liveExercises = listOf(ex(1), ex(2)), liveRoutines = emptyList(), liveBodyMetrics = emptyList(),
+        )
+        assertEquals(listOf(2L, 1L), plan.routinesToImport.single().exerciseIds)
+        assertEquals(listOf<String?>("first", "second"), plan.routinesToImport.single().exerciseNotes)
     }
 
     @Test

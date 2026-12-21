@@ -184,8 +184,8 @@ class MuscleDistributionTest {
         )
         val sessions = listOf(WorkoutSession(id = 1, date = LocalDate.of(2026, 8, 10), routineId = null, startEpochMillis = 0, endEpochMillis = 0))
         val sets = listOf(
+            // Higher estimated 1RM (100*(1+5/30)=116.67 > 60*(1+10/30)=80.0) -> this is the best set.
             SetLog(id = 1, sessionId = 1, exerciseId = 1, weightKg = 100.0, reps = 5, targetReps = 5, loggedAtEpochMillis = 0),
-            // Higher weight*reps (600 > 500) -> this is the best set.
             SetLog(id = 2, sessionId = 1, exerciseId = 1, weightKg = 60.0, reps = 10, targetReps = 10, loggedAtEpochMillis = 1),
         )
 
@@ -198,8 +198,8 @@ class MuscleDistributionTest {
         )
 
         // Best set reported as logged -- muscleWeights (GLUTES 60%) does not scale it.
-        assertEquals(MuscleSetSummary(bestWeightKg = 60.0, bestReps = 10, setCount = 2), summary["QUADS"])
-        assertEquals(MuscleSetSummary(bestWeightKg = 60.0, bestReps = 10, setCount = 2), summary["GLUTES"])
+        assertEquals(MuscleSetSummary(bestWeightKg = 100.0, bestReps = 5, setCount = 2), summary["QUADS"])
+        assertEquals(MuscleSetSummary(bestWeightKg = 100.0, bestReps = 5, setCount = 2), summary["GLUTES"])
     }
 
     @Test

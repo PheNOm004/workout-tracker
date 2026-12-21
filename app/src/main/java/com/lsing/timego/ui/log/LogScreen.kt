@@ -1,5 +1,8 @@
 package com.lsing.timego.ui.log
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import com.lsing.timego.ui.common.rememberDismissKeyboard
@@ -40,6 +43,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
@@ -65,8 +69,10 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -88,7 +94,11 @@ import androidx.compose.runtime.Composable
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.lsing.timego.ui.common.TimeGoBottomSheet
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +115,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -116,6 +127,7 @@ import com.lsing.timego.data.SetLog
 import com.lsing.timego.data.TargetProvenance
 import com.lsing.timego.data.targetProvenanceFor
 import com.lsing.timego.domain.HoldSuggestion
+import com.lsing.timego.domain.baseCatalogueKey
 import com.lsing.timego.domain.MET_CARDIO
 import com.lsing.timego.domain.MET_WARMUP
 import com.lsing.timego.domain.ProgressTimeframe
@@ -153,6 +165,7 @@ import com.lsing.timego.ui.common.timeframeLabel
 import com.lsing.timego.ui.theme.LedgerFigureValue
 import com.lsing.timego.ui.theme.PlateBlue
 import com.lsing.timego.ui.theme.PlateGreen
+import com.lsing.timego.ui.theme.PlateYellow
 import com.lsing.timego.ui.theme.Spacing
 import com.lsing.timego.ui.exercise.ExerciseDetailSheet
 import com.lsing.timego.ui.exercise.buildExerciseDetail
@@ -167,6 +180,8 @@ private class SideModes(
     val bothSidesIds: Set<Long>,
     val toggleCombinedEntry: (Long) -> Unit,
     val toggleBothSides: (Long) -> Unit,
+    val weightSteps: Map<Long, Double> = emptyMap(),
+    val setWeightStep: (Long, Double) -> Unit = { _, _ -> },
 )
 
 private val LocalSideModes = androidx.compose.runtime.compositionLocalOf {
@@ -175,11 +190,127 @@ private val LocalSideModes = androidx.compose.runtime.compositionLocalOf {
 
 /** Opens the exercise detail sheet by exercise name; provided once at the top of LogScreen so every row header
  *  (session list and picker) gets the info button without threading a callback through each row. */
+private val LocalRpeEntryMode = androidx.compose.runtime.compositionLocalOf { com.lsing.timego.data.RpeEntryMode.AFTER_SET }
+/** Exercise name to its picker subtitle (see [exerciseSubtitle]); empty outside the picker. */
+/** Exercise name to its "3 x 10-15" plan, shown under the name on the active-session list. */
+private val LocalPlanLabels = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
+private val LocalExerciseSubtitles = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
 private val LocalShowExerciseDetails = androidx.compose.runtime.compositionLocalOf<(String) -> Unit> { {} }
 
 /** Items LoggingContent's list renders before the first exercise card: activeHeader, activeSummary,
- *  favorites, quickAdd, logExerciseAction, exercisesHeader. Keep in sync when adding items above. */
-private const val FIRST_EXERCISE_ITEM_INDEX = 6
+ *  exercisesHeader. Keep in sync when adding items above. */
+private const val FIRST_EXERCISE_ITEM_INDEX = 3
+
+/** "How ready are you?" shown once at the top of a new session when the readiness setting is on. */
+@Composable
+private fun ReadinessPrompt(onRate: (Int) -> Unit, onSkip: () -> Unit) {
+    SurfaceCard(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.Small)) {
+        Column(modifier = Modifier.padding(Spacing.Medium), verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+            Text("How ready do you feel today?", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small), modifier = Modifier.fillMaxWidth()) {
+                (1..5).forEach { value ->
+                    OutlinedButton(
+                        onClick = { onRate(value) },
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.weight(1f).height(48.dp).semantics { contentDescription = "Readiness $value of 5" },
+                    ) { Text("$value") }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "1 drained, 5 great. On a 1 or 2 day TimeGo holds weights and adds 15 s of rest.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onSkip) { Text("Skip") }
+            }
+        }
+    }
+}
+
+/** What switching to a program would change: weekly sets per muscle against the last 30 days of training. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ProgramDiffSheet(programName: String, diff: com.lsing.timego.domain.ProgramDiff, onDismiss: () -> Unit) {
+    TimeGoBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = Spacing.Large).padding(bottom = Spacing.ExtraLarge + 24.dp),
+        ) {
+            Text("COMPARE WITH LAST 30 DAYS", style = com.lsing.timego.ui.theme.EyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(programName, style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Weekly sets per muscle, projected from the program as written (3 sets per exercise, each routine once a week).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.ExtraSmall, bottom = Spacing.Small),
+            )
+            if (diff.gainers.isEmpty() && diff.drops.isEmpty()) {
+                Text("No notable change: the weekly volume per muscle would stay within half a set.", style = MaterialTheme.typography.bodyMedium)
+            }
+            // One scale for every bar, so lengths compare across muscles and not only within one.
+            val scale = (diff.gainers + diff.drops).maxOfOrNull { maxOf(it.currentWeekly, it.projectedWeekly) } ?: 1.0
+            listOf("Gains" to diff.gainers, "Drops" to diff.drops).forEach { (title, rows) ->
+                if (rows.isNotEmpty()) {
+                    SectionHeader(title, topPadding = Spacing.Small)
+                    SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(Spacing.Medium), verticalArrangement = Arrangement.spacedBy(Spacing.Medium)) {
+                            rows.forEach { ProgramDiffRow(it, scale) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgramDiffRow(row: com.lsing.timego.domain.MuscleDelta, scale: Double) {
+    Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(formatEnumLabel(row.muscle), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(
+                "${if (row.delta > 0) "+" else ""}${"%.1f".format(row.delta)} sets/wk",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (row.delta > 0) PlateGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        ProgramDiffBar("Now", row.currentWeekly, scale, MaterialTheme.colorScheme.outline)
+        ProgramDiffBar("New", row.projectedWeekly, scale, com.lsing.timego.ui.common.muscleGroupColor(row.muscle))
+    }
+}
+
+@Composable
+private fun ProgramDiffBar(label: String, value: Double, scale: Double, color: androidx.compose.ui.graphics.Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(32.dp))
+        Box(modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            Box(
+                modifier = Modifier.fillMaxWidth((value / scale).toFloat().coerceIn(0f, 1f)).height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)).background(color),
+            )
+        }
+        Text("%.1f".format(value), style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(36.dp))
+    }
+}
+
+/** Per-exercise notes, left/right state and asymmetry flags, handed to every strength row without threading parameters. */
+private data class LogExtras(
+    val routineNotes: Map<Long, String> = emptyMap(),
+    val draftNotes: Map<Long, String> = emptyMap(),
+    val onDraftNoteChange: ((Long, String) -> Unit)? = null,
+    val nextSides: Map<Long, String> = emptyMap(),
+    val onToggleSide: ((Long) -> Unit)? = null,
+    val asymmetries: Map<Long, com.lsing.timego.domain.AsymmetryInsight> = emptyMap(),
+    val holdModifiers: Map<Long, com.lsing.timego.domain.LeverageModifier?> = emptyMap(),
+    val onHoldModifierChange: ((Long, com.lsing.timego.domain.LeverageModifier?) -> Unit)? = null,
+    val bestOneRepMaxByExercise: Map<Long, Double> = emptyMap(),
+    val systemicFatigue: com.lsing.timego.domain.SystemicFatigueSignal? = null,
+)
+private val LocalLogExtras = androidx.compose.runtime.compositionLocalOf { LogExtras() }
+private const val EXPAND_FOLLOW_NANOS = 1_000_000_000L
+private const val EXPAND_FOLLOW_FRACTION = 0.25f
 
 /** ExerciseCard recentres itself in its scroll parent when expanded; the active-session list scrolls to
  *  each card itself (see LoggingContent), so it turns this off. */
@@ -189,6 +320,7 @@ private val LocalAutoScrollExpandedCard = androidx.compose.runtime.compositionLo
 @Composable
 fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
+    val rpeEntryMode by viewModel.rpeEntryMode.collectAsStateWithLifecycle()
     val landingSummary by viewModel.landingSummary.collectAsStateWithLifecycle()
     val routines by viewModel.routines.collectAsStateWithLifecycle()
     val routineExercisesById by viewModel.routineExercisesById.collectAsStateWithLifecycle()
@@ -198,11 +330,28 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val activeTimer by viewModel.activeTimer.collectAsStateWithLifecycle()
     val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
     val exerciseLibrary by viewModel.exerciseLibrary.collectAsStateWithLifecycle()
+    val blockCountdown by viewModel.blockCountdown.collectAsStateWithLifecycle()
+    val topVariantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
+    val displayNames = remember(topVariantIndex, exerciseLibrary) {
+        exerciseLibrary.filter { topVariantIndex.choicesFor(it).isNotEmpty() }.associate { it.name to topVariantIndex.displayName(it) }
+    }
+    val exerciseSubtitles = androidx.compose.runtime.remember(exerciseLibrary, guidanceByKey) {
+        exerciseLibrary.mapNotNull { exercise -> exerciseSubtitle(guidanceByKey[baseCatalogueKey(exercise)], exercise)?.let { exercise.name to it } }.toMap()
+    }
     val activeProgramId by viewModel.activeProgramId.collectAsStateWithLifecycle()
     val calisthenicsTier by viewModel.calisthenicsTier.collectAsStateWithLifecycle()
     val combinedEntryIds by viewModel.combinedEntryExerciseIds.collectAsStateWithLifecycle()
     val bothSidesIds by viewModel.bothSidesExerciseIds.collectAsStateWithLifecycle()
-    val sideModes = SideModes(combinedEntryIds, bothSidesIds, viewModel::toggleCombinedEntry, viewModel::toggleBothSides)
+    val weightSteps by viewModel.weightSteps.collectAsStateWithLifecycle()
+    val sideModes = SideModes(combinedEntryIds, bothSidesIds, viewModel::toggleCombinedEntry, viewModel::toggleBothSides, weightSteps, viewModel::setWeightStep)
+    val routineNotes by viewModel.routineNotes.collectAsStateWithLifecycle()
+    val draftSetNotes by viewModel.draftSetNotes.collectAsStateWithLifecycle()
+    val nextSides by viewModel.nextSide.collectAsStateWithLifecycle()
+    val asymmetries by viewModel.asymmetryByExerciseId.collectAsStateWithLifecycle()
+    val holdModifiers by viewModel.holdModifiers.collectAsStateWithLifecycle()
+    val bestOneRepMaxByExercise by viewModel.bestOneRepMaxByExercise.collectAsStateWithLifecycle()
+    val systemicFatigue by viewModel.systemicFatigue.collectAsStateWithLifecycle()
+    val logExtras = LogExtras(routineNotes, draftSetNotes, viewModel::setDraftSetNote, nextSides, viewModel::toggleNextSide, asymmetries, holdModifiers, viewModel::setHoldModifier, bestOneRepMaxByExercise, systemicFatigue)
     var peekingLanding by rememberSaveable { mutableStateOf(false) }
     var expandedExerciseIds by rememberSaveable { mutableStateOf(listOf<Long>()) }
     var librarySearchQuery by rememberSaveable { mutableStateOf("") }
@@ -210,6 +359,8 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     var draftSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var activeLogPageName by rememberSaveable { mutableStateOf(ActiveLogPage.SESSION.name) }
     var selectedExerciseIds by rememberSaveable { mutableStateOf(listOf<Long>()) }
+    // This workout's swaps as "fromId:toId", in the order made. Session-only: the saved routine is never changed here.
+    var sessionSwapPairs by rememberSaveable { mutableStateOf(listOf<String>()) }
     var detailExercise by remember { mutableStateOf<com.lsing.timego.data.Exercise?>(null) }
     // Set just before starting a routine session (see onStartOrContinue below) and consumed by the
     // LaunchedEffect once the new session actually exists -- setting selectedExerciseIds directly in
@@ -235,6 +386,8 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
             peekingLanding = false
             activeLogPageName = ActiveLogPage.SESSION.name
             selectedExerciseIds = pendingRoutineExerciseIds ?: emptyList()
+            sessionSwapPairs = emptyList()
+            viewModel.clearSessionSwaps()
             pendingRoutineExerciseIds = null
         }
     }
@@ -265,7 +418,12 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
 
     androidx.compose.runtime.CompositionLocalProvider(
         LocalSideModes provides sideModes,
+        LocalLogExtras provides logExtras,
+        LocalRpeEntryMode provides rpeEntryMode,
         LocalShowExerciseDetails provides { name -> detailExercise = exerciseLibrary.firstOrNull { it.name == name } },
+        LocalBlockCountdown provides blockCountdown,
+        LocalDisplayNames provides displayNames,
+        LocalExerciseSubtitles provides exerciseSubtitles,
     ) {
     AnimatedContent(
         targetState = sessionState,
@@ -290,6 +448,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                 onChooseAnother = viewModel::chooseAnotherSuggestion,
                 activeProgramId = activeProgramId,
                 onSetActiveProgramId = viewModel::setActiveProgramId,
+                programDiffFor = viewModel::programDiff,
                 calisthenicsTier = calisthenicsTier,
                 onSetCalisthenicsTier = viewModel::setCalisthenicsTier,
                 onOpenExerciseDetails = { detailExercise = it },
@@ -321,6 +480,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                                 onChooseAnother = {},
                                 activeProgramId = activeProgramId,
                                 onSetActiveProgramId = viewModel::setActiveProgramId,
+                                programDiffFor = viewModel::programDiff,
                                 calisthenicsTier = calisthenicsTier,
                                 onSetCalisthenicsTier = viewModel::setCalisthenicsTier,
                                 onOpenExerciseDetails = { detailExercise = it },
@@ -355,17 +515,31 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                         }
                     } else {
                         activeViewStateHolder.SaveableStateProvider("activeLogging") {
+                            val activeRoutineId by viewModel.selectedRoutineId.collectAsStateWithLifecycle()
                             LoggingContent(
                                 sessionId = state.sessionId,
                                 viewModel = viewModel,
                                 activeTimer = activeTimer,
                                 expandedExerciseIds = expandedExerciseIds,
                                 onExpandedExerciseIdsChange = { expandedExerciseIds = it },
-                                selectedExerciseIds = selectedExerciseIds,
+                                // The routine's own list comes from the session's routine, so it survives a process death.
+                                selectedExerciseIds = (routineExercisesById[activeRoutineId].orEmpty().map { it.id } + selectedExerciseIds).distinct(),
                                 onOpenExercisePicker = { activeLogPageName = ActiveLogPage.EXERCISE_PICKER.name },
                                 onSelectExercise = { exerciseId ->
                                     if (exerciseId !in selectedExerciseIds) selectedExerciseIds = selectedExerciseIds + exerciseId
                                     expandedExerciseIds = listOf(exerciseId)
+                                },
+                                swaps = sessionSwapPairs.mapNotNull { pair ->
+                                    pair.split(":").takeIf { it.size == 2 }?.let { (a, b) -> a.toLongOrNull()?.let { x -> b.toLongOrNull()?.let { y -> x to y } } }
+                                },
+                                onSwapExercise = { fromId, toId ->
+                                    sessionSwapPairs = sessionSwapPairs + "$fromId:$toId"
+                                    viewModel.recordSwap(fromId, toId)
+                                    expandedExerciseIds = listOf(toId)
+                                },
+                                onRememberedEquipment = { fromId, toId ->
+                                    sessionSwapPairs = sessionSwapPairs + "$fromId:$toId"
+                                    viewModel.recordSwap(fromId, toId)
                                 },
                                 onEndSession = viewModel::endActiveSession,
                                 onBackToLanding = { peekingLanding = true },
@@ -378,7 +552,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     }
     }
     detailExercise?.let { exercise ->
-        val guidance = exercise.catalogueKey?.let(guidanceByKey::get)
+        val guidance = baseCatalogueKey(exercise)?.let(guidanceByKey::get)
         val model = buildExerciseDetail(exercise, guidance)
         val easierExercise = model.easierVariationKey?.let { key ->
             exerciseLibrary.firstOrNull { it.catalogueKey == key }
@@ -435,6 +609,7 @@ private fun LogLandingContent(
     onChooseAnother: () -> Unit,
     activeProgramId: String?,
     onSetActiveProgramId: (String?) -> Unit,
+    programDiffFor: (String) -> com.lsing.timego.domain.ProgramDiff,
     calisthenicsTier: com.lsing.timego.data.CalisthenicsTier,
     onSetCalisthenicsTier: (com.lsing.timego.data.CalisthenicsTier) -> Unit,
     routineLastCompleted: Map<Long, LocalDate>,
@@ -469,21 +644,22 @@ private fun LogLandingContent(
             }
         }
     }
-    val todaysScheduledRoutine = remember(filteredRoutines) {
-        routinesForToday(filteredRoutines, LocalDate.now().dayOfWeek).firstOrNull()
+    val today = remember { LocalDate.now() }
+    val todaysScheduledRoutine = remember(filteredRoutines, today) {
+        routinesForToday(filteredRoutines, today.dayOfWeek).firstOrNull()
     }
     val flexibleRoutinesList = remember(filteredRoutines) {
         flexibleRoutines(filteredRoutines)
     }
     // One selectable list for the Today's Workout card: today's scheduled routine wins, otherwise the
     // flexible routine whose muscles are most recovered, otherwise the first routine of the program.
-    val defaultSuggestedRoutine = remember(filteredRoutines, todaysScheduledRoutine, flexibleRoutinesList, routineLastCompleted, routineExercisesById, summary.lastWorkedByGroup) {
+    val defaultSuggestedRoutine = remember(filteredRoutines, todaysScheduledRoutine, flexibleRoutinesList, routineLastCompleted, routineExercisesById, summary.lastWorkedByGroup, today) {
         todaysScheduledRoutine ?: nextFlexibleRoutineByRecovery(
             flexibleRoutinesList,
             routinePrimaryGroups = routineExercisesById.mapValues { (_, exercises) -> exercises.flatMapTo(mutableSetOf()) { primaryMuscleGroups(it) } },
             lastWorkedByGroup = summary.lastWorkedByGroup,
             routineLastCompleted = routineLastCompleted,
-            today = LocalDate.now(),
+            today = today,
         ) ?: filteredRoutines.firstOrNull()
     }
     var userSelectedRoutineId by remember(filteredRoutines) {
@@ -533,6 +709,25 @@ private fun LogLandingContent(
             }
         } else {
             // HERO: Today's Workout Command Center
+            val fatigue = LocalLogExtras.current.systemicFatigue
+            var fatigueDismissed by rememberSaveable { mutableStateOf(false) }
+            if (fatigue != null && !fatigueDismissed) {
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.Medium),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(fatigue.headline, style = MaterialTheme.typography.titleSmall, color = PlateYellow)
+                            Text(fatigue.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { fatigueDismissed = true }) { Text("Dismiss") }
+                    }
+                }
+            }
             SectionHeader("Today's Workout", topPadding = Spacing.ExtraSmall)
             if (activeRoutine != null) {
                 val isScheduledToday = activeRoutine.id == todaysScheduledRoutine?.id
@@ -560,7 +755,7 @@ private fun LogLandingContent(
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 )
                             }
                             if (isFlexible) {
@@ -578,7 +773,7 @@ private fun LogLandingContent(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(top = Spacing.Small, bottom = Spacing.ExtraSmall),
                         )
-                        val lastTrainedStr = formatDaysSince(routineLastCompleted[activeRoutine.id], LocalDate.now())
+                        val lastTrainedStr = formatDaysSince(routineLastCompleted[activeRoutine.id], today)
                         Text(
                             "Last completed: $lastTrainedStr",
                             style = MaterialTheme.typography.bodySmall,
@@ -728,6 +923,9 @@ private fun LogLandingContent(
             } ?: "Custom routines"
             var programMenuExpanded by rememberSaveable { mutableStateOf(false) }
             SectionHeader("Program", topPadding = Spacing.Small)
+            LocalBlockCountdown.current?.let { countdown ->
+                Text("$countdown. Details are under Programs.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Spacing.ExtraSmall))
+            }
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.Small),
                 hero = false,
@@ -793,6 +991,18 @@ private fun LogLandingContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = Spacing.ExtraSmall),
                     )
+                    var showProgramDiff by rememberSaveable { mutableStateOf(false) }
+                    if (activeProgramId != null && com.lsing.timego.data.SEED_ROUTINES.any { it.programId == activeProgramId }) {
+                        TextButton(onClick = { showProgramDiff = true }) { Text("Compare vs last 30 days") }
+                    }
+                    val diffProgramId = activeProgramId
+                    if (showProgramDiff && diffProgramId != null) {
+                        ProgramDiffSheet(
+                            programName = selectedProgramName,
+                            diff = remember(diffProgramId) { programDiffFor(diffProgramId) },
+                            onDismiss = { showProgramDiff = false },
+                        )
+                    }
                 }
             }
             if (activeProgramId == "calisthenics_progression") {
@@ -932,6 +1142,9 @@ private fun LoggingContent(
     selectedExerciseIds: List<Long>,
     onOpenExercisePicker: () -> Unit,
     onSelectExercise: (Long) -> Unit,
+    swaps: List<Pair<Long, Long>>,
+    onSwapExercise: (fromId: Long, toId: Long) -> Unit,
+    onRememberedEquipment: (fromId: Long, toId: Long) -> Unit,
     onEndSession: () -> Unit,
     onBackToLanding: () -> Unit,
 ) {
@@ -946,7 +1159,8 @@ private fun LoggingContent(
     val holdDelaySeconds by viewModel.holdDelaySeconds.collectAsStateWithLifecycle()
     val setLoggedPulse by viewModel.setLoggedPulse.collectAsStateWithLifecycle()
     val activeSessionSetsByExercise by viewModel.activeSessionSetsByExercise.collectAsStateWithLifecycle()
-    val prescriptions by viewModel.activePrescriptions.collectAsStateWithLifecycle()
+    val routinePrescriptions by viewModel.activePrescriptions.collectAsStateWithLifecycle()
+    val planProfile by viewModel.trainingProfile.collectAsStateWithLifecycle()
     val restTimer by viewModel.restTimer.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -967,8 +1181,63 @@ private fun LoggingContent(
     var showEndSessionConfirmation by remember { mutableStateOf(false) }
     val activeListState = rememberLazyListState()
     val exercisesById = remember(libraryExercises) { libraryExercises.associateBy { it.id } }
-    val selectedExercises = remember(selectedExerciseIds, activeSessionSetsByExercise, exercisesById) {
-        (selectedExerciseIds + activeSessionSetsByExercise.keys).distinct().mapNotNull { exercisesById[it] }
+    val selectedExercises = remember(selectedExerciseIds, swaps, activeSessionSetsByExercise, exercisesById) {
+        (com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys) + activeSessionSetsByExercise.keys)
+            .distinct().mapNotNull { exercisesById[it] }
+    }
+    // Every exercise on screen shows its sets and reps: the routine's numbers first, then starting rules for anything outside a
+    // routine (a freestyle workout, or an exercise added on the day).
+    val prescriptions = remember(routinePrescriptions, selectedExercises, planProfile) {
+        routinePrescriptions + selectedExercises.filter { it.name !in routinePrescriptions }
+            .mapNotNull { exercise -> com.lsing.timego.domain.prescribeStandalone(exercise, planProfile)?.let { exercise.name to it } }
+    }
+    val planLabels = remember(prescriptions) { prescriptions.mapValues { (_, rx) -> com.lsing.timego.domain.prescriptionLabel(rx) } }
+    val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
+    val allRoutines by viewModel.routines.collectAsStateWithLifecycle()
+    val variantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
+    val lastUsedVariants by viewModel.lastUsedVariants.collectAsStateWithLifecycle()
+    // Remember the last pick: an exercise whose equipment was chosen before opens on that equipment, once per exercise per workout.
+    // It goes through the same swap list as a manual choice, so prescriptions and the next-exercise logic stay in step.
+    var rememberedFor by rememberSaveable(sessionId) { mutableStateOf(listOf<Long>()) }
+    LaunchedEffect(selectedExerciseIds, lastUsedVariants, variantIndex) {
+        selectedExerciseIds.forEach { id ->
+            if (id in rememberedFor) return@forEach
+            val exercise = libraryExercises.firstOrNull { it.id == id } ?: return@forEach
+            val familyKey = variantIndex.infoOf(exercise)?.familyKey ?: return@forEach
+            rememberedFor = rememberedFor + id
+            val used = lastUsedVariants[familyKey]
+            if (used != null && used != id && swaps.none { it.first == id } && activeSessionSetsByExercise[id].isNullOrEmpty()) onRememberedEquipment(id, used)
+        }
+    }
+    val routineExercisesByRoutine by viewModel.routineExercisesById.collectAsStateWithLifecycle()
+    val selectedRoutineId by viewModel.selectedRoutineId.collectAsStateWithLifecycle()
+    val profile by viewModel.trainingProfile.collectAsStateWithLifecycle()
+    var swapTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val swappableNames = remember(selectedExercises, libraryExercises) {
+        selectedExercises.filter { com.lsing.timego.domain.alternativesFor(it, libraryExercises).isNotEmpty() }.map { it.name }.toSet()
+    }
+    swapTargetId?.let { id -> exercisesById[id] }?.let { target ->
+        val inSession = selectedExercises.map { it.id }.toSet()
+        val scope = com.lsing.timego.domain.programScope(allRoutines, routineExercisesByRoutine, allRoutines.firstOrNull { it.id == selectedRoutineId }, selectedExercises)
+        val options = com.lsing.timego.domain.smartAlternativesFor(target, libraryExercises, scope, emptySet(), profile).filter { it.id !in inSession }
+        val rows = options.map { alternative ->
+            AlternativeRow(
+                exercise = alternative,
+                difference = com.lsing.timego.domain.differenceNote(target, guidanceByKey[baseCatalogueKey(target)], alternative, guidanceByKey[alternative.catalogueKey]),
+                ownLast = lastWorkingSets[alternative.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
+            )
+        }
+        SwapExerciseSheet(
+            original = target,
+            mainMuscles = musclesLabel(guidanceByKey[baseCatalogueKey(target)], target, count = 3),
+            mainLast = lastWorkingSets[target.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
+            alternatives = rows,
+            onPick = { alternative ->
+                swapTargetId = null
+                onSwapExercise(target.id, alternative.id)
+            },
+            onDismiss = { swapTargetId = null },
+        )
     }
     val focusedExerciseId = expandedExerciseIds.singleOrNull()
     val density = LocalDensity.current
@@ -986,14 +1255,21 @@ private fun LoggingContent(
             // place the card instantly rather than layering a second scroll animation on top of it.
             focusAppliedOnce = true
             activeListState.scrollToItem(target, topGap)
-            return@LaunchedEffect
         }
-        activeListState.animateScrollToItem(target, topGap)
-        delay(300)
-        // Only correct if the previous card's collapse left this one off its mark.
-        val offset = activeListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }?.offset
-        if (offset == null || kotlin.math.abs(offset + topGap) > with(density) { 8.dp.roundToPx() }) {
-            activeListState.animateScrollToItem(target, topGap)
+        // The opening card keeps growing and the previously open one shrinks above it, so its position moves for
+        // about a second. A one-shot animated scroll aims at where the card is now and overshoots (it leaves the
+        // screen, then snaps back). Instead follow it: every frame close a fraction of the remaining gap, which
+        // stays smooth while the target moves and settles on its own.
+        val endNanos = System.nanoTime() + EXPAND_FOLLOW_NANOS
+        while (System.nanoTime() < endNanos) {
+            withFrameNanos { }
+            val offset = activeListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }?.offset
+            if (offset == null) {
+                activeListState.scrollToItem(target, topGap)
+            } else {
+                val gap = (offset - topGap).toFloat()
+                if (kotlin.math.abs(gap) > 1f) activeListState.scrollBy(gap * EXPAND_FOLLOW_FRACTION)
+            }
         }
     }
 
@@ -1024,7 +1300,12 @@ private fun LoggingContent(
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalAutoScrollExpandedCard provides false) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalAutoScrollExpandedCard provides false,
+        LocalSwappableNames provides swappableNames,
+        LocalPlanLabels provides planLabels,
+        LocalSwapExercise provides { name -> swapTargetId = selectedExercises.firstOrNull { it.name == name }?.id },
+    ) {
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
     LazyColumn(
         state = activeListState,
@@ -1034,25 +1315,37 @@ private fun LoggingContent(
         contentPadding = PaddingValues(bottom = Spacing.ExtraLarge + LocalDockHeight.current + LocalRestClearance.current),
     ) {
             item(key = "activeHeader") {
-                Text(
-                    "Current session",
-                    style = MaterialTheme.typography.headlineSmall,
+                val readinessEnabled by viewModel.readinessEnabled.collectAsStateWithLifecycle()
+                val activeReadiness by viewModel.activeReadiness.collectAsStateWithLifecycle()
+                var readinessSkipped by rememberSaveable { mutableStateOf(false) }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = Spacing.ExtraSmall, bottom = Spacing.Small),
-                )
+                ) {
+                    IconButton(onClick = onBackToLanding, modifier = Modifier.offset(x = (-12).dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to landing")
+                    }
+                    Text(
+                        "Current session",
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.offset(x = (-8).dp),
+                    )
+                }
                 SectionHeader(
                     "Active workout",
                     topPadding = Spacing.ExtraSmall,
                     trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onBackToLanding) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to landing")
-                            }
-                            TextButton(onClick = { showEndSessionConfirmation = true }) {
-                                Text("End session", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                        TextButton(
+                            onClick = { showEndSessionConfirmation = true },
+                            contentPadding = PaddingValues(start = 12.dp),
+                        ) {
+                            Text("End session", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     },
                 )
+                if (readinessEnabled && activeReadiness == null && !readinessSkipped) {
+                    ReadinessPrompt(onRate = viewModel::setReadiness, onSkip = { readinessSkipped = true })
+                }
             }
             item(key = "activeSummary") {
                 // Live in-session summary of completed sets
@@ -1065,6 +1358,94 @@ private fun LoggingContent(
                         exercisesById[exerciseId]?.let { onSelectExercise(exerciseId) }
                     },
                 )
+            }
+            item(key = "exercisesHeader") {
+                if (selectedExercises.isNotEmpty()) {
+                    SectionHeader("Exercises", topPadding = Spacing.Small)
+                }
+            }
+            items(selectedExercises, key = { "exercise-${it.id}" }) { exercise ->
+                Column {
+                run {
+                    val currentExerciseSets = activeSessionSetsByExercise[exercise.id].orEmpty()
+                    when (exercise.loggingType) {
+                        LoggingType.HOLD.name -> HoldLogRow(
+                            exerciseId = exercise.id,
+                            exerciseName = exercise.name,
+                            category = exercise.category,
+                            suggestion = holdSuggestions[exercise.id],
+                            delaySeconds = holdDelaySeconds,
+                            isFavorite = exercise.id in favoriteExerciseIds,
+                            onToggleFavorite = { viewModel.toggleFavoriteExercise(exercise.id) },
+                            pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
+                            activeTimer = activeTimer,
+                            expanded = exercise.id in expandedExerciseIds,
+                            onToggle = {
+                                onExpandedExerciseIdsChange(toggleExpandedExerciseIds(expandedExerciseIds, exercise.id))
+                            },
+                            onLog = { duration, target, isWarmup, targetProvenance -> viewModel.logHoldSet(exercise.id, duration, target, isWarmup, targetProvenance) },
+                            onStartTimer = { viewModel.startTimer(exercise.id) },
+                            onCancelTimer = { viewModel.clearActiveTimer(exercise.id) },
+                            todaySetCount = currentExerciseSets.count { !it.isWarmup },
+                        )
+                        LoggingType.DURATION_DISTANCE.name -> CardioLogRow(
+                            exerciseId = exercise.id,
+                            exerciseName = exercise.name,
+                            category = exercise.category,
+                            met = if (exercise.category == ExerciseCategory.CARDIO.name) MET_CARDIO else MET_WARMUP,
+                            bodyWeightKg = latestBodyWeightKg,
+                            delaySeconds = holdDelaySeconds,
+                            isFavorite = exercise.id in favoriteExerciseIds,
+                            onToggleFavorite = { viewModel.toggleFavoriteExercise(exercise.id) },
+                            pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
+                            activeTimer = activeTimer,
+                            expanded = exercise.id in expandedExerciseIds,
+                            onToggle = {
+                                onExpandedExerciseIdsChange(toggleExpandedExerciseIds(expandedExerciseIds, exercise.id))
+                            },
+                            onLog = { duration, distance -> viewModel.logCardioSet(exercise.id, duration, distance) },
+                            onStartTimer = { viewModel.startTimer(exercise.id) },
+                            onCancelTimer = { viewModel.clearActiveTimer(exercise.id) },
+                            todaySetCount = currentExerciseSets.size,
+                        )
+                        else -> StrengthLogRow(
+                            exerciseId = exercise.id,
+                            exerciseName = exercise.name,
+                            category = exercise.category,
+                            suggestion = suggestions[exercise.id],
+                            // A swapped-in exercise with no history of its own borrows the last set of the one it replaced.
+                            lastWorkingSet = lastWorkingSets[exercise.id] ?: swaps.lastOrNull { it.second == exercise.id }?.first?.let { lastWorkingSets[it] },
+                            currentSessionSets = currentExerciseSets,
+                            prescription = prescriptions[exercise.name],
+                            equipmentChoices = variantIndex.choicesFor(exercise),
+                            selectedEquipment = variantIndex.equipmentOf(exercise),
+                            onSelectEquipment = { label -> viewModel.chooseEquipment(exercise, label) { toId -> onSwapExercise(exercise.id, toId) } },
+                            isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
+                            latestBodyWeightKg = latestBodyWeightKg,
+                            isFavorite = exercise.id in favoriteExerciseIds,
+                            onToggleFavorite = { viewModel.toggleFavoriteExercise(exercise.id) },
+                            expanded = exercise.id in expandedExerciseIds,
+                            pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
+                            onToggle = {
+                                onExpandedExerciseIdsChange(toggleExpandedExerciseIds(expandedExerciseIds, exercise.id))
+                            },
+                            onLog = { weight, reps, target, isWarmup, addedWeightKg, rpe, targetProvenance ->
+                                viewModel.logSet(exercise.id, weight, reps, target, isWarmup, addedWeightKg, rpe, targetProvenance)
+                            },
+                        )
+                    }
+                }
+                if (exercise.name in swappableNames && com.lsing.timego.domain.isStalled(suggestions[exercise.id])) {
+                    Text(
+                        com.lsing.timego.domain.STALL_NUDGE_TEXT,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clickable { swapTargetId = exercise.id }
+                            .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
+                    )
+                }
+                }
             }
             item(key = "favorites") {
                 val favoriteExercises = libraryExercises.filter { it.id in favoriteExerciseIds }
@@ -1132,76 +1513,6 @@ private fun LoggingContent(
                     Text("Log exercise")
                 }
             }
-            item(key = "exercisesHeader") {
-                if (selectedExercises.isNotEmpty()) {
-                    SectionHeader("Exercises", topPadding = Spacing.Small)
-                }
-            }
-            items(selectedExercises, key = { "exercise-${it.id}" }) { exercise ->
-                run {
-                    val currentExerciseSets = activeSessionSetsByExercise[exercise.id].orEmpty()
-                    when (exercise.loggingType) {
-                        LoggingType.HOLD.name -> HoldLogRow(
-                            exerciseId = exercise.id,
-                            exerciseName = exercise.name,
-                            category = exercise.category,
-                            suggestion = holdSuggestions[exercise.id],
-                            delaySeconds = holdDelaySeconds,
-                            isFavorite = exercise.id in favoriteExerciseIds,
-                            onToggleFavorite = { viewModel.toggleFavoriteExercise(exercise.id) },
-                            pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
-                            activeTimer = activeTimer,
-                            expanded = exercise.id in expandedExerciseIds,
-                            onToggle = {
-                                onExpandedExerciseIdsChange(toggleExpandedExerciseIds(expandedExerciseIds, exercise.id))
-                            },
-                            onLog = { duration, target, isWarmup, targetProvenance -> viewModel.logHoldSet(exercise.id, duration, target, isWarmup, targetProvenance) },
-                            onStartTimer = { viewModel.startTimer(exercise.id) },
-                            onCancelTimer = { viewModel.clearActiveTimer(exercise.id) },
-                        )
-                        LoggingType.DURATION_DISTANCE.name -> CardioLogRow(
-                            exerciseId = exercise.id,
-                            exerciseName = exercise.name,
-                            category = exercise.category,
-                            met = if (exercise.category == ExerciseCategory.CARDIO.name) MET_CARDIO else MET_WARMUP,
-                            bodyWeightKg = latestBodyWeightKg,
-                            delaySeconds = holdDelaySeconds,
-                            isFavorite = exercise.id in favoriteExerciseIds,
-                            onToggleFavorite = { viewModel.toggleFavoriteExercise(exercise.id) },
-                            pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
-                            activeTimer = activeTimer,
-                            expanded = exercise.id in expandedExerciseIds,
-                            onToggle = {
-                                onExpandedExerciseIdsChange(toggleExpandedExerciseIds(expandedExerciseIds, exercise.id))
-                            },
-                            onLog = { duration, distance -> viewModel.logCardioSet(exercise.id, duration, distance) },
-                            onStartTimer = { viewModel.startTimer(exercise.id) },
-                            onCancelTimer = { viewModel.clearActiveTimer(exercise.id) },
-                        )
-                        else -> StrengthLogRow(
-                            exerciseId = exercise.id,
-                            exerciseName = exercise.name,
-                            category = exercise.category,
-                            suggestion = suggestions[exercise.id],
-                            lastWorkingSet = lastWorkingSets[exercise.id],
-                            currentSessionSets = currentExerciseSets,
-                            prescription = prescriptions[exercise.name],
-                            isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
-                            latestBodyWeightKg = latestBodyWeightKg,
-                            isFavorite = exercise.id in favoriteExerciseIds,
-                            onToggleFavorite = { viewModel.toggleFavoriteExercise(exercise.id) },
-                            expanded = exercise.id in expandedExerciseIds,
-                            pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
-                            onToggle = {
-                                onExpandedExerciseIdsChange(toggleExpandedExerciseIds(expandedExerciseIds, exercise.id))
-                            },
-                            onLog = { weight, reps, target, isWarmup, addedWeightKg, rpe, targetProvenance ->
-                                viewModel.logSet(exercise.id, weight, reps, target, isWarmup, addedWeightKg, rpe, targetProvenance)
-                            },
-                        )
-                    }
-                }
-            }
             item(key = "activeBottomSpacer") {
                 Spacer(modifier = Modifier.height(Spacing.ExtraLarge))
             }
@@ -1211,6 +1522,7 @@ private fun LoggingContent(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun ExercisePickerContent(
     exercises: List<com.lsing.timego.data.Exercise>,
     viewModel: LogViewModel,
@@ -1234,6 +1546,20 @@ private fun ExercisePickerContent(
     val holdDelaySeconds by viewModel.holdDelaySeconds.collectAsStateWithLifecycle()
     val setLoggedPulse by viewModel.setLoggedPulse.collectAsStateWithLifecycle()
     val activeSessionSetsByExercise by viewModel.activeSessionSetsByExercise.collectAsStateWithLifecycle()
+    val routinePrescriptions by viewModel.activePrescriptions.collectAsStateWithLifecycle()
+    val planProfile by viewModel.trainingProfile.collectAsStateWithLifecycle()
+    // Sets and reps for any exercise opened from the library: the routine's own numbers, else the profile's starting rules.
+    val standaloneCache = remember(planProfile) { HashMap<String, com.lsing.timego.data.Prescription?>() }
+    val prescriptionFor = { exercise: com.lsing.timego.data.Exercise ->
+        routinePrescriptions[exercise.name] ?: standaloneCache.getOrPut(exercise.name) { com.lsing.timego.domain.prescribeStandalone(exercise, planProfile) }
+    }
+    val variantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
+    val lastUsedVariants by viewModel.lastUsedVariants.collectAsStateWithLifecycle()
+    var chosenByFamily by remember { mutableStateOf(mapOf<String, Long>()) }
+    // One row per exercise, equipment picked on the card; searching shows every version so a specific one can still be found.
+    val listedExercises = remember(exercises, variantIndex, lastUsedVariants, chosenByFamily, searchQuery) {
+        if (searchQuery.isBlank()) com.lsing.timego.domain.pickerRepresentatives(exercises, variantIndex, lastUsedVariants, chosenByFamily) else exercises
+    }
     val muscleContext = expandedExerciseId?.let { id ->
         exercises.firstOrNull { it.id == id }?.muscleGroups?.let(::formatMuscleGroupList)
     }
@@ -1247,6 +1573,8 @@ private fun ExercisePickerContent(
         )
     }
     var showOrderMenu by remember { mutableStateOf(false) }
+    // The dock hides behind the keyboard, so its clearance is dead space while the keyboard is up.
+    val bottomClearance = if (WindowInsets.isImeVisible) 0.dp else LocalDockHeight.current + LocalRestClearance.current
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(
             modifier = Modifier
@@ -1261,14 +1589,14 @@ private fun ExercisePickerContent(
             ) {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to current session")
                 }
                 Box {
                     IconButton(
                         onClick = { showOrderMenu = true },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Change exercise order")
                     }
@@ -1310,16 +1638,27 @@ private fun ExercisePickerContent(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
+                val dismissPickerKeyboard = com.lsing.timego.ui.common.rememberDismissKeyboard()
                 ExerciseSections(
-                    exercises = exercises,
+                    exercises = listedExercises,
                     searchQuery = searchQuery,
                     onSearchQueryChange = onSearchQueryChange,
                     showSearchField = false,
                     listOrder = listOrder,
                     favoriteExerciseIds = favoriteExerciseIds,
                 ) { exercise ->
+                    androidx.compose.runtime.CompositionLocalProvider(LocalKeepCardHeaderVisible provides true) {
                     ExercisePickerRow(
                         exercise = exercise,
+                        prescription = if (expandedExerciseId == exercise.id) prescriptionFor(exercise) else null,
+                        equipmentChoices = if (expandedExerciseId == exercise.id) variantIndex.choicesFor(exercise) else emptyList(),
+                        selectedEquipment = variantIndex.equipmentOf(exercise),
+                        onSelectEquipment = { label ->
+                            viewModel.chooseEquipment(exercise, label) { toId ->
+                                variantIndex.infoOf(exercise)?.let { chosenByFamily = chosenByFamily + (it.familyKey to toId) }
+                                expandedExerciseId = toId
+                            }
+                        },
                         expanded = expandedExerciseId == exercise.id,
                         suggestion = suggestions[exercise.id],
                         holdSuggestion = holdSuggestions[exercise.id],
@@ -1332,6 +1671,8 @@ private fun ExercisePickerContent(
                         pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
                         onToggleFavorite = { onToggleFavorite(exercise.id) },
                         onToggle = {
+                            // The search keyboard would leave only a sliver of the card visible.
+                            dismissPickerKeyboard()
                             expandedExerciseId = if (expandedExerciseId == exercise.id) null else exercise.id
                         },
                         onLogStrength = { weight, reps, target, isWarmup, addedWeightKg, rpe, provenance ->
@@ -1349,9 +1690,10 @@ private fun ExercisePickerContent(
                         onStartTimer = { viewModel.startTimer(exercise.id) },
                         onCancelTimer = { viewModel.clearActiveTimer(exercise.id) },
                     )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(Spacing.ExtraLarge + 72.dp + LocalDockHeight.current + LocalRestClearance.current))
+            Spacer(modifier = Modifier.height(Spacing.ExtraLarge + 72.dp + bottomClearance))
         }
         SurfaceCard(
             modifier = Modifier
@@ -1359,7 +1701,7 @@ private fun ExercisePickerContent(
                 .fillMaxWidth()
                 // LocalDockHeight already includes the system navigation-bar inset; the rest bar docks
                 // at the same spot, so lift the search field above it while a rest is showing.
-                .padding(bottom = LocalDockHeight.current + LocalRestClearance.current)
+                .padding(bottom = bottomClearance)
                 .padding(horizontal = Spacing.Large, vertical = Spacing.Small),
             hero = true,
         ) {
@@ -1372,7 +1714,7 @@ private fun ExercisePickerContent(
                     .fillMaxWidth()
                     .padding(horizontal = Spacing.ExtraSmall, vertical = Spacing.ExtraSmall),
                 singleLine = true,
-                shape = MaterialTheme.shapes.small,
+                shape = RoundedCornerShape(20.dp), // concentric with the 24dp card minus its 4dp inset
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchQueryChange("") }) {
@@ -1386,7 +1728,7 @@ private fun ExercisePickerContent(
             onClick = { showAddDialog = true },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = Spacing.Large, bottom = LocalDockHeight.current + LocalRestClearance.current + 88.dp),
+                .padding(end = Spacing.Large, bottom = bottomClearance + 88.dp),
         ) {
             Icon(Icons.Filled.Add, contentDescription = "Add custom exercise")
         }
@@ -1396,6 +1738,10 @@ private fun ExercisePickerContent(
 @Composable
 private fun ExercisePickerRow(
     exercise: com.lsing.timego.data.Exercise,
+    prescription: com.lsing.timego.data.Prescription?,
+    equipmentChoices: List<com.lsing.timego.domain.EquipmentChoice>,
+    selectedEquipment: String?,
+    onSelectEquipment: (String) -> Unit,
     expanded: Boolean,
     suggestion: com.lsing.timego.domain.OverloadSuggestion?,
     holdSuggestion: HoldSuggestion?,
@@ -1431,6 +1777,7 @@ private fun ExercisePickerRow(
             onLog = onLogHold,
             onStartTimer = onStartTimer,
             onCancelTimer = onCancelTimer,
+            todaySetCount = currentSessionSets.count { !it.isWarmup },
         )
         LoggingType.DURATION_DISTANCE.name -> CardioLogRow(
             exerciseId = exercise.id,
@@ -1448,6 +1795,7 @@ private fun ExercisePickerRow(
             onLog = onLogCardio,
             onStartTimer = onStartTimer,
             onCancelTimer = onCancelTimer,
+            todaySetCount = currentSessionSets.size,
         )
         else -> StrengthLogRow(
             exerciseId = exercise.id,
@@ -1456,6 +1804,10 @@ private fun ExercisePickerRow(
             suggestion = suggestion,
             lastWorkingSet = lastWorkingSet,
             currentSessionSets = currentSessionSets,
+            prescription = prescription,
+            equipmentChoices = equipmentChoices,
+            selectedEquipment = selectedEquipment,
+            onSelectEquipment = onSelectEquipment,
             isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
             latestBodyWeightKg = latestBodyWeightKg,
             isFavorite = isFavorite,
@@ -1477,6 +1829,7 @@ private fun ExercisePickerRow(
  *  until you tap it open. The leading icon is decorative (contentDescription = null): category is
  *  carried by icon shape alone (see categoryVisual), and naming it here would be redundant with
  *  what TalkBack already reads from the exercise name and expand/collapse icon. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ExerciseRowHeader(
     exerciseName: String,
@@ -1490,7 +1843,7 @@ private fun ExerciseRowHeader(
     todaySummary: String? = null,
     todaySetCount: Int = 0,
 ) {
-    val starScale by animateFloatAsState(
+    val starScaleState = animateFloatAsState(
         targetValue = if (isFavorite) 1.2f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "starScale",
@@ -1504,22 +1857,54 @@ private fun ExerciseRowHeader(
             .padding(Spacing.Medium),
     ) {
         Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.padding(end = Spacing.Small))
-        Text(exerciseName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         // Two states, told apart by label and colour: green TODAY once a set is logged, blue TARGET
-        // (derived from last session) before that.
+        // (derived from last session) before that. The badge sits under the name so a long name never fights it.
+        // Collapsed: just the next target ("BW + 2.3 kg x 6"). The full plan (sets, reps, rest, effort) is inside the card. Until
+        // there is a target to show, the short plan ("3 x 10-15") stands in so a new exercise is never blank.
+        val plan = if (LocalKeepCardHeaderVisible.current) null else LocalPlanLabels.current[exerciseName]
         val (badgeLabel, badgeValue, badgeColor) = when {
-            todaySummary != null -> Triple("TODAY · $todaySetCount ${if (todaySetCount == 1) "SET" else "SETS"}", todaySummary, PlateGreen)
-            suggestionSummary != null -> Triple("TARGET", suggestionSummary, PlateBlue)
+            todaySummary != null -> Triple("TODAY \u00b7 $todaySetCount ${if (todaySetCount == 1) "SET" else "SETS"}", todaySummary, PlateGreen)
+            suggestionSummary != null -> Triple(null, suggestionSummary, PlateBlue)
+            plan != null -> Triple(null, plan, Color.Unspecified)
             else -> Triple(null, null, Color.Unspecified)
         }
-        if (badgeValue != null) {
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = Spacing.Small)) {
-                Text(badgeLabel!!, style = MaterialTheme.typography.labelSmall, color = badgeColor.copy(alpha = 0.75f))
-                Text(badgeValue, style = LedgerFigureValue.copy(fontSize = 14.sp), color = badgeColor)
+        Column(modifier = Modifier.weight(1f)) {
+            val swapExercise = LocalSwapExercise.current
+            val shownName = LocalDisplayNames.current[exerciseName] ?: exerciseName
+            if (swapExercise != null && !LocalKeepCardHeaderVisible.current && exerciseName in LocalSwappableNames.current) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(shownName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                    IconButton(onClick = { swapExercise(exerciseName) }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Outlined.SwapHoriz,
+                            contentDescription = "Swap exercise",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            } else {
+                Text(shownName, style = MaterialTheme.typography.titleSmall)
+            }
+            // Picker rows only (LocalKeepCardHeaderVisible is provided there): look-alike names need telling apart before a tap.
+            if (LocalKeepCardHeaderVisible.current) LocalExerciseSubtitles.current[exerciseName]?.let { subtitle ->
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            if (badgeValue != null) {
+                // FlowRow so the figure drops to its own line at large text sizes instead of being squeezed into a column.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Small), verticalArrangement = Arrangement.Center) {
+                    badgeLabel?.let { Text(it, style = com.lsing.timego.ui.theme.EyebrowStyle, color = badgeColor, modifier = Modifier.alignByBaseline()) }
+                    Text(
+                        badgeValue,
+                        style = LedgerFigureValue.copy(fontSize = 14.sp),
+                        color = if (badgeColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else badgeColor,
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                }
             }
         }
         val showDetails = LocalShowExerciseDetails.current
-        IconButton(onClick = { showDetails(exerciseName) }, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = { showDetails(exerciseName) }, modifier = Modifier.size(48.dp)) {
             Icon(
                 Icons.Outlined.Info,
                 contentDescription = "Exercise details",
@@ -1527,14 +1912,15 @@ private fun ExerciseRowHeader(
                 modifier = Modifier.size(20.dp),
             )
         }
-        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
             Icon(
                 if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                 contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
                 tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.graphicsLayer {
-                    scaleX = starScale
-                    scaleY = starScale
+                    val s = starScaleState.value
+                    scaleX = s
+                    scaleY = s
                 },
             )
         }
@@ -1548,27 +1934,42 @@ private fun ExerciseRowHeader(
  * when collapsed, elevating to an active glowing instrument panel (RaisedFill, hero brass
  * sheen) when expanded, with TrainingPulse on set log.
  */
+/** True inside the exercise picker, where an opened card is scrolled to show its name first. */
+private val LocalKeepCardHeaderVisible = androidx.compose.runtime.compositionLocalOf { false }
+private val PICKER_VISIBLE_CARD_HEIGHT = 400.dp
+
 @Composable
 private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Composable () -> Unit) {
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     var cardHeight by remember { mutableStateOf(0) }
     var cardWidth by remember { mutableStateOf(0) }
-    val viewportHeightPx = LocalWindowInfo.current.containerSize.height.toFloat().coerceAtLeast(1f)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val topGapPx = with(density) { 12.dp.toPx() }
+    val bottomClearancePx = with(density) { (LocalDockHeight.current + LocalRestClearance.current + 112.dp).toPx() }
+    val topChromePx = with(density) { 220.dp.toPx() }
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
 
     val autoScroll = LocalAutoScrollExpandedCard.current
-    LaunchedEffect(expanded, cardHeight, cardWidth, viewportHeightPx) {
+    val keepHeader = LocalKeepCardHeaderVisible.current
+    val headerFirstPx = with(density) { PICKER_VISIBLE_CARD_HEIGHT.toPx() }
+    LaunchedEffect(expanded, cardHeight, cardWidth, bottomClearancePx, windowHeightPx) {
         if (autoScroll && expanded && cardHeight > 0 && cardWidth > 0) {
             // Recenter after every animated size change using the actual window viewport. This
             // avoids a second fixed-delay correction and keeps the expanded exercise in the
             // visual middle while the keyboard/insets are changing.
             withFrameNanos { }
-            val extraPadding = ((viewportHeightPx - cardHeight) / 2f).coerceAtLeast(0f)
+            // Keep the whole card clear of what floats over the list (search bar, rest bar, dock), and show
+            // its top first when it is taller than the space left.
+            val visiblePx = (windowHeightPx - bottomClearancePx - topChromePx).coerceAtLeast(1f)
+            val top = if (cardHeight > visiblePx) cardHeight - visiblePx else -topGapPx
+            // The picker list is much shorter than the window, so bottom-aligning there scrolls the exercise name away.
             bringIntoViewRequester.bringIntoView(
-                androidx.compose.ui.geometry.Rect(
+                if (keepHeader) androidx.compose.ui.geometry.Rect(0f, 0f, cardWidth.toFloat(), minOf(cardHeight.toFloat(), headerFirstPx))
+                else androidx.compose.ui.geometry.Rect(
                     left = 0f,
-                    top = -extraPadding,
+                    top = top,
                     right = cardWidth.toFloat(),
-                    bottom = cardHeight + extraPadding,
+                    bottom = cardHeight + bottomClearancePx,
                 ),
             )
         }
@@ -1578,7 +1979,6 @@ private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Compos
         hero = expanded,
         modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = TimeGoMotion.expandEnter)
             .bringIntoViewRequester(bringIntoViewRequester)
             .onSizeChanged {
                 cardWidth = it.width
@@ -1638,14 +2038,28 @@ private fun StrengthLogRow(
     pulseId: Long,
     onToggle: () -> Unit,
     onLog: (weightKg: Double, reps: Int, targetReps: Int, isWarmup: Boolean, addedWeightKg: Double?, rpe: Int?, targetProvenance: TargetProvenance) -> Unit,
+    equipmentChoices: List<com.lsing.timego.domain.EquipmentChoice> = emptyList(),
+    selectedEquipment: String? = null,
+    onSelectEquipment: ((String) -> Unit)? = null,
 ) {
     // Bodyweight exercises (Pull-Up, Push-Up, Dip, ...) ask for just the added weight k (e.g. a
     // weighted vest) -- blank/0 means bodyweight-only, not "no weight logged." weightKg (the
     // absolute bodyweight+k total 1RM/PR/suggester math needs) is computed at log time, not typed.
     val sideModes = LocalSideModes.current
+    // Notes and left/right state come from a local so the active list and the exercise picker share them.
+    val extras = LocalLogExtras.current
+    val routineNote = extras.routineNotes[exerciseId]
+    val draftNote = extras.draftNotes[exerciseId].orEmpty()
+    val onDraftNoteChange = extras.onDraftNoteChange?.let { change -> { text: String -> change(exerciseId, text) } }
+    val nextSide = if (exerciseId in sideModes.bothSidesIds) extras.nextSides[exerciseId] ?: com.lsing.timego.domain.Side.LEFT else null
+    val onToggleSide = extras.onToggleSide?.let { toggle -> { toggle(exerciseId) } }
+    val asymmetry = extras.asymmetries[exerciseId]
     // Combined entry only applies to loaded exercises; bodyweight moves keep their added-kg convention.
     val combined = !isBodyweight && exerciseId in sideModes.combinedEntryIds
     fun displayKg(stored: Double) = com.lsing.timego.domain.storedToCombinedEntry(stored, combined)
+    // Steps are per hand; the box shows both dumbbells in combined entry, so it moves twice as far.
+    val handStepKg = com.lsing.timego.domain.weightStepKg(exerciseName, combined, sideModes.weightSteps[exerciseId])
+    val stepKg = displayKg(handStepKg)
     var weightText by rememberSaveable(exerciseName) { mutableStateOf("") }
     var repsText by rememberSaveable(exerciseName) { mutableStateOf("") }
     var rpeText by rememberSaveable(exerciseName) { mutableStateOf("") }
@@ -1664,13 +2078,22 @@ private fun StrengthLogRow(
     } else {
         null
     }
-    val canLog = reps != null && validRpe && if (isBodyweight) totalBodyweightLoad != null else enteredWeight != null
+    // With a target on screen and nothing typed, one tap logs the target as shown.
+    val useTarget = suggestion != null && weightText.isBlank() && repsText.isBlank()
+    val canLog = validRpe && (useTarget || (reps != null && if (isBodyweight) totalBodyweightLoad != null else enteredWeight != null))
     val dismissKeyboard = rememberDismissKeyboard()
     val weightFocus = remember { FocusRequester() }
     val repsFocus = remember { FocusRequester() }
     val rpeFocus = remember { FocusRequester() }
     val logSet: () -> Unit = {
-        if (isBodyweight) {
+        if (useTarget && suggestion != null) {
+            val addedKg = if (isBodyweight) com.lsing.timego.domain.targetAddedKg(suggestion.weightKg, latestBodyWeightKg) else null
+            val totalKg = if (addedKg != null) bodyWeight?.let { it + addedKg } ?: suggestion.weightKg else suggestion.weightKg
+            onLog(totalKg, suggestion.reps, suggestion.reps, isWarmup, addedKg, rpe, targetProvenanceFor(true))
+            rpeText = ""
+            isWarmup = false
+            dismissKeyboard()
+        } else if (isBodyweight) {
             if (reps != null && enteredWeight != null && totalBodyweightLoad != null) {
                 onLog(totalBodyweightLoad, reps, suggestion?.reps ?: reps, isWarmup, enteredWeight, rpe, targetProvenanceFor(suggestion != null))
                 weightText = ""
@@ -1691,7 +2114,7 @@ private fun StrengthLogRow(
     val visual = categoryVisual(category)
     val suggestionHint = suggestion?.let {
         if (isBodyweight) {
-            val addedK = latestBodyWeightKg?.let { bw -> it.weightKg - bw } ?: it.weightKg
+            val addedK = com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg)
             "${formatCalisthenicsWeight(addedK)} x ${it.reps}"
         } else {
             "${displayKg(it.weightKg)}kg x ${it.reps}"
@@ -1732,29 +2155,9 @@ private fun StrengthLogRow(
             if (suggestion != null) {
                 Text(
                     suggestion.note,
-                    style = LedgerFigureValue.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.padding(horizontal = Spacing.Medium),
-                )
-            }
-            lastSetHint?.let { hint ->
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
-                )
-            }
-            if (currentSessionSets.isNotEmpty()) {
-                val setsSummary = currentSessionSets.mapIndexed { idx, s ->
-                    val w = if (isBodyweight && s.addedWeightKg != null) formatCalisthenicsWeight(s.addedWeightKg) else "${displayKg(s.weightKg)}kg"
-                    "#${idx + 1}: $w x ${s.reps}"
-                }.joinToString("  •  ")
-                Text(
-                    "Today: $setsSummary",
-                    style = LedgerFigureValue.copy(fontSize = 12.sp),
-                    color = PlateGreen,
-                    modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
                 )
             }
             if (isBodyweight && bodyWeight == null) {
@@ -1765,137 +2168,247 @@ private fun StrengthLogRow(
                     modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = Spacing.Medium),
-            ) {
-                Checkbox(checked = isWarmup, onCheckedChange = { isWarmup = it })
-                Text("Warmup set", style = MaterialTheme.typography.bodySmall)
-                if (!isBodyweight && (combined || com.lsing.timego.domain.supportsCombinedEntry(exerciseName))) {
-                    Checkbox(checked = combined, onCheckedChange = { sideModes.toggleCombinedEntry(exerciseId) })
-                    Text("Both dumbbells combined", style = MaterialTheme.typography.bodySmall)
-                }
+            val rpeMode = LocalRpeEntryMode.current
+            val workingDone = currentSessionSets.count { !it.isWarmup }
+            val lastDisplayKg = lastWorkingSet?.let {
+                if (isBodyweight && it.addedWeightKg != null) it.addedWeightKg else displayKg(it.weightKg)
             }
-            Column(modifier = Modifier.fillMaxWidth().padding(Spacing.Medium)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = weightText,
-                        onValueChange = { weightText = it },
-                        label = { Text(if (isBodyweight) "added kg" else if (combined) "kg (both)" else "kg") },
-                        placeholder = if (isBodyweight) { { Text("0") } } else null,
-                        isError = weightText.isNotBlank() && (enteredWeight == null || (isBodyweight && totalBodyweightLoad == null)),
-                        textStyle = LedgerFigureValue.copy(fontSize = 16.sp),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                        keyboardActions = rememberAdvanceKeyboardActions(onNext = { repsFocus.requestFocus() }),
-                        shape = MaterialTheme.shapes.small,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Hairline,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.25f),
-                        ),
-                        modifier = Modifier.weight(1f).padding(end = Spacing.Small).focusRequester(weightFocus),
-                    )
-                    OutlinedTextField(
-                        value = repsText,
-                        onValueChange = { repsText = it },
-                        label = { Text("reps") },
-                        isError = repsText.isNotBlank() && reps == null,
-                        textStyle = LedgerFigureValue.copy(fontSize = 16.sp),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                        keyboardActions = rememberAdvanceKeyboardActions(onNext = { rpeFocus.requestFocus() }),
-                        shape = MaterialTheme.shapes.small,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Hairline,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.25f),
-                        ),
-                        modifier = Modifier.weight(1f).padding(end = Spacing.Small).focusRequester(repsFocus),
-                    )
-                    OutlinedTextField(
-                        value = rpeText,
-                        onValueChange = { rpeText = it },
-                        label = { Text("RPE") },
-                        placeholder = { Text(prescription?.rpeText ?: "1-10") },
-                        isError = !validRpe,
-                        singleLine = true,
-                        textStyle = LedgerFigureValue.copy(fontSize = 16.sp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                        keyboardActions = rememberAdvanceKeyboardActions(onDone = { if (canLog) logSet() }),
-                        shape = MaterialTheme.shapes.small,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Hairline,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.25f),
-                        ),
-                        modifier = Modifier.weight(1f).focusRequester(rpeFocus),
-                    )
-                }
-                // Quick Stepper Chips for Fast In-Gym Adjustment
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.ExtraSmall),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
-                ) {
-                    AnimatedAssistChip(
-                        onClick = {
-                            val cur = enteredWeight ?: 0.0
-                            val next = (cur - 2.5).coerceAtLeast(0.0)
-                            weightText = if (next == 0.0 && isBodyweight) "" else "%.1f".format(next).trimEnd('0').trimEnd('.')
-                        },
-                        label = { Text("-2.5kg", style = MaterialTheme.typography.labelSmall) },
-                    )
-                    AnimatedAssistChip(
-                        onClick = {
-                            val cur = enteredWeight ?: 0.0
-                            val next = cur + 2.5
-                            weightText = "%.1f".format(next).trimEnd('0').trimEnd('.')
-                        },
-                        label = { Text("+2.5kg", style = MaterialTheme.typography.labelSmall) },
-                    )
-                    AnimatedAssistChip(
-                        onClick = {
-                            val curReps = reps ?: 0
-                            val next = (curReps - 1).coerceAtLeast(1)
-                            repsText = next.toString()
-                        },
-                        label = { Text("-1 rep", style = MaterialTheme.typography.labelSmall) },
-                    )
-                    AnimatedAssistChip(
-                        onClick = {
-                            val curReps = reps ?: (suggestion?.reps ?: 0)
-                            val next = curReps + 1
-                            repsText = next.toString()
-                        },
-                        label = { Text("+1 rep", style = MaterialTheme.typography.labelSmall) },
-                    )
-                }
-                prescription?.let {
+            val targetKg = suggestion?.let {
+                if (isBodyweight) com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg) else displayKg(it.weightKg)
+            }
+            fun formatKg(value: Double) = "%.1f".format(value).trimEnd('0').trimEnd('.')
+            val shownKg = enteredWeight ?: targetKg
+            val deltaKg = if (shownKg != null && lastDisplayKg != null) shownKg - lastDisplayKg else null
+            val weightCaption = when {
+                deltaKg == null -> null
+                kotlin.math.abs(deltaKg) < 0.05 -> "same as last"
+                deltaKg > 0 -> "+${formatKg(deltaKg)} vs last"
+                else -> "${formatKg(deltaKg)} vs last"
+            }
+            val repsCaption = if (repsText.isBlank()) null else (suggestion?.let { "target ${it.reps}" }
+                ?: prescription?.let { "target ${it.repMin}-${it.repMax}" })
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            ) {
+                val allPrescribedDone = prescription != null && workingDone >= prescription.sets
+                if (equipmentChoices.isNotEmpty() && onSelectEquipment != null) EquipmentChips(equipmentChoices, selectedEquipment, onSelectEquipment)
+                SetTimeline(done = workingDone, planned = prescription?.sets)
+                if (prescription != null && !allPrescribedDone) {
                     Text(
-                        text = listOfNotNull(it.summary, it.note).joinToString(separator = "\u000A"),
+                        "Target ${com.lsing.timego.domain.prescriptionLabel(prescription)} reps \u00b7 rest ${prescription.restText}",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                if (allPrescribedDone && prescription != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(PlateGreen)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            "✓ All ${prescription.sets} sets done",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = com.lsing.timego.ui.theme.OnPlateGreen,
+                        )
+                    }
+                }
+                val bestE1rm = extras.bestOneRepMaxByExercise[exerciseId]
+                if (!isBodyweight && bestE1rm != null && shownKg != null && !isWarmup) {
+                    val evalStoredKg = com.lsing.timego.domain.combinedEntryToStored(shownKg, combined)
+                    val evalReps = reps ?: (if (useTarget) suggestion?.reps else null)
+                    val isNewPr = evalReps != null && com.lsing.timego.domain.estimatedOneRepMax(evalStoredKg, evalReps) > bestE1rm + 0.05
+                    val repsNeeded = if (isNewPr) null else com.lsing.timego.domain.repsToBeatOneRepMax(evalStoredKg, bestE1rm)
+                    if (isNewPr || repsNeeded != null) {
+                        LivePrBadge(isNewPr = isNewPr, repsNeeded = repsNeeded)
+                    }
+                }
+                var selectedField by rememberSaveable(exerciseName) { mutableStateOf(EntryField.WEIGHT) }
+                val tileCaption = listOfNotNull(weightCaption, suggestion?.let { "target ${it.reps}" } ?: prescription?.let { "target ${it.repMin}-${it.repMax}" })
+                    .joinToString("  \u00b7  ").ifEmpty { if (suggestion == null && prescription == null) "No history yet, enter your first set" else null }
+                var barWeightKg by rememberSaveable(exerciseName) {
+                    mutableStateOf(com.lsing.timego.domain.defaultBarWeightKg(exerciseName))
+                }
+                val isBarbell = !isBodyweight && !combined && com.lsing.timego.domain.isBarbellExercise(exerciseName)
+                SetEntryTile(
+                    weightUnit = if (isBodyweight) "added kg" else if (combined) "kg (both)" else "kg",
+                    weightText = weightText,
+                    onWeightChange = { weightText = it },
+                    weightPlaceholder = if (isBodyweight) "0" else targetKg?.let(::formatKg) ?: "\u2013",
+                    weightError = weightText.isNotBlank() && (enteredWeight == null || (isBodyweight && totalBodyweightLoad == null)),
+                    repsText = repsText,
+                    onRepsChange = { repsText = it },
+                    repsPlaceholder = suggestion?.reps?.toString() ?: prescription?.repMin?.toString() ?: "\u2013",
+                    placeholderIsTarget = suggestion != null || prescription != null,
+                    repsError = repsText.isNotBlank() && reps == null,
+                    selected = selectedField,
+                    onSelect = { selectedField = it },
+                    caption = tileCaption,
+                    captionColor = if ((deltaKg ?: 0.0) > 0.05) PlateGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                    weightKeyboardActions = rememberAdvanceKeyboardActions(onNext = { repsFocus.requestFocus() }),
+                    repsKeyboardActions = rememberAdvanceKeyboardActions(onDone = { if (canLog) logSet() }),
+                    weightFocus = weightFocus,
+                    repsFocus = repsFocus,
+                )
+                if (isBarbell && shownKg != null) {
+                    val plateLoad = com.lsing.timego.domain.calculateBarbellPlates(shownKg, barWeightKg)
+                    if (plateLoad != null) {
+                        PlateLoadStrip(
+                            load = plateLoad,
+                            onCycleBarWeight = { barWeightKg = com.lsing.timego.domain.nextBarWeightKg(barWeightKg) },
+                        )
+                    }
+                }
+                StepperStrip(
+                    adjusting = if (selectedField == EntryField.WEIGHT) "Adjusting kg" else "Adjusting reps",
+                    step = if (selectedField == EntryField.WEIGHT) "${formatKg(stepKg)} kg" else "1 rep",
+                    onStepClick = if (selectedField == EntryField.WEIGHT) {
+                        { sideModes.setWeightStep(exerciseId, com.lsing.timego.domain.nextWeightStep(handStepKg)) }
+                    } else null,
+                    onMinus = {
+                        if (selectedField == EntryField.WEIGHT) {
+                            val next = ((enteredWeight ?: targetKg ?: 0.0) - stepKg).coerceAtLeast(0.0)
+                            weightText = if (next == 0.0 && isBodyweight) "" else formatKg(next)
+                        } else {
+                            repsText = ((reps ?: suggestion?.reps ?: 1) - 1).coerceAtLeast(1).toString()
+                        }
+                    },
+                    onPlus = {
+                        if (selectedField == EntryField.WEIGHT) weightText = formatKg((enteredWeight ?: targetKg ?: 0.0) + stepKg)
+                        else repsText = ((reps ?: suggestion?.reps ?: 0) + 1).toString()
+                    },
+                    minusDescription = if (selectedField == EntryField.WEIGHT) "Decrease weight by ${formatKg(stepKg)} kilograms" else "Decrease reps by one",
+                    plusDescription = if (selectedField == EntryField.WEIGHT) "Increase weight by ${formatKg(stepKg)} kilograms" else "Increase reps by one",
+                )
+                // Slider mode: the RPE strip is part of the card (it slides in with it). It stays optional.
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = rpeMode == com.lsing.timego.data.RpeEntryMode.SLIDER,
+                    enter = androidx.compose.animation.expandVertically(TimeGoMotion.expandEnter) + androidx.compose.animation.fadeIn(TimeGoMotion.contentEnter),
+                    exit = androidx.compose.animation.shrinkVertically(TimeGoMotion.expandExit) + androidx.compose.animation.fadeOut(TimeGoMotion.contentExit),
+                ) {
+                    RpeSlider(
+                        value = rpe,
+                        defaultValue = (prescription?.rpeLow ?: 8).coerceIn(5, 10),
+                        onValueChange = { rpeText = it.toString() },
+                        onClear = { rpeText = "" },
+                    )
+                }
+                var noteOpen by rememberSaveable(exerciseName) { mutableStateOf(false) }
+                var warmupRampOpen by rememberSaveable(exerciseName) { mutableStateOf(false) }
+                val workingStoredKg = if (!isBodyweight) {
+                    (enteredWeight ?: targetKg)?.let { com.lsing.timego.domain.combinedEntryToStored(it, combined) }
+                } else null
+                val warmupSteps = if (workingStoredKg != null) {
+                    com.lsing.timego.domain.generateWarmupSets(
+                        workingWeightKg = workingStoredKg,
+                        stepKg = handStepKg,
+                        barWeightKg = if (isBarbell) barWeightKg else null,
+                    )
+                } else emptyList()
+                val showNoteField = noteOpen || draftNote.isNotBlank()
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Small), verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+                    FilterChip(
+                        selected = isWarmup,
+                        onClick = { isWarmup = !isWarmup },
+                        label = { Text("Warmup") },
+                    )
+                    if (workingDone == 0 && warmupSteps.isNotEmpty()) {
+                        FilterChip(
+                            selected = warmupRampOpen,
+                            onClick = { warmupRampOpen = !warmupRampOpen },
+                            label = { Text("Warm-up ramp") },
+                        )
+                    }
+                    if (!isBodyweight && (combined || com.lsing.timego.domain.supportsCombinedEntry(exerciseName))) {
+                        FilterChip(
+                            selected = combined,
+                            onClick = { sideModes.toggleCombinedEntry(exerciseId) },
+                            label = { Text("Both dumbbells") },
+                        )
+                    }
+                    if (onToggleSide != null && (nextSide != null || com.lsing.timego.domain.supportsBothSides(exerciseName))) {
+                        FilterChip(
+                            selected = nextSide != null,
+                            onClick = { sideModes.toggleBothSides(exerciseId) },
+                            label = { Text("Left / right") },
+                        )
+                    }
+                    if (nextSide != null && onToggleSide != null) {
+                        FilterChip(
+                            selected = true,
+                            onClick = onToggleSide,
+                            label = { Text("Next: ${com.lsing.timego.domain.Side.label(nextSide)}") },
+                        )
+                    }
+                    if (onDraftNoteChange != null && !showNoteField) {
+                        FilterChip(selected = false, onClick = { noteOpen = true }, label = { Text("Add note") })
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = warmupRampOpen && warmupSteps.isNotEmpty(),
+                    enter = androidx.compose.animation.expandVertically(TimeGoMotion.expandEnter) + androidx.compose.animation.fadeIn(TimeGoMotion.contentEnter),
+                    exit = androidx.compose.animation.shrinkVertically(TimeGoMotion.expandExit) + androidx.compose.animation.fadeOut(TimeGoMotion.contentExit),
+                ) {
+                    WarmupRampTray(
+                        steps = warmupSteps,
+                        loggedWarmups = currentSessionSets.filter { it.isWarmup },
+                        displayKg = ::displayKg,
+                        onLogWarmup = { step ->
+                            onLog(step.weightKg, step.reps, step.reps, true, null, null, TargetProvenance.UNKNOWN)
+                        },
+                    )
+                }
+                asymmetry?.let {
+                    Text(
+                        text = "${it.message}. Start with ${com.lsing.timego.domain.Side.label(it.laggingSide)} first and match the other side.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
+                // The routine's own note for this exercise wins over the built-in program note.
+                val noteLine = routineNote?.takeIf { it.isNotBlank() } ?: prescription?.note
+                if (prescription != null || noteLine != null) {
+                    Text(
+                        text = listOfNotNull(prescription?.detail, noteLine).joinToString(separator = "\u000A"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = Spacing.Small),
+                    )
+                }
+                PrescriptionWhyLink(exerciseName, prescription)
+                if (onDraftNoteChange != null && showNoteField) {
+                    OutlinedTextField(
+                        value = draftNote,
+                        onValueChange = onDraftNoteChange,
+                        label = { Text("Note for the next set") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 val logInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                val workingSetNumber = currentSessionSets.count { !it.isWarmup } + 1
+                val workingSetNumber = workingDone + 1
                 Button(
                     enabled = canLog,
                     shape = MaterialTheme.shapes.small,
+                    colors = ButtonDefaults.buttonColors(
+                        disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                     interactionSource = logInteractionSource,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .padding(top = Spacing.Small)
-                        .tactilePress(logInteractionSource, pressedScale = 0.97f),
+                        .heightIn(min = 56.dp)
+                        .tactilePress(pressedScale = 0.97f),
                     onClick = logSet,
                 ) {
                     Text(
-                        if (isWarmup) "Log warmup set" else "Log set $workingSetNumber",
+                        when {
+                            !canLog -> if (isBodyweight) "Enter reps" else "Enter weight and reps"
+                            isWarmup -> "Log warmup set"
+                            allPrescribedDone -> "Log extra set ($workingSetNumber)"
+                            useTarget && suggestion != null -> "Log set $workingSetNumber \u00b7 ${formatKg(targetKg ?: 0.0)} x ${suggestion.reps}"
+                            else -> "Log set $workingSetNumber"
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     )
@@ -1922,6 +2435,7 @@ private fun CardioLogRow(
     onLog: (durationMinutes: Double, distanceKm: Double?) -> Unit,
     onStartTimer: () -> Unit,
     onCancelTimer: () -> Unit,
+    todaySetCount: Int = 0,
 ) {
     var useTimer by rememberSaveable(exerciseName) { mutableStateOf(false) }
     var durationText by rememberSaveable(exerciseName) { mutableStateOf("") }
@@ -1929,10 +2443,13 @@ private fun CardioLogRow(
     val duration = durationText.toPositiveFiniteDoubleOrNull()
     val distance = distanceText.toPositiveFiniteDoubleOrNull()
     val validDistance = distanceText.isBlank() || distance != null
+    // Real cardio needs a distance (pace and speed come from it); a warm-up like skipping does not.
+    val distanceRequired = category == ExerciseCategory.CARDIO.name
+    val distanceOk = validDistance && (!distanceRequired || distance != null)
     val dismissKeyboardCardio = rememberDismissKeyboard()
     val minutesFocus = remember { FocusRequester() }
     val logCardio: () -> Unit = {
-        if (duration != null && validDistance) {
+        if (duration != null && distanceOk) {
             onLog(duration, distance)
             durationText = ""
             distanceText = ""
@@ -1951,80 +2468,99 @@ private fun CardioLogRow(
                 thickness = 0.5.dp,
                 modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
             )
-            if (duration != null) {
-                val pace = distance?.let { averagePaceMinPerKm(duration, it) }
-                val calories = bodyWeightKg?.let { estimatedCalorieBurn(met, it, duration) }
-                val details = listOfNotNull(
-                    pace?.let { "Pace: ${"%.1f".format(it)} min/km" },
+            var cardioSelected by rememberSaveable(exerciseName) { mutableStateOf(EntryField.WEIGHT) }
+            val kmFocus = remember { FocusRequester() }
+            val cardioDetails = duration?.let { minutes ->
+                val pace = distance?.let { averagePaceMinPerKm(minutes, it) }
+                val calories = bodyWeightKg?.let { estimatedCalorieBurn(met, it, minutes) }
+                listOfNotNull(
+                    pace?.let { "Pace ${"%.1f".format(it)} min/km" },
                     calories?.let { "~${it.toInt()} kcal" },
-                ).joinToString(" -- ")
-                if (details.isNotEmpty()) {
-                    Text(
-                        details,
-                        style = LedgerFigureValue.copy(fontSize = 13.sp),
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.padding(horizontal = Spacing.Medium),
-                    )
-                }
+                ).joinToString("  \u00b7  ").ifEmpty { null }
             }
-            OutlinedTextField(
-                value = distanceText,
-                onValueChange = { distanceText = it },
-                label = { Text("km (optional)") },
-                isError = !validDistance,
-                textStyle = LedgerFigureValue.copy(fontSize = 16.sp),
-                singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                        keyboardActions = rememberAdvanceKeyboardActions(onNext = { minutesFocus.requestFocus() }),
-                shape = MaterialTheme.shapes.small,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = Hairline,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.25f),
-                ),
-                modifier = Modifier.padding(horizontal = Spacing.Medium),
-            )
-            if (!timerVisible) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = durationText,
-                        onValueChange = { durationText = it },
-                        label = { Text("minutes") },
-                        isError = durationText.isNotBlank() && duration == null,
-                        textStyle = LedgerFigureValue.copy(fontSize = 16.sp),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                        keyboardActions = rememberAdvanceKeyboardActions(onDone = logCardio),
-                        shape = MaterialTheme.shapes.small,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Hairline,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.25f),
-                        ),
-                        modifier = Modifier.weight(1f).padding(end = Spacing.Small).focusRequester(minutesFocus),
+            fun fmt(value: Double) = "%.1f".format(value).trimEnd('0').trimEnd('.')
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            ) {
+                SetTimeline(done = todaySetCount, planned = null)
+                if (!timerVisible) {
+                    SetEntryTile(
+                        weightUnit = "minutes",
+                        weightText = durationText,
+                        onWeightChange = { durationText = it },
+                        weightPlaceholder = "\u2013",
+                        weightError = durationText.isNotBlank() && duration == null,
+                        repsText = distanceText,
+                        onRepsChange = { distanceText = it },
+                        repsPlaceholder = "\u2013",
+                        placeholderIsTarget = false,
+                        repsError = !validDistance,
+                        selected = cardioSelected,
+                        onSelect = { cardioSelected = it },
+                        caption = cardioDetails ?: if (distanceRequired) "Add distance to get your pace" else "Distance is optional",
+                        captionColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        weightKeyboardActions = rememberAdvanceKeyboardActions(onNext = { kmFocus.requestFocus() }),
+                        repsKeyboardActions = rememberAdvanceKeyboardActions(onDone = logCardio),
+                        weightFocus = minutesFocus,
+                        repsFocus = kmFocus,
+                        secondUnit = "km",
+                        secondDecimal = true,
+                        separator = "\u00b7",
                     )
+                    StepperStrip(
+                        adjusting = if (cardioSelected == EntryField.WEIGHT) "Adjusting minutes" else "Adjusting km",
+                        step = if (cardioSelected == EntryField.WEIGHT) "1 min" else "0.5 km",
+                        onMinus = {
+                            if (cardioSelected == EntryField.WEIGHT) durationText = fmt(((duration ?: 0.0) - 1.0).coerceAtLeast(0.0)).let { if (it == "0") "" else it }
+                            else distanceText = fmt(((distance ?: 0.0) - 0.5).coerceAtLeast(0.0)).let { if (it == "0") "" else it }
+                        },
+                        onPlus = {
+                            if (cardioSelected == EntryField.WEIGHT) durationText = fmt((duration ?: 0.0) + 1.0)
+                            else distanceText = fmt((distance ?: 0.0) + 0.5)
+                        },
+                        minusDescription = if (cardioSelected == EntryField.WEIGHT) "Decrease minutes by one" else "Decrease distance by half a kilometre",
+                        plusDescription = if (cardioSelected == EntryField.WEIGHT) "Increase minutes by one" else "Increase distance by half a kilometre",
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+                        FilterChip(selected = false, onClick = { useTimer = true }, label = { Text("Use timer") })
+                    }
                     val cardioLogInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Button(
-                        enabled = duration != null && validDistance,
+                        enabled = duration != null && distanceOk,
                         shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         interactionSource = cardioLogInteractionSource,
-                        modifier = Modifier.tactilePress(cardioLogInteractionSource, pressedScale = 0.94f),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).tactilePress(pressedScale = 0.97f),
                         onClick = logCardio,
                     ) {
-                        Text("Log", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text(
+                            when {
+                                duration == null -> "Enter minutes"
+                                !distanceOk -> if (validDistance) "Enter distance" else "Check distance"
+                                else -> "Log set ${todaySetCount + 1} \u00b7 ${fmt(duration)} min${distance?.let { " \u00b7 ${fmt(it)} km" } ?: ""}"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        )
                     }
-                }
-                OutlinedButton(
-                    onClick = { useTimer = true },
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.padding(horizontal = Spacing.Medium).padding(bottom = Spacing.Small),
-                ) { Text("Use timer") }
-            } else {
+                } else {
+                    SingleEntryTile(
+                        unit = if (distanceRequired) "km" else "km (optional)",
+                        text = distanceText,
+                        onTextChange = { distanceText = it },
+                        placeholder = "\\u2013",
+                        placeholderIsTarget = false,
+                        caption = null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        keyboardActions = rememberAdvanceKeyboardActions(onDone = {}),
+                        focusRequester = kmFocus,
+                        isError = !validDistance,
+                        filterInput = ::filterDecimal,
+                    )
                 TimerControls(
                     timerKey = exerciseId,
                     activeTimerKey = activeTimer?.exerciseId,
@@ -2046,6 +2582,7 @@ private fun CardioLogRow(
                         distanceText = ""
                     },
                 )
+                }
             }
         }
     }
@@ -2073,6 +2610,7 @@ private fun HoldLogRow(
     onLog: (durationSeconds: Int, targetDurationSeconds: Int, isWarmup: Boolean, targetProvenance: TargetProvenance) -> Unit,
     onStartTimer: () -> Unit,
     onCancelTimer: () -> Unit,
+    todaySetCount: Int = 0,
 ) {
     val sideModes = LocalSideModes.current
     val bothSides = exerciseId in sideModes.bothSidesIds
@@ -2107,7 +2645,7 @@ private fun HoldLogRow(
             if (suggestion != null) {
                 Text(
                     suggestion.note,
-                    style = LedgerFigureValue.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.padding(horizontal = Spacing.Medium),
                 )
@@ -2116,11 +2654,40 @@ private fun HoldLogRow(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = Spacing.Medium),
             ) {
-                Checkbox(checked = isWarmup, onCheckedChange = { isWarmup = it })
-                Text("Warmup set", style = MaterialTheme.typography.bodySmall)
+                FilterChip(selected = isWarmup, onClick = { isWarmup = !isWarmup }, label = { Text("Warmup") })
+                val holdExtras = LocalLogExtras.current
+                val onHoldModifierChange = holdExtras.onHoldModifierChange
+                if (onHoldModifierChange != null) {
+                    val currentModifier = holdExtras.holdModifiers[exerciseId]
+                    var modifierMenuOpen by remember { mutableStateOf(false) }
+                    Spacer(modifier = Modifier.width(Spacing.Small))
+                    Box {
+                        FilterChip(
+                            selected = currentModifier != null,
+                            onClick = { modifierMenuOpen = true },
+                            label = { Text(currentModifier?.label ?: "+ Modifier") },
+                        )
+                        DropdownMenu(expanded = modifierMenuOpen, onDismissRequest = { modifierMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("None (clean hold)") },
+                                onClick = { onHoldModifierChange(exerciseId, null); modifierMenuOpen = false },
+                            )
+                            com.lsing.timego.domain.LEVERAGE_MODIFIER_PRESETS.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.label) },
+                                    onClick = { onHoldModifierChange(exerciseId, preset); modifierMenuOpen = false },
+                                )
+                            }
+                        }
+                    }
+                }
                 if (bothSides || com.lsing.timego.domain.supportsBothSides(exerciseName)) {
-                    Checkbox(checked = bothSides, onCheckedChange = { sideModes.toggleBothSides(exerciseId); sideIndex = 0 })
-                    Text("Both sides", style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.width(Spacing.Small))
+                    FilterChip(
+                        selected = bothSides,
+                        onClick = { sideModes.toggleBothSides(exerciseId); sideIndex = 0 },
+                        label = { Text("Both sides") },
+                    )
                 }
             }
             if (bothSides && timerVisible) {
@@ -2132,51 +2699,70 @@ private fun HoldLogRow(
                 )
             }
             if (!timerVisible) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val manualDuration = manualDurationText.toPositiveIntOrNull()
-                    val dismissKeyboardHold = rememberDismissKeyboard()
-                    val logHold: () -> Unit = {
-                        if (manualDuration != null) {
-                            onLog(manualDuration, suggestion?.targetDurationSeconds ?: manualDuration, isWarmup, targetProvenanceFor(suggestion != null))
-                            manualDurationText = ""
-                            isWarmup = false
-                            dismissKeyboardHold()
-                        }
+                val manualDuration = manualDurationText.toPositiveIntOrNull()
+                val dismissKeyboardHold = rememberDismissKeyboard()
+                val holdTarget = suggestion?.targetDurationSeconds
+                val useHoldTarget = holdTarget != null && manualDurationText.isBlank()
+                val canLogHold = useHoldTarget || manualDuration != null
+                val holdFocus = remember { FocusRequester() }
+                val logHold: () -> Unit = {
+                    val seconds = if (useHoldTarget) holdTarget else manualDuration
+                    if (seconds != null) {
+                        onLog(seconds, holdTarget ?: seconds, isWarmup, targetProvenanceFor(suggestion != null))
+                        manualDurationText = ""
+                        isWarmup = false
+                        dismissKeyboardHold()
                     }
-                    OutlinedTextField(
-                        value = manualDurationText,
-                        onValueChange = { manualDurationText = it },
-                        label = { Text("seconds") },
-                        isError = manualDurationText.isNotBlank() && manualDuration == null,
-                        textStyle = LedgerFigureValue.copy(fontSize = 16.sp),
-                        singleLine = true,
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                ) {
+                    SetTimeline(done = todaySetCount, planned = null)
+                    SingleEntryTile(
+                        unit = "seconds",
+                        text = manualDurationText,
+                        onTextChange = { manualDurationText = it },
+                        placeholder = holdTarget?.toString() ?: "\u2013",
+                        placeholderIsTarget = holdTarget != null,
+                        caption = holdTarget?.let { "target ${it}s" } ?: "No history yet, enter your first hold",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = rememberAdvanceKeyboardActions(onDone = logHold),
-                        shape = MaterialTheme.shapes.small,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Hairline,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.25f),
-                        ),
-                        modifier = Modifier.weight(1f).padding(end = Spacing.Small),
+                        focusRequester = holdFocus,
+                        isError = manualDurationText.isNotBlank() && manualDuration == null,
+                        filterInput = { filterWholeNumber(it) },
                     )
+                    StepperStrip(
+                        adjusting = "Adjusting seconds",
+                        step = "5 s",
+                        onMinus = { manualDurationText = ((manualDuration ?: holdTarget ?: 0) - 5).coerceAtLeast(5).toString() },
+                        onPlus = { manualDurationText = ((manualDuration ?: holdTarget ?: 0) + 5).toString() },
+                        minusDescription = "Decrease by five seconds",
+                        plusDescription = "Increase by five seconds",
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+                        FilterChip(selected = false, onClick = { useTimer = true }, label = { Text("Use timer instead") })
+                    }
                     val holdLogInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Button(
-                        enabled = manualDuration != null,
+                        enabled = canLogHold,
                         shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         interactionSource = holdLogInteractionSource,
-                        modifier = Modifier.tactilePress(holdLogInteractionSource, pressedScale = 0.94f),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).tactilePress(pressedScale = 0.97f),
                         onClick = logHold,
-                    ) { Text("Log set", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+                    ) {
+                        val seconds = if (useHoldTarget) holdTarget else manualDuration
+                        Text(
+                            if (seconds != null) "Log set ${todaySetCount + 1} \u00b7 ${seconds}s" else "Enter seconds",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        )
+                    }
                 }
-                TextButton(
-                    onClick = { useTimer = true },
-                    modifier = Modifier.padding(horizontal = Spacing.Medium),
-                ) { Text("Use timer instead") }
             } else {
                 TimerControls(
                     timerKey = exerciseId,

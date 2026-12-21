@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lsing.timego.data.BackupManager
+import com.lsing.timego.data.backupMessage
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.MuscleGroup
 import com.lsing.timego.data.RestoreSummary
@@ -18,7 +19,9 @@ import com.lsing.timego.domain.exercisesRankedByFrequency
 import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
 import com.lsing.timego.domain.rankUntrainedMuscleGroups
 import com.lsing.timego.domain.untrainedMuscleGroups
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,12 +29,15 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /** One closed past session, for the Routines page's deletable session-history list. Deliberately
  *  excludes the active session (endEpochMillis == null) -- see [WorkoutRepository.deleteSession]'s
  *  doc comment for why deleting an in-progress session isn't a supported case. */
+@androidx.compose.runtime.Immutable
 data class SessionHistoryEntry(val id: Long, val date: LocalDate, val setCount: Int)
 
 /** Outcome of the last export/restore action, shown once as a dialog then cleared. [message] is
@@ -51,6 +57,10 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     private val _routineExercisesById = MutableStateFlow<Map<Long, List<Exercise>>>(emptyMap())
     val routineExercisesById: StateFlow<Map<Long, List<Exercise>>> = _routineExercisesById.asStateFlow()
 
+    /** routineId to (exerciseId to note) for routine exercises that have a note. */
+    private val _routineNotesById = MutableStateFlow<Map<Long, Map<Long, String>>>(emptyMap())
+    val routineNotesById: StateFlow<Map<Long, Map<Long, String>>> = _routineNotesById.asStateFlow()
+
     private val _exercises = MutableStateFlow<List<Exercise>>(emptyList())
     val exercises: StateFlow<List<Exercise>> = _exercises.asStateFlow()
 
@@ -60,8 +70,13 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     private val _themeMode = MutableStateFlow(com.lsing.timego.data.ThemeMode.DARK)
     val themeMode: StateFlow<com.lsing.timego.data.ThemeMode> = _themeMode.asStateFlow()
 
+    private val _readinessTapEnabled = MutableStateFlow(false)
+    val readinessTapEnabled: StateFlow<Boolean> = _readinessTapEnabled.asStateFlow()
     private val _restAdaptive = MutableStateFlow(true)
     val restAdaptive: StateFlow<Boolean> = _restAdaptive.asStateFlow()
+
+    private val _rpeEntryMode = MutableStateFlow(com.lsing.timego.data.RpeEntryMode.AFTER_SET)
+    val rpeEntryMode: StateFlow<com.lsing.timego.data.RpeEntryMode> = _rpeEntryMode.asStateFlow()
 
     private val _restTimerSeconds = MutableStateFlow(SettingsRepository.DEFAULT_REST_TIMER_SECONDS)
     val restTimerSeconds: StateFlow<Int> = _restTimerSeconds.asStateFlow()
@@ -102,26 +117,31 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
                                 repository.setLogs,
                                 repository.sessions,
                             ) { routines, routineExercises, exercises, setLogs, sessions ->
-                                val exercisesById = exercises.associateBy { it.id }
-                                val routineLinksById = routineExercises.groupBy { it.routineId }
+                                withContext(Dispatchers.Default) {
+                                    val exercisesById = exercises.associateBy { it.id }
+                                    val routineLinksById = routineExercises.groupBy { it.routineId }
 
-                                _routines.value = routines
-                                _routineExercisesById.value = routines.associate { routine ->
-                                    routine.id to routineLinksById[routine.id].orEmpty()
-                                        .mapNotNull { exercisesById[it.exerciseId] }
+                                    _routines.value = routines
+                                    _routineNotesById.value = routineExercises.filter { !it.note.isNullOrBlank() }
+                                        .groupBy { it.routineId }
+                                        .mapValues { (_, links) -> links.associate { it.exerciseId to it.note!! } }
+                                    _routineExercisesById.value = routines.associate { routine ->
+                                        routine.id to routineLinksById[routine.id].orEmpty()
+                                            .mapNotNull { exercisesById[it.exerciseId] }
+                                    }
+                                    _exercises.value = exercisesRankedByFrequency(
+                                        exercises,
+                                        exerciseUsageFrequency(setLogs, exercisesById),
+                                    )
+                                    refreshUntrainedGroups(exercisesById, setLogs, sessions)
+
+                                    val countsBySession = setLogs.groupingBy { it.sessionId }.eachCount()
+                                    _sessionHistory.value = sessions
+                                        .filter { it.endEpochMillis != null }
+                                        .sortedByDescending { it.endEpochMillis }
+                                        .map { SessionHistoryEntry(it.id, it.date, countsBySession[it.id] ?: 0) }
+                                    _isHydrated.value = true
                                 }
-                                _exercises.value = exercisesRankedByFrequency(
-                                    exercises,
-                                    exerciseUsageFrequency(setLogs, exercisesById),
-                                )
-                                refreshUntrainedGroups(exercisesById, setLogs, sessions)
-
-                                val countsBySession = setLogs.groupingBy { it.sessionId }.eachCount()
-                                _sessionHistory.value = sessions
-                                    .filter { it.endEpochMillis != null }
-                                    .sortedByDescending { it.endEpochMillis }
-                                    .map { SessionHistoryEntry(it.id, it.date, countsBySession[it.id] ?: 0) }
-                                _isHydrated.value = true
                             }.collect {}
                         }
                         launch {
@@ -134,7 +154,13 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
                             settingsRepository.restAdaptive.collect { _restAdaptive.value = it }
                         }
                         launch {
+                            settingsRepository.readinessTapEnabled.collect { _readinessTapEnabled.value = it }
+                        }
+                        launch {
                             settingsRepository.themeMode.collect { _themeMode.value = it }
+                        }
+                        launch {
+                            settingsRepository.rpeEntryMode.collect { _rpeEntryMode.value = it }
                         }
                         launch {
                             settingsRepository.trainingLean.collect { _trainingLean.value = it }
@@ -148,8 +174,83 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settingsRepository.setThemeMode(mode) }
     }
 
+    fun setRpeEntryMode(mode: com.lsing.timego.data.RpeEntryMode) {
+        viewModelScope.launch { settingsRepository.setRpeEntryMode(mode) }
+    }
+
+    fun setReadinessTapEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setReadinessTapEnabled(enabled) }
+    }
+
     fun setRestAdaptive(adaptive: Boolean) {
         viewModelScope.launch { settingsRepository.setRestAdaptive(adaptive) }
+    }
+
+    val activeProgramId: StateFlow<String?> = settingsRepository.activeProgramId
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+
+    val blockStartEpochDay: StateFlow<Long?> = settingsRepository.blockStartEpochDay
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+    val blockLengthWeeks: StateFlow<Int> = settingsRepository.blockLengthWeeks
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, SettingsRepository.DEFAULT_BLOCK_WEEKS)
+
+    fun startNewBlock() {
+        viewModelScope.launch {
+            settingsRepository.startNewBlock(java.time.LocalDate.now().toEpochDay())
+            com.lsing.timego.data.BlockRotation.reschedule(getApplication())
+        }
+    }
+
+    fun setBlockLengthWeeks(weeks: Int) {
+        viewModelScope.launch {
+            settingsRepository.setBlockLengthWeeks(weeks)
+            com.lsing.timego.data.BlockRotation.reschedule(getApplication())
+        }
+    }
+
+    val lastRotation: StateFlow<List<com.lsing.timego.domain.RotationSwap>> = settingsRepository.lastRotation
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
+
+    val prescriptionSources: StateFlow<List<com.lsing.timego.domain.PrescriptionSource>> = settingsRepository.prescriptionSources
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
+
+    /** After permanent swaps in [routineId] (replaced id to new id), the new exercises keep the replaced ones' sets and reps. */
+    fun carryPrescriptions(routineId: Long, swaps: List<Pair<Long, Long>>) {
+        if (swaps.isEmpty()) return
+        viewModelScope.launch {
+            val names = exercises.value.associate { it.id to it.name }
+            val sources = swaps.fold(settingsRepository.prescriptionSources.first()) { acc, (fromId, toId) ->
+                com.lsing.timego.domain.carrySource(
+                    existing = acc,
+                    routineId = routineId,
+                    fromId = fromId,
+                    fromName = names[fromId].orEmpty(),
+                    toId = toId,
+                    hasPrescription = { it in com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS },
+                    toName = names[toId],
+                )
+            }
+            settingsRepository.savePrescriptionSources(sources)
+        }
+    }
+
+    /** Applies a reviewed rotation in one go and remembers it so it can be undone. */
+    fun applyRotation(swaps: List<com.lsing.timego.domain.RotationSwap>) {
+        if (swaps.isEmpty()) return
+        viewModelScope.launch {
+            swaps.forEach { repository.replaceRoutineExercise(it.routineId, it.fromId, it.toId) }
+            swaps.groupBy { it.routineId }.forEach { (routineId, group) -> carryPrescriptions(routineId, group.map { it.fromId to it.toId }) }
+            settingsRepository.saveLastRotation(swaps)
+        }
+    }
+
+    /** Puts the previous accessories back and forgets the record. */
+    fun restoreLastRotation() {
+        viewModelScope.launch {
+            lastRotation.value.forEach { swap -> swap.reversed().let { repository.replaceRoutineExercise(it.routineId, it.fromId, it.toId) } }
+            lastRotation.value.groupBy { it.routineId }.forEach { (routineId, group) -> carryPrescriptions(routineId, group.map { it.toId to it.fromId }) }
+            settingsRepository.saveLastRotation(emptyList())
+        }
     }
 
     fun setRestTimerSeconds(seconds: Int) {
@@ -177,12 +278,12 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         _untrainedGroups.value = rankUntrainedMuscleGroups(staleGroups, lastTrained, today)
     }
 
-    fun createRoutine(name: String, exerciseIds: List<Long>, daysOfWeek: List<String>) {
-        viewModelScope.launch { repository.createRoutine(name, exerciseIds, daysOfWeek) }
+    fun createRoutine(name: String, exerciseIds: List<Long>, daysOfWeek: List<String>, notes: Map<Long, String> = emptyMap()) {
+        viewModelScope.launch { repository.createRoutine(name, exerciseIds, daysOfWeek, notes) }
     }
 
-    fun updateRoutine(routineId: Long, name: String, exerciseIds: List<Long>, daysOfWeek: List<String>) {
-        viewModelScope.launch { repository.updateRoutine(routineId, name, exerciseIds, daysOfWeek) }
+    fun updateRoutine(routineId: Long, name: String, exerciseIds: List<Long>, daysOfWeek: List<String>, notes: Map<Long, String>? = null) {
+        viewModelScope.launch { repository.updateRoutine(routineId, name, exerciseIds, daysOfWeek, notes) }
     }
 
     fun resetSeededRoutine(routineId: Long) {
@@ -201,7 +302,7 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             backupManager.export(destination).fold(
                 onSuccess = { _backupResult.value = BackupResult("Backup saved.", isError = false) },
-                onFailure = { e -> _backupResult.value = BackupResult("Export failed: ${e.message}", isError = true) },
+                onFailure = { e -> _backupResult.value = BackupResult(e.backupMessage("Backup could not be saved. Check the location and try again."), isError = true) },
             )
         }
     }
@@ -210,7 +311,7 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             backupManager.restore(source).fold(
                 onSuccess = { summary -> _backupResult.value = BackupResult(summary.toMessage(), isError = false) },
-                onFailure = { e -> _backupResult.value = BackupResult("Restore failed: ${e.message}", isError = true) },
+                onFailure = { e -> _backupResult.value = BackupResult(e.backupMessage("That file could not be restored. Pick a backup made by TimeGo."), isError = true) },
             )
         }
     }

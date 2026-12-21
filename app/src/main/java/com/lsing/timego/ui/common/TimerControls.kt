@@ -1,5 +1,6 @@
 package com.lsing.timego.ui.common
 
+import com.lsing.timego.ui.theme.EyebrowStyle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,13 +31,6 @@ import com.lsing.timego.ui.theme.LedgerFigureValue
 import com.lsing.timego.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.EaseInOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -44,13 +38,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,16 +110,6 @@ fun TimerControls(
         is HoldTimerPhase.Running -> TimerControlsState.RUNNING
     }
     val isActive = controlsState != TimerControlsState.IDLE
-    val infiniteTransition = rememberInfiniteTransition(label = "timerPulse")
-    val beaconAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = EaseInOut),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "beaconAlpha",
-    )
 
     Surface(
         shape = MaterialTheme.shapes.small,
@@ -179,21 +161,10 @@ fun TimerControls(
                     TimerControlsState.COUNTDOWN -> {
                         val countdownPhase = (phase as? HoldTimerPhase.CountingDown)
                             ?: (lastRenderedPhase as? HoldTimerPhase.CountingDown)
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(PlateGreen.copy(alpha = beaconAlpha)),
-                        )
-                        Spacer(modifier = Modifier.width(Spacing.Small))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "GET READY",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    letterSpacing = 1.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
+                                style = EyebrowStyle,
                                 color = PlateGreen.copy(alpha = 0.75f),
                             )
                             Text(
@@ -213,21 +184,10 @@ fun TimerControls(
                     TimerControlsState.RUNNING -> {
                         val runningPhase = (phase as? HoldTimerPhase.Running)
                             ?: (lastRenderedPhase as? HoldTimerPhase.Running)
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(PlateGreen.copy(alpha = beaconAlpha)),
-                        )
-                        Spacer(modifier = Modifier.width(Spacing.Small))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "HOLDING",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    letterSpacing = 1.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
+                                style = EyebrowStyle,
                                 color = PlateGreen.copy(alpha = 0.75f),
                             )
                             Text(
@@ -252,7 +212,7 @@ fun TimerControls(
                                 onCancel()
                             },
                         ) {
-                            Text("Stop & Log", fontWeight = FontWeight.Bold)
+                            Text("Stop and log", fontWeight = FontWeight.Bold)
                         }
                     }
                 }

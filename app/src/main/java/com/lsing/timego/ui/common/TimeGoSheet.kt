@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +57,7 @@ fun TimeGoBottomSheet(
         containerColor = LocalTimeGoPalette.current.raised,
         contentColor = MaterialTheme.colorScheme.onSurface,
         scrimColor = LocalTimeGoPalette.current.scrim,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = com.lsing.timego.ui.theme.G2RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outlineVariant) },
     ) {
         BlurBehindWindow()

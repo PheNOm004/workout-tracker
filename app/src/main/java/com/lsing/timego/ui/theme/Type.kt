@@ -106,11 +106,11 @@ val LedgerFigureEmphasis = TextStyle(
 
 /** Uppercase tracked section label; callers supply the uppercase copy. */
 val EyebrowStyle = TextStyle(
-    fontFamily = ManropeFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 11.sp,
-    lineHeight = 14.sp,
-    letterSpacing = 1.4.sp,
+    fontFamily = LedgerMonoFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 12.sp,
+    lineHeight = 16.sp,
+    letterSpacing = 0.7.sp,
 )
 
 /** Reserved for one flagship logged value per screen. */

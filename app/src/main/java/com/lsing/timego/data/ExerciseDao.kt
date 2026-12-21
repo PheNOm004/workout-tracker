@@ -21,6 +21,12 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercises WHERE id = :id")
     suspend fun getById(id: Long): Exercise?
 
+    @Query("SELECT * FROM exercises WHERE catalogueKey = :key LIMIT 1")
+    suspend fun findByCatalogueKey(key: String): Exercise?
+
+    @Query("SELECT * FROM exercises WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
+    suspend fun findByName(name: String): Exercise?
+
     /** Read once inside the hidden shadow snapshot transaction; never a live Flow. */
     @Query("SELECT * FROM exercises ORDER BY id")
     suspend fun allForShadowSnapshot(): List<Exercise>
@@ -30,4 +36,7 @@ interface ExerciseDao {
 
     @Update
     suspend fun updateAll(exercises: List<Exercise>)
+
+    @Query("DELETE FROM exercises WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

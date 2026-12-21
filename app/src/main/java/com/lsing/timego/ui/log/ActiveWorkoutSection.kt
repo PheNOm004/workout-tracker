@@ -226,19 +226,19 @@ private fun CompletedSetBadge(
                 if (set.isWarmup) MaterialTheme.colorScheme.surfaceVariant
                 else MaterialTheme.colorScheme.surfaceContainerHigh,
             )
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(16.dp)
+                .size(18.dp)
                 .clip(CircleShape)
                 .background(if (set.isWarmup) MaterialTheme.colorScheme.outline else PlateGreen),
         ) {
             if (set.isWarmup) {
                 Text(
                     "W",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     color = MaterialTheme.colorScheme.surface,
                 )
             } else {

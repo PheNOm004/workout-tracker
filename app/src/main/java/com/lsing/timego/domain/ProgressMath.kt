@@ -8,8 +8,38 @@ import com.lsing.timego.data.WorkoutSession
 import java.time.LocalDate
 
 /** Epley formula -- standard estimated-1RM approximation, good enough for a trend line without
- *  needing a real max-effort test every session. */
-fun estimatedOneRepMax(weightKg: Double, reps: Int): Double = weightKg * (1 + reps / 30.0)
+ *  needing a real max-effort test every session. Returns 0 for non-positive inputs and exact weight for 1 rep. */
+fun estimatedOneRepMax(weightKg: Double, reps: Int): Double = when {
+    weightKg <= 0.0 || reps <= 0 -> 0.0
+    reps == 1 -> weightKg
+    else -> weightKg * (1 + reps / 30.0)
+}
+
+/** RPE-adjusted estimated 1RM: adds reps in reserve (10 - RPE) when RPE is 5..10 so controlled
+ *  sub-maximal sets are scored fairly against all-out sets. */
+fun rpeAdjustedOneRepMax(weightKg: Double, reps: Int, rpe: Int?): Double {
+    if (weightKg <= 0.0 || reps <= 0) return 0.0
+    val rir = if (rpe != null && rpe in 5..10) 10 - rpe else 0
+    return estimatedOneRepMax(weightKg, reps + rir)
+}
+
+/** Smallest rep count in 1..[maxReps] at [weightKg] that beats [bestOneRepMaxKg], or null if none. */
+fun repsToBeatOneRepMax(weightKg: Double, bestOneRepMaxKg: Double, maxReps: Int = 30): Int? {
+    if (!weightKg.isFinite() || !bestOneRepMaxKg.isFinite() || weightKg <= 0.0 || bestOneRepMaxKg <= 0.0) return null
+    return (1..maxReps).firstOrNull { r -> estimatedOneRepMax(weightKg, r) > bestOneRepMaxKg + 0.05 }
+}
+
+/** Best estimated 1RM among [history] (one exercise's sets) logged in the [windowDays] before
+ *  [beforeEpochMillis], or null if none qualify. Excludes the set being evaluated by construction
+ *  (strictly earlier), so a PR set is measured against what it beat instead of pinning at 100%.
+ *  Skips warm-ups, zero-weight sentinels (holds, cardio, bodyweight-only) and reps above 12, where
+ *  Epley drifts. */
+fun referenceOneRepMax(history: List<SetLog>, beforeEpochMillis: Long, windowDays: Int = 90): Double? {
+    val since = beforeEpochMillis - windowDays * 86_400_000L
+    return history
+        .filter { !it.isWarmup && it.weightKg > 0.0 && it.reps in 1..12 && it.loggedAtEpochMillis in since until beforeEpochMillis }
+        .maxOfOrNull { estimatedOneRepMax(it.weightKg, it.reps) }
+}
 
 /** Drives the Progress screen's Muscle Distribution + stat-tile timeframe selector. LIFETIME was
  *  removed (2026-08-26) along with the bar/radar Muscle Balance charts it was mainly useful for;
@@ -78,7 +108,7 @@ fun personalRecords(
     exercisesById: Map<Long, Exercise>,
 ): List<PersonalRecord> {
     val weightRepsRecords = history
-        .filter { log -> exercisesById[log.exerciseId]?.loggingType == LoggingType.WEIGHT_REPS.name }
+        .filter { log -> !log.isWarmup && exercisesById[log.exerciseId]?.loggingType == LoggingType.WEIGHT_REPS.name }
         .groupBy { it.exerciseId }
         .mapNotNull { (exerciseId, sets) ->
             val bestSet = sets.maxBy { estimatedOneRepMax(it.weightKg, it.reps) }
@@ -87,7 +117,7 @@ fun personalRecords(
             }
         }
     val holdRecords = history
-        .filter { log -> exercisesById[log.exerciseId]?.loggingType == LoggingType.HOLD.name }
+        .filter { log -> !log.isWarmup && exercisesById[log.exerciseId]?.loggingType == LoggingType.HOLD.name && isCleanSet(log) }
         .groupBy { it.exerciseId }
         .flatMap { (exerciseId, sets) ->
             val longest = sets.maxBy { it.holdSeconds ?: 0 }
@@ -152,10 +182,17 @@ fun exerciseProgressCurve(
     val bestByDate = mutableMapOf<LocalDate, Double>()
     for (log in history) {
         if (log.isWarmup) continue
+        // An assisted hold is easier than the real thing, so it stays off the main curve (see assistedHoldBests).
+        if (isHold && !isCleanSet(log)) continue
         val date = sessionDateById[log.sessionId] ?: continue
         val value = when {
             isHold -> log.holdSeconds?.toDouble()
-            isWeighted -> estimatedOneRepMax(log.addedWeightKg ?: 0.0, log.reps).takeIf { log.reps > 0 }
+            isWeighted -> if (log.reps > 0) {
+                val added = log.addedWeightKg ?: 0.0
+                val bw = (log.weightKg - added).coerceAtLeast(0.0)
+                if (bw > 0.0) (estimatedOneRepMax(log.weightKg, log.reps) - bw).coerceAtLeast(0.0)
+                else estimatedOneRepMax(added, log.reps)
+            } else null
             isCalisthenics -> log.reps.takeIf { it > 0 }?.toDouble()
             else -> estimatedOneRepMax(log.weightKg, log.reps).takeIf { log.reps > 0 }
         } ?: continue

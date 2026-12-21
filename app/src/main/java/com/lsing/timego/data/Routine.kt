@@ -1,5 +1,6 @@
 package com.lsing.timego.data
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -9,6 +10,7 @@ import androidx.room.PrimaryKey
  *
  *  Deliberately NOT annotated with @ColumnInfo(defaultValue=...) -- see Exercise.category's
  *  comment; same real-device-confirmed Room limitation applies here. */
+@Immutable
 @Entity(tableName = "routines")
 data class Routine(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

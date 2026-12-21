@@ -261,14 +261,20 @@ fun recommendSynergisticMuscleGroups(
         primary == MuscleGroup.LOWER_BACK.name ||
         primary == MuscleGroup.TRAPS.name
     val secondary = if (isBackPrimary) {
-        // For Back: prioritize Biceps and Posterior Chain (Hamstrings/Glutes) over delts/chest
+        // For Back: prioritize recovered Biceps and Posterior Chain (Hamstrings/Glutes) over delts/chest
         val preferredBackPartners = listOf(
             MuscleGroup.BICEPS.name,
             MuscleGroup.HAMSTRINGS.name,
             MuscleGroup.GLUTES.name,
             MuscleGroup.FOREARMS.name,
         )
-        preferredBackPartners.firstOrNull { it in rankedPartners }
+        val isRecovered: (String) -> Boolean = { group ->
+            val last = lastWorkedByGroup[group]
+            last == null || ChronoUnit.DAYS.between(last, today) >= MIN_RECOVERY_DAYS
+        }
+        preferredBackPartners.firstOrNull { it in rankedPartners && isRecovered(it) }
+            ?: rankedPartners.firstOrNull { isRecovered(it) }
+            ?: preferredBackPartners.firstOrNull { it in rankedPartners }
             ?: rankedPartners.firstOrNull()
     } else {
         rankedPartners.firstOrNull()

@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -102,11 +103,15 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
     val selectedMuscleGroup by viewModel.selectedMuscleGroup.collectAsStateWithLifecycle()
     val strengthCurve by viewModel.strengthCurve.collectAsStateWithLifecycle()
     val strengthCurveUnit by viewModel.strengthCurveUnit.collectAsStateWithLifecycle()
+    val assistedHoldBests by viewModel.assistedHoldBests.collectAsStateWithLifecycle()
     val bodyMetrics by viewModel.bodyMetrics.collectAsStateWithLifecycle()
     val weightCurve by viewModel.weightCurve.collectAsStateWithLifecycle()
     val currentBmi by viewModel.currentBmi.collectAsStateWithLifecycle()
     val muscleDistribution by viewModel.muscleDistribution.collectAsStateWithLifecycle()
     val muscleSetSummaries by viewModel.muscleSetSummaries.collectAsStateWithLifecycle()
+    val effectiveRepsHeat by viewModel.muscleDistributionEffectiveReps.collectAsStateWithLifecycle()
+    val estimatedEffortShare by viewModel.estimatedEffortShare.collectAsStateWithLifecycle()
+    var showEffectiveReps by rememberSaveable { mutableStateOf(false) }
     val trainingStats by viewModel.trainingStats.collectAsStateWithLifecycle()
     val timeframe by viewModel.timeframe.collectAsStateWithLifecycle()
 
@@ -251,12 +256,16 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                         )
                     }
                 }
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall)) {
+                    FilterChip(selected = !showEffectiveReps, onClick = { showEffectiveReps = false }, label = { Text("Sets") })
+                    FilterChip(selected = showEffectiveReps, onClick = { showEffectiveReps = true }, label = { Text("Effective reps (estimate)") })
+                }
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall),
                 ) {
                     Column(modifier = Modifier.padding(Spacing.Small)) {
                         MuscleBodyDiagram(
-                            intensities = muscleDistribution,
+                            intensities = if (showEffectiveReps) effectiveRepsHeat else muscleDistribution,
                             setSummaries = muscleSetSummaries,
                             periodLabel = timeframeLabel(timeframe),
                             modifier = Modifier
@@ -265,6 +274,15 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
                         )
                     }
+                }
+                if (showEffectiveReps) {
+                    Text(
+                        text = "Effective reps count only reps within five of failure. An estimate, not a measurement." +
+                            if (estimatedEffortShare > 0.30) " Includes estimated effort for sets without RPE." else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = Spacing.Small),
+                    )
                 }
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val tapToBreakdown = Modifier.clickable { showPeriodBreakdown = true }
@@ -285,9 +303,20 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
             }
 
             // UNIFIED EXERCISE PERFORMANCE (PRs + Strength Progression Curve)
+            if (records.isNotEmpty()) {
+                item {
+                    SectionHeader("Personal Records", topPadding = Spacing.Small)
+                    val namesById = remember(exercises) { exercises.associateBy { it.id } }
+                    val overview = remember(records, timeframe) {
+                        com.lsing.timego.domain.recordsOverview(records, timeframe.sinceDate(java.time.LocalDate.now()))
+                    }
+                    RecordsCard(overview, namesById)
+                }
+            }
+
             item {
                 SectionHeader("Exercise Performance", topPadding = Spacing.Small)
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     FilterChip(
                         selected = curveMode == CurveMode.EXERCISE,
                         onClick = { selectedExerciseId?.let { viewModel.selectExercise(it) } },
@@ -419,6 +448,15 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                                                     label = "exerciseStrengthCurveContent",
                                                     unit = strengthCurveUnit,
                                                 )
+                                                if (strengthCurveUnit == "s" && assistedHoldBests.isNotEmpty()) {
+                                                    Text(
+                                                        "Assisted holds (not on the curve or in records): " +
+                                                            assistedHoldBests.joinToString(", ") { "${it.seconds} s with ${it.label.lowercase()}" },
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(top = Spacing.ExtraSmall),
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -621,7 +659,6 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateContentSize(animationSpec = TimeGoMotion.expandEnter)
                             .combinedClickable(
                                 onClick = {},
                                 onLongClickLabel = "Delete entry",
@@ -632,7 +669,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "${metric.date}",
+                            metric.date.format(METRIC_DATE_FORMATTER),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -678,7 +715,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
             },
         ) {
             Text(
-                "Removes the ${metric.date} entry from your metric history.",
+                "Removes the ${metric.date.format(METRIC_DATE_FORMATTER)} entry from your metric history.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -743,4 +780,5 @@ private fun AnimatedStrengthCurve(
     }
 }
 
-private val PR_DATE_FORMATTER = DateTimeFormatter.ofPattern("MMM d")
+private val METRIC_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM yyyy")
+private val PR_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM")

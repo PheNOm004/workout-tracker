@@ -1,10 +1,15 @@
 package com.lsing.timego.ui.routines
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +47,7 @@ data class RoutineFormInitial(
     val exerciseIds: List<Long>,
     val days: Set<String>,
     val nameEditable: Boolean,
+    val notes: Map<Long, String> = emptyMap(),
 )
 
 /** Dedicated hardware-plated dialog for creating a routine with Gauge Panel styling,
@@ -50,12 +56,39 @@ data class RoutineFormInitial(
 fun RoutineFormDialog(
     exercises: List<Exercise>,
     onDismiss: () -> Unit,
-    onCreate: (name: String, exerciseIds: List<Long>, daysOfWeek: List<String>) -> Unit,
+    onCreate: (name: String, exerciseIds: List<Long>, daysOfWeek: List<String>, notes: Map<Long, String>) -> Unit,
     initial: RoutineFormInitial? = null,
+    guidanceByKey: Map<String, com.lsing.timego.data.guidance.ExerciseGuidance> = emptyMap(),
+    onSwapped: (List<Pair<Long, Long>>) -> Unit = {},
+    programOthers: List<List<Exercise>> = emptyList(),
+    profile: com.lsing.timego.profile.TrainingProfile? = null,
 ) {
     var routineName by remember { mutableStateOf(initial?.name.orEmpty()) }
     val selectedExerciseIds = remember { mutableStateOf(initial?.exerciseIds.orEmpty()) }
     val selectedDays = remember { mutableStateOf(initial?.days.orEmpty()) }
+    val notes = remember { mutableStateOf(initial?.notes.orEmpty()) }
+    var swapTargetId by remember { mutableStateOf<Long?>(null) }
+    var swapRecords by remember { mutableStateOf(listOf<Pair<Long, Long>>()) }
+    val exercisesById = remember(exercises) { exercises.associateBy { it.id } }
+    swapTargetId?.let { exercisesById[it] }?.let { target ->
+        val working = selectedExerciseIds.value.mapNotNull { exercisesById[it] }
+        val alternatives = com.lsing.timego.domain.smartAlternativesFor(target, exercises, programOthers + listOf(working), emptySet(), profile)
+            .filter { it.id !in selectedExerciseIds.value }
+        com.lsing.timego.ui.log.RoutineSwapSheet(
+            original = target,
+            alternatives = alternatives,
+            guidanceByKey = guidanceByKey,
+            footnote = "Replaces it in this routine when you save. Your logged history stays.",
+            onPick = { alternative ->
+                val (ids, newNotes) = com.lsing.timego.domain.replaceInRoutine(selectedExerciseIds.value, notes.value, target.id, alternative.id)
+                selectedExerciseIds.value = ids
+                notes.value = newNotes
+                swapRecords = swapRecords + (target.id to alternative.id)
+                swapTargetId = null
+            },
+            onDismiss = { swapTargetId = null },
+        )
+    }
 
     TimeGoDialog(
         onDismissRequest = onDismiss,
@@ -70,7 +103,8 @@ fun RoutineFormDialog(
             Button(
                 onClick = {
                     if (routineName.isNotBlank() && selectedExerciseIds.value.isNotEmpty()) {
-                        onCreate(routineName, selectedExerciseIds.value.toList(), selectedDays.value.toList())
+                        onSwapped(swapRecords.filter { (_, toId) -> toId in selectedExerciseIds.value })
+                        onCreate(routineName, selectedExerciseIds.value.toList(), selectedDays.value.toList(), notes.value.filterKeys { it in selectedExerciseIds.value })
                         dismiss()
                     }
                 },
@@ -141,7 +175,7 @@ fun RoutineFormDialog(
                             )
                         }
                     } else null,
-                    modifier = Modifier.padding(end = 6.dp),
+                    modifier = Modifier.padding(end = 8.dp),
                 )
                 DayOfWeek.entries.forEach { day ->
                     val checked = day.name in selectedDays.value
@@ -165,26 +199,46 @@ fun RoutineFormDialog(
                 modifier = Modifier.padding(top = Spacing.Large, bottom = Spacing.ExtraSmall),
             )
             Text(
-                "Tap in workout order",
+                "Tick exercises, drag the handle to set the order, tap the pencil to add a note",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = Spacing.ExtraSmall),
             )
+            if (selectedExerciseIds.value.isNotEmpty()) {
+                val namesById = remember(exercises) { exercises.associate { it.id to it.name } }
+                if (selectedExerciseIds.value.any { id -> exercisesById[id]?.let { com.lsing.timego.domain.alternativesFor(it, exercises).isNotEmpty() } == true }) {
+                    Text(
+                        "Tap the swap icon to replace an exercise with a similar one. Nothing is saved until you save the routine.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = Spacing.ExtraSmall),
+                    )
+                }
+                RoutineExerciseOrder(
+                    ids = selectedExerciseIds.value,
+                    nameOf = { namesById[it].orEmpty() },
+                    onReorder = { selectedExerciseIds.value = it },
+                    notes = notes.value,
+                    onNoteChange = { id, text -> notes.value = notes.value + (id to text.take(140)) },
+                    onSwap = { swapTargetId = it },
+                    swappableIds = selectedExerciseIds.value.filter { id ->
+                        exercisesById[id]?.let { com.lsing.timego.domain.alternativesFor(it, exercises).isNotEmpty() } == true
+                    }.toSet(),
+                )
+                Spacer(Modifier.height(Spacing.Small))
+            }
             ExerciseSections(exercises = exercises) { exercise ->
                 val checked = exercise.id in selectedExerciseIds.value
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
+                    // The whole row ticks the exercise, not just the small box.
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Checkbox) { isChecked ->
+                        selectedExerciseIds.value = if (isChecked) selectedExerciseIds.value + exercise.id else selectedExerciseIds.value - exercise.id
+                    },
                 ) {
                     Checkbox(
                         checked = checked,
-                        onCheckedChange = { isChecked ->
-                            selectedExerciseIds.value = if (isChecked) {
-                                selectedExerciseIds.value + exercise.id
-                            } else {
-                                selectedExerciseIds.value - exercise.id
-                            }
-                        },
+                        onCheckedChange = null,
                     )
                     Text(
                         exercise.name,

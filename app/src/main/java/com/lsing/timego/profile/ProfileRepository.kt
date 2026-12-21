@@ -11,23 +11,40 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.lsing.timego.data.TimeGoDatabase
 import com.lsing.timego.data.TrainingLean
+import com.lsing.timego.data.WorkoutRepository
+import com.lsing.timego.domain.bodyEntryForProfileEdit
+import com.lsing.timego.domain.profileWithBody
+import java.time.LocalDate
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.trainingProfileDataStore by preferencesDataStore(name = "training_profile")
 
 class ProfileRepository(private val context: Context) {
-    val profile: Flow<TrainingProfile> = context.trainingProfileDataStore.data
-        .catch { error ->
-            if (error is IOException) emit(emptyPreferences()) else throw error
-        }
-        .map(::decode)
+    private val body = TimeGoDatabase.getInstance(context)
+
+    /** Height and weight here are the latest Body page values (see [profileWithBody]), so there is one source of truth. */
+    val profile: Flow<TrainingProfile> = combine(
+        context.trainingProfileDataStore.data
+            .catch { error ->
+                if (error is IOException) emit(emptyPreferences()) else throw error
+            }
+            .map(::decode),
+        body.bodyMetricDao().observeAll(),
+    ) { stored, metrics -> profileWithBody(stored, metrics) }
 
     suspend fun save(profile: TrainingProfile) {
         require(profile.hasValidPhysicalValues) { "Physical values are outside supported bounds" }
+        // Editing height or weight here adds a Body page entry, so the Body page and the profile always show the same value.
+        bodyEntryForProfileEdit(this.profile.first(), profile)?.let { entry ->
+            WorkoutRepository(body).logBodyMetric(LocalDate.now(), entry.weightKg, waistCm = null, heightCm = entry.heightCm)
+        }
         context.trainingProfileDataStore.edit { preferences ->
             preferences.putOrRemove(DISPLAY_NAME, profile.displayName?.trim()?.takeIf(String::isNotEmpty))
             preferences.putOrRemove(AGE_RANGE, profile.ageRange?.name)

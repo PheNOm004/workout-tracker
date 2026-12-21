@@ -20,8 +20,11 @@ import kotlinx.coroutines.runBlocking
 import com.lsing.timego.ui.theme.TimeGoTheme
 
 class MainActivity : ComponentActivity() {
+    private val requestedRoute = androidx.compose.runtime.mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        consumeRouteIntent(intent)
         window.decorView.setBackgroundColor(android.graphics.Color.parseColor("#0E0F12"))
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -51,9 +54,29 @@ class MainActivity : ComponentActivity() {
             }
             TimeGoTheme(darkTheme = darkTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    TimeGoNavHost()
+                    TimeGoNavHost(
+                        requestedRoute = requestedRoute.value,
+                        onConsumeRequestedRoute = { requestedRoute.value = null },
+                    )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        consumeRouteIntent(intent)
+    }
+
+    private fun consumeRouteIntent(intent: android.content.Intent?) {
+        val route = intent?.getStringExtra(EXTRA_START_ROUTE) ?: return
+        if (route in ALLOWED_ROUTES) {
+            requestedRoute.value = route
+        }
+    }
+
+    companion object {
+        const val EXTRA_START_ROUTE = "com.lsing.timego.EXTRA_START_ROUTE"
+        private val ALLOWED_ROUTES = setOf("log", "routines", "progress")
     }
 }

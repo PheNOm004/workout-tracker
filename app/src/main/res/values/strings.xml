@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">TimeGo</string>
+    <string name="widget_gym_companion_label">Gym Companion</string>
+    <string name="widget_gym_companion_desc">Live rest countdown with +15s and Skip, or your next routine in rotation.</string>
+    <string name="widget_weekly_strip_label">Weekly Plate Strip</string>
+    <string name="widget_weekly_strip_desc">This week\u2019s training days coloured by muscle group, plus weekly streak.</string>
+    <string name="widget_bodymap_label">Muscle Freshness</string>
+    <string name="widget_bodymap_desc">7-day muscle load bodymap showing which regions are freshest.</string>
 </resources>

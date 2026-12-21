@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogueVersion": 4,
+  "catalogueVersion": 6,
   "exercises": [
     {
       "key": "timego.seed.v1.barbell-bench-press",
@@ -836,48 +836,6 @@
       "easierVariationKey": null,
       "harderVariationKeys": [],
       "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.incline-smith-machine-press",
-      "name": "Incline Smith Machine Press",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CHEST",
-        "FRONT_DELTS",
-        "TRICEPS"
-      ],
-      "muscleWeights": {
-        "FRONT_DELTS": 55,
-        "TRICEPS": 50
-      },
-      "equipment": [
-        "machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "Incline Smith Machine Press trains chest, front delts through a controlled range of motion.",
-      "setup": [
-        "Set up the listed equipment securely and choose a manageable resistance.",
-        "Use a stable stance and begin from a comfortable joint position."
-      ],
-      "steps": [
-        "Brace gently and move into the working range without forcing it.",
-        "Complete the main action smoothly while keeping the listed muscles engaged.",
-        "Return under control and reset before the next repetition."
-      ],
-      "cues": [
-        "Move smoothly; do not chase momentum.",
-        "Stop the set when position or control breaks down."
-      ],
-      "mistakes": [
-        "Using more load or speed than can be controlled.",
-        "Forcing a painful range instead of adjusting or stopping."
-      ],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
       "key": "timego.seed.v1.standing-mid-cable-fly",
@@ -2478,7 +2436,7 @@
         "UPPER_BACK": 35
       },
       "equipment": [
-        "appropriate resistance"
+        "trap bar"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -2824,7 +2782,7 @@
       "key": "timego.seed.v1.hyperextension",
       "name": "Hyperextension",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "LOWER_BACK",
@@ -2866,7 +2824,7 @@
       "key": "timego.seed.v1.reverse-hyperextension",
       "name": "Reverse Hyperextension",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "GLUTES",
@@ -3750,7 +3708,6 @@
         "UPPER_BACK": 50
       },
       "equipment": [
-        "cable machine",
         "machine"
       ],
       "difficulty": "INTERMEDIATE",
@@ -3887,7 +3844,7 @@
       "key": "timego.seed.v1.serratus-wall-slide",
       "name": "Serratus Wall Slide",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "UPPER_BACK",
@@ -4498,7 +4455,7 @@
         "CHEST": 20
       },
       "equipment": [
-        "appropriate resistance"
+        "weight plate"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -6341,7 +6298,7 @@
       "key": "timego.seed.v1.bench-dip",
       "name": "Bench Dip",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "TRICEPS",
@@ -6499,33 +6456,6 @@
       },
       "equipment": [
         "appropriate resistance"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.cable-rope-hammer-curl",
-      "name": "Cable Rope Hammer Curl",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "BICEPS",
-        "FOREARMS"
-      ],
-      "muscleWeights": {
-        "FOREARMS": 25
-      },
-      "equipment": [
-        "cable machine"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -7031,8 +6961,8 @@
       "key": "timego.seed.v1.isometric-bicep-hold",
       "name": "Isometric Bicep Hold",
       "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
+      "category": "CALISTHENICS",
+      "loggingType": "HOLD",
       "muscleGroups": [
         "BICEPS",
         "FOREARMS"
@@ -7833,7 +7763,7 @@
       "key": "timego.seed.v1.step-down",
       "name": "Step-Down",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "QUADS",
@@ -8100,7 +8030,7 @@
       "key": "timego.seed.v1.frog-pump",
       "name": "Frog Pump",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "GLUTES",
@@ -9353,7 +9283,7 @@
         "HAMSTRINGS": 25
       },
       "equipment": [
-        "appropriate resistance"
+        "trap bar"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -9832,33 +9762,6 @@
       "muscleWeights": {
         "LOWER_BACK": 60,
         "GLUTES": 45
-      },
-      "equipment": [
-        "appropriate resistance"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.reverse-fly",
-      "name": "Reverse Fly",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "REAR_DELTS",
-        "UPPER_BACK"
-      ],
-      "muscleWeights": {
-        "UPPER_BACK": 40
       },
       "equipment": [
         "appropriate resistance"
@@ -10400,7 +10303,7 @@
         "TRAPS": 50
       },
       "equipment": [
-        "appropriate resistance"
+        "trap bar"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -10540,8 +10443,8 @@
       "key": "timego.seed.v1.towel-grip-pull-up-hang",
       "name": "Towel Grip Pull-Up Hang",
       "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
+      "category": "CALISTHENICS",
+      "loggingType": "HOLD",
       "muscleGroups": [
         "FOREARMS",
         "LATS"
@@ -10567,8 +10470,8 @@
       "key": "timego.seed.v1.captains-of-crush-hold",
       "name": "Captains of Crush Hold",
       "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
+      "category": "CALISTHENICS",
+      "loggingType": "HOLD",
       "muscleGroups": [
         "FOREARMS"
       ],
@@ -12613,30 +12516,6 @@
       "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
-      "key": "timego.seed.v1.bodyweight-single-leg-calf-raise",
-      "name": "Bodyweight Single-Leg Calf Raise",
-      "aliases": [],
-      "category": "CALISTHENICS",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CALVES"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "bodyweight"
-      ],
-      "difficulty": "ADVANCED",
-      "complexity": "HIGH",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": "timego.seed.v1.bodyweight-calf-raise",
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.glute-march",
       "name": "Glute March",
       "aliases": [],
@@ -12992,7 +12871,7 @@
         "FRONT_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -13050,7 +12929,7 @@
         "TRICEPS": 55
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -13110,7 +12989,7 @@
         "FRONT_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -13284,7 +13163,7 @@
         "FRONT_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -13839,7 +13718,8 @@
         "BICEPS": 40
       },
       "equipment": [
-        "pull-up bar"
+        "pull-up bar",
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14021,7 +13901,7 @@
         "REAR_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14122,7 +14002,7 @@
         "REAR_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -14155,7 +14035,7 @@
         "REAR_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14184,7 +14064,7 @@
         "TRAPS": 35
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14433,7 +14313,7 @@
         "UPPER_BACK": 50
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -14557,7 +14437,7 @@
         "SIDE_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14586,7 +14466,7 @@
         "FRONT_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -15094,7 +14974,7 @@
         "OBLIQUES": 20
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -19505,7 +19385,7 @@
         "LOWER_BACK": 35
       },
       "equipment": [
-        "appropriate resistance"
+        "sandbag"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -19536,7 +19416,7 @@
         "FOREARMS": 45
       },
       "equipment": [
-        "appropriate resistance"
+        "sandbag"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -21588,36 +21468,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.smith-machine-incline-bench-press",
-      "name": "Smith Machine Incline Bench Press",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CHEST",
-        "FRONT_DELTS",
-        "TRICEPS"
-      ],
-      "muscleWeights": {
-        "FRONT_DELTS": 55,
-        "TRICEPS": 50
-      },
-      "equipment": [
-        "machine",
-        "bench"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.smith-machine-shrug",
       "name": "Smith Machine Shrug",
       "aliases": [],
@@ -21947,7 +21797,7 @@
       "key": "timego.seed.v1.ghd-back-extension",
       "name": "GHD Back Extension",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "HAMSTRINGS",
@@ -21976,7 +21826,7 @@
       "key": "timego.seed.v1.ghd-sit-up",
       "name": "GHD Sit-Up",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "ABS",
@@ -22058,7 +21908,7 @@
       "key": "timego.seed.v1.patrick-step-up",
       "name": "Patrick Step-Up",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "QUADS",
@@ -22091,7 +21941,7 @@
       "key": "timego.seed.v1.poliquin-step-up",
       "name": "Poliquin Step-Up",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "QUADS",
@@ -22122,7 +21972,7 @@
       "key": "timego.seed.v1.peterson-step-up",
       "name": "Peterson Step-Up",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "QUADS",
@@ -22802,7 +22652,7 @@
         "LOWER_BACK": 35
       },
       "equipment": [
-        "appropriate resistance"
+        "sandbag"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -22943,7 +22793,7 @@
       "key": "timego.seed.v1.ghd-hip-extension",
       "name": "GHD Hip Extension",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "GLUTES",
@@ -23407,7 +23257,7 @@
         "FRONT_DELTS": 45
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23436,7 +23286,7 @@
         "FRONT_DELTS": 45
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23467,7 +23317,7 @@
         "TRICEPS": 55
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23494,7 +23344,7 @@
         "FOREARMS": 30
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23521,7 +23371,7 @@
         "ABS": 35
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23548,7 +23398,7 @@
         "LATS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23579,7 +23429,7 @@
         "TRAPS": 25
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -24049,7 +23899,7 @@
         "FOREARMS": 45
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -24231,7 +24081,7 @@
         "TRICEPS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -25779,7 +25629,7 @@
       "key": "timego.seed.v1.captain-s-chair-leg-raise",
       "name": "Captain's Chair Leg Raise",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "ABS",
@@ -25983,7 +25833,7 @@
       "key": "timego.seed.v1.roman-chair-side-crunch",
       "name": "Roman Chair Side Crunch",
       "aliases": [],
-      "category": "STRENGTH",
+      "category": "CALISTHENICS",
       "loggingType": "WEIGHT_REPS",
       "muscleGroups": [
         "OBLIQUES"
@@ -26018,30 +25868,6 @@
       "easierVariationKey": "timego.seed.v1.dumbbell-side-bend",
       "harderVariationKeys": [],
       "reviewStatus": "REVIEWED_COMPLETE"
-    },
-    {
-      "key": "timego.seed.v1.cable-crunch",
-      "name": "Cable Crunch",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "ABS"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
     },
     {
       "key": "timego.seed.v1.dumbbell-romanian-deadlift",
@@ -26133,33 +25959,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.bayesian-curl",
-      "name": "Bayesian Curl",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "BICEPS",
-        "FOREARMS"
-      ],
-      "muscleWeights": {
-        "FOREARMS": 30
-      },
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.single-leg-calf-raise",
       "name": "Single-Leg Calf Raise",
       "aliases": [],
@@ -26230,30 +26029,6 @@
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.cable-overhead-triceps-extension",
-      "name": "Cable Overhead Triceps Extension",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "TRICEPS"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "LOW",
       "purpose": "",
       "setup": [],
       "steps": [],
@@ -26429,37 +26204,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.dumbbell-shoulder-press",
-      "name": "Dumbbell Shoulder Press",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "FRONT_DELTS",
-        "SIDE_DELTS",
-        "TRICEPS",
-        "TRAPS"
-      ],
-      "muscleWeights": {
-        "SIDE_DELTS": 60,
-        "TRICEPS": 50,
-        "TRAPS": 25
-      },
-      "equipment": [
-        "dumbbells"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.ez-bar-skull-crusher",
       "name": "EZ-Bar Skull Crusher",
       "aliases": [],
@@ -26500,79 +26244,35 @@
         "TRICEPS": 50
       },
       "equipment": [
-        "machine",
-        "bench"
-      ],
-      "difficulty": "BEGINNER",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.machine-incline-press",
-      "name": "Machine Incline Press",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CHEST",
-        "FRONT_DELTS",
-        "TRICEPS"
-      ],
-      "muscleWeights": {
-        "FRONT_DELTS": 55,
-        "TRICEPS": 50
-      },
-      "equipment": [
         "machine"
       ],
-      "difficulty": "BEGINNER",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
+      "difficulty": "INTERMEDIATE",
+      "complexity": "MEDIUM",
+      "purpose": "Smith Machine Incline Press trains chest, front delts through a controlled range of motion.",
+      "setup": [
+        "Set up the listed equipment securely and choose a manageable resistance.",
+        "Use a stable stance and begin from a comfortable joint position."
+      ],
+      "steps": [
+        "Brace gently and move into the working range without forcing it.",
+        "Complete the main action smoothly while keeping the listed muscles engaged.",
+        "Return under control and reset before the next repetition."
+      ],
+      "cues": [
+        "Move smoothly; do not chase momentum.",
+        "Stop the set when position or control breaks down."
+      ],
+      "mistakes": [
+        "Using more load or speed than can be controlled.",
+        "Forcing a painful range instead of adjusting or stopping."
+      ],
       "easierVariationKey": null,
       "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
+      "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
       "key": "timego.seed.v1.rope-hammer-curl",
       "name": "Rope Hammer Curl",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "BICEPS",
-        "FOREARMS"
-      ],
-      "muscleWeights": {
-        "FOREARMS": 30
-      },
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "BEGINNER",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.cable-bicep-curl",
-      "name": "Cable Bicep Curl",
       "aliases": [],
       "category": "STRENGTH",
       "loggingType": "WEIGHT_REPS",

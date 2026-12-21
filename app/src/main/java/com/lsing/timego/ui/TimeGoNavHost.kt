@@ -23,6 +23,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +64,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
+import com.lsing.timego.ui.log.RepsLeftPrompt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,7 +121,10 @@ private val destinations = listOf(
 private const val EXIT_BACK_WINDOW_MILLIS = 2_000L
 
 @Composable
-fun TimeGoNavHost() {
+fun TimeGoNavHost(
+    requestedRoute: String? = null,
+    onConsumeRequestedRoute: () -> Unit = {},
+) {
     val context = LocalContext.current
     val profileRepository = remember { ProfileRepository(context.applicationContext) }
     // null until the saved profile has actually loaded. Defaulting to an empty TrainingProfile here made
@@ -139,6 +152,12 @@ fun TimeGoNavHost() {
     }
 
     var selectedRoute by rememberSaveable { mutableStateOf("log") }
+    LaunchedEffect(requestedRoute) {
+        if (requestedRoute != null) {
+            selectedRoute = requestedRoute
+            onConsumeRequestedRoute()
+        }
+    }
     BackHandler(enabled = selectedRoute != "log") { selectedRoute = "log" }
     // Registered before any screen's handler, so a deeper layer (e.g. Log's picker/session) always wins;
     // this only fires once the user is at the Log landing page. Two backs within 2s exit, like games.
@@ -160,10 +179,23 @@ fun TimeGoNavHost() {
     val dockHeight = with(LocalDensity.current) { dockHeightPx.toDp() }
     // The rest timer belongs to the whole app, not the Log tab: full bar on Log, a corner circle elsewhere.
     val logViewModel: LogViewModel = viewModel()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, logViewModel) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                logViewModel.recheckSessionAutoClose()
+                logViewModel.onAppForegrounded()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val restTimer by logViewModel.restTimer.collectAsStateWithLifecycle()
+    val rpePromptSetId by logViewModel.rpePromptSetId.collectAsStateWithLifecycle()
     var restExpandedOffLog by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(selectedRoute, restTimer == null) { restExpandedOffLog = false }
-    val restBarShowing = restTimer != null && (selectedRoute == "log" || restExpandedOffLog)
+    val standalonePromptShowing = rpePromptSetId != null && restTimer == null && selectedRoute == "log"
+    val restBarShowing = standalonePromptShowing || (restTimer != null && (selectedRoute == "log" || restExpandedOffLog))
     val overlayHost = remember { ScreenOverlayHost() }
     var restBarHeightPx by remember { mutableIntStateOf(0) }
     val restBarHeight = with(LocalDensity.current) { restBarHeightPx.toDp() }
@@ -174,7 +206,9 @@ fun TimeGoNavHost() {
             LocalRestClearance provides if (restBarShowing) restBarHeight else 0.dp,
             LocalScreenOverlayHost provides overlayHost,
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            // In landscape the system bars and cutout sit at the sides; keep content (and the dock) clear of them.
+            val sideInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+            Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(sideInsets)) {
                 RetainedNavContent(
                     selectedRoute = selectedRoute,
                     modifier = Modifier.padding(innerPadding).hazeSource(hazeState),
@@ -192,8 +226,21 @@ fun TimeGoNavHost() {
                         selectedRoute = "log"
                     },
                     onBarHeightChange = { restBarHeightPx = it },
+                    onRateEffort = if (rpePromptSetId != null) logViewModel::rateLastSet else null,
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = dockHeight),
                 )
+                if (standalonePromptShowing) {
+                    DisposableEffect(Unit) { onDispose { restBarHeightPx = 0 } }
+                    EffortPromptCard(
+                        onRate = logViewModel::rateLastSet,
+                        onSkip = logViewModel::dismissRpePrompt,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(bottom = dockHeight)
+                            .onSizeChanged { restBarHeightPx = it.height },
+                    )
+                }
                 TimeGoBottomDock(
                     selectedRoute = selectedRoute,
                     onSelectRoute = { selectedRoute = it },
@@ -203,6 +250,21 @@ fun TimeGoNavHost() {
                 )
             }
         }
+    }
+}
+
+/** The "reps left" prompt on its own, for when no rest bar is showing (rest timer off or deferred). */
+@Composable
+private fun EffortPromptCard(onRate: (Int) -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .frosted(RoundedCornerShape(32.dp), borderWidth = 0.5.dp)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RepsLeftPrompt(onRate)
+        TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.End)) { Text("Skip") }
     }
 }
 
@@ -219,6 +281,7 @@ private fun RestTimerOverlay(
     onAdjust: (Int) -> Unit,
     onDismiss: () -> Unit,
     onBarHeightChange: (Int) -> Unit,
+    onRateEffort: ((Int) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     // Keep the last timer so the exit animation still has something to draw after the state clears.
@@ -257,6 +320,7 @@ private fun RestTimerOverlay(
                 onAdjust = onAdjust,
                 onDismiss = onDismiss,
                 onMinimize = if (onLogTab) null else ({ onExpandedOffLogChange(false) }),
+                onRateEffort = onRateEffort,
                 modifier = Modifier.onSizeChanged { onBarHeightChange(it.height) },
             )
         }
@@ -302,20 +366,22 @@ private fun TimeGoBottomDock(
     modifier: Modifier = Modifier,
 ) {
     val selectedIndex = destinations.indexOfRoute(selectedRoute).coerceAtLeast(0)
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(36.dp)
+    val pillShape = RoundedCornerShape(28.dp)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         BoxWithConstraints(
             modifier = Modifier
+                .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .frosted(shape)
-                .padding(6.dp),
+                .padding(8.dp),
         ) {
             val tabWidth = maxWidth / destinations.size
             val indicatorX by animateDpAsState(
@@ -331,10 +397,9 @@ private fun TimeGoBottomDock(
                     .offset { IntOffset(indicatorX.roundToPx(), 0) }
                     .width(tabWidth)
                     .height(56.dp)
-                    .padding(horizontal = 4.dp)
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(pillShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(26.dp)),
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), pillShape),
             )
 
             Row(
@@ -352,8 +417,8 @@ private fun TimeGoBottomDock(
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .tactilePress(interactionSource, pressedScale = 0.94f)
+                            .clip(pillShape)
+                            .tactilePress(pressedScale = 0.94f)
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = null,

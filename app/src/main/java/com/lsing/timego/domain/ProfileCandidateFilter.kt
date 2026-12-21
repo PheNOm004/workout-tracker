@@ -25,7 +25,7 @@ fun filterCandidates(
 
     val exclusions = linkedMapOf<Long, String>()
     val candidates = exercises.filter { exercise ->
-        val metadata = exercise.catalogueKey?.let(metadataByCatalogueKey::get) ?: return@filter true
+        val metadata = com.lsing.timego.domain.baseCatalogueKey(exercise)?.let(metadataByCatalogueKey::get) ?: return@filter true
         when {
             metadata.equipment.isNotEmpty() && !profile.equipment.containsAll(metadata.equipment) -> {
                 exclusions[exercise.id] = "Requires equipment outside your profile."

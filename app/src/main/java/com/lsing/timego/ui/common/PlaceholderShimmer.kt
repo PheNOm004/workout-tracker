@@ -138,23 +138,7 @@ fun ConsistencyHeatmapSkeleton(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall),
         ) {
             Column(modifier = Modifier.padding(Spacing.Medium)) {
-                // Header month labels
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    listOf("OCT", "NOV", "DEC", "JAN").forEach { month ->
-                        Text(
-                            text = month,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
-                                letterSpacing = 1.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        )
-                    }
-                }
+                ShimmerLine(width = 160.dp, modifier = Modifier.padding(bottom = 8.dp))
 
                 // 18-week by 7-row mock heatmap dot matrix matching HeatmapGrid exactly
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -188,16 +172,16 @@ fun ConsistencyHeatmapSkeleton(modifier: Modifier = Modifier) {
 
                 // Legend
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         "Less",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     repeat(5) { i ->
                         Box(
                             modifier = Modifier
@@ -206,11 +190,11 @@ fun ConsistencyHeatmapSkeleton(modifier: Modifier = Modifier) {
                                 .background(brush)
                                 .border(0.75.dp, Hairline, CircleShape),
                         )
-                        Spacer(modifier = Modifier.width(3.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                     }
                     Text(
                         "More",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )
                 }
@@ -275,13 +259,13 @@ fun MuscleDistributionSkeleton(modifier: Modifier = Modifier) {
                         Text(
                             "ANTERIOR",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 letterSpacing = 1.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Canvas(
                             modifier = Modifier
                                 .fillMaxHeight(0.85f)
@@ -312,13 +296,13 @@ fun MuscleDistributionSkeleton(modifier: Modifier = Modifier) {
                         Text(
                             "POSTERIOR",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 letterSpacing = 1.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Canvas(
                             modifier = Modifier
                                 .fillMaxHeight(0.85f)
@@ -383,7 +367,7 @@ private fun StatTileSkeleton(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Box(
                 modifier = Modifier
                     .width(54.dp)
@@ -411,7 +395,7 @@ fun ExercisePerformanceSkeleton(modifier: Modifier = Modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
         ) {
             ShimmerChip(width = 96.dp, highlighted = true)
@@ -420,7 +404,7 @@ fun ExercisePerformanceSkeleton(modifier: Modifier = Modifier) {
 
         // Exercise wheel selector mockup
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
         ) {
             ShimmerChip(width = 160.dp, height = 34.dp, highlighted = true)
@@ -493,7 +477,7 @@ fun ExercisePerformanceSkeleton(modifier: Modifier = Modifier) {
                     listOf("Week 1", "Week 6", "Week 12", "Current").forEach { label ->
                         Text(
                             label,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         )
                     }
@@ -524,12 +508,12 @@ fun RoutineCardSkeleton(modifier: Modifier = Modifier) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 ShimmerLine(width = 140.dp, height = 15.dp, cornerRadius = 4.dp)
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 ShimmerLine(width = 85.dp, height = 11.dp, cornerRadius = 3.dp)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // 7 circular day pills (Mon - Sun)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val days = listOf("M", "T", "W", "T", "F", "S", "S")
                     days.forEachIndexed { index, day ->
                         val active = (index == 0 || index == 2 || index == 4)
@@ -548,7 +532,7 @@ fun RoutineCardSkeleton(modifier: Modifier = Modifier) {
                             Text(
                                 day,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 ),
                                 color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),

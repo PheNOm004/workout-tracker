@@ -17,6 +17,7 @@ import androidx.room.PrimaryKey
  *  makes Room reject every real migrated install with "Migration didn't properly handle:
  *  exercises" on open. Room still enforces NOT NULL at the Kotlin/insert level via these fields'
  *  non-null types either way. */
+@androidx.compose.runtime.Immutable
 @Entity(tableName = "exercises")
 data class Exercise(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

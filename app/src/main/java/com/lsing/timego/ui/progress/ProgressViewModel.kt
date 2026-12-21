@@ -119,6 +119,16 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
     private val _muscleDistribution = MutableStateFlow<Map<String, Float>>(emptyMap())
     val muscleDistribution: StateFlow<Map<String, Float>> = _muscleDistribution.asStateFlow()
 
+    /** Longest hold per modifier for the selected hold exercise; shown beside the clean curve, never merged into it. */
+    private val _assistedHoldBests = MutableStateFlow<List<com.lsing.timego.domain.AssistedBest>>(emptyList())
+    val assistedHoldBests: StateFlow<List<com.lsing.timego.domain.AssistedBest>> = _assistedHoldBests.asStateFlow()
+
+    /** Body-map heat from stimulating reps (an estimate), and the share of sets whose effort had to be guessed. */
+    private val _muscleDistributionEffectiveReps = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val muscleDistributionEffectiveReps: StateFlow<Map<String, Float>> = _muscleDistributionEffectiveReps.asStateFlow()
+    private val _estimatedEffortShare = MutableStateFlow(0.0)
+    val estimatedEffortShare: StateFlow<Double> = _estimatedEffortShare.asStateFlow()
+
     private val _muscleSetSummaries = MutableStateFlow<Map<String, MuscleSetSummary>>(emptyMap())
     val muscleSetSummaries: StateFlow<Map<String, MuscleSetSummary>> = _muscleSetSummaries.asStateFlow()
 
@@ -182,13 +192,15 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
                                     }
 
                                     _volumeRatios.value = workoutVolumeRatios(sessions, allSets)
+                                    val loggedSessionIds = allSets.mapTo(hashSetOf()) { it.sessionId }
+                                    val loggedSessions = sessions.filter { it.id in loggedSessionIds }
                                     _trainingStats.value = trainingStats(
-                                        sessions,
+                                        loggedSessions,
                                         allSets,
                                         timeframe.sinceDate(today),
                                     )
                                     _periodBreakdown.value = trainingStatsByDay(
-                                        sessions,
+                                        loggedSessions,
                                         allSets,
                                         timeframe.sinceDate(today),
                                     )
@@ -199,6 +211,15 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
                                         exercisesById = exercisesById,
                                         today = today,
                                     )
+                                    val (stimulusHeat, estimatedShare) = com.lsing.timego.domain.muscleStimulusHeatForTimeframe(
+                                        timeframe = timeframe,
+                                        sessions = sessions,
+                                        sets = allSets,
+                                        exercisesById = exercisesById,
+                                        today = today,
+                                    )
+                                    _muscleDistributionEffectiveReps.value = stimulusHeat
+                                    _estimatedEffortShare.value = estimatedShare
                                     _muscleSetSummaries.value = muscleGroupSetSummaryForTimeframe(
                                         timeframe = timeframe,
                                         sessions = sessions,
@@ -284,10 +305,12 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
                 val exercise = latestExercises.firstOrNull { it.id == exerciseId } ?: return
                 val curve = exerciseProgressCurve(exercise, latestSetLogs.filter { it.exerciseId == exerciseId }, sessionDateById)
                 _strengthCurveUnit.value = curve.unit
+                _assistedHoldBests.value = com.lsing.timego.domain.assistedHoldBests(exercise, latestSetLogs.filter { it.exerciseId == exerciseId })
                 curve.points
             }
             CurveMode.MUSCLE_GROUP -> {
                 val group = _selectedMuscleGroup.value ?: return
+                _assistedHoldBests.value = emptyList()
                 _strengthCurveUnit.value = "kg"
                 muscleGroupStrengthCurve(
                     latestSetLogs,
@@ -308,14 +331,9 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
         _historyGroupedForSelectedDate.value = buildGroupedDayHistory(sets, exercisesById)
         _historyIntensities.value = com.lsing.timego.domain.muscleGroupIntensityForSets(sets, exercisesById)
         _historyLabel.value = sessionDayLabel(sets, exercisesById)
-        // Same span-of-logged-timestamps estimate trainingStats() uses, scoped to this one day's
-        // sessions -- a session with only one set contributes 0 (no span to measure).
         _historyDurationMinutes.value = sets.groupBy { it.sessionId }
-            .values
-            .sumOf { sessionSets ->
-                val timestamps = sessionSets.map { it.loggedAtEpochMillis }
-                ((timestamps.max() - timestamps.min()) / 60_000.0)
-            }
+            .entries
+            .sumOf { (id, sessionSets) -> com.lsing.timego.domain.sessionMinutes(latestSessions.firstOrNull { it.id == id }, sessionSets) }
             .takeIf { sets.isNotEmpty() }
     }
 }

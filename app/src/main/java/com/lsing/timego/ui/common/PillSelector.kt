@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -44,9 +45,10 @@ fun PillSelector(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(26.dp)
-    val optionWidth = 96.dp
-    Box(modifier = modifier.padding(5.dp)) {
+    val shape = RoundedCornerShape(22.dp)
+    // Grow with the system font size so labels such as "Training" are not clipped at large text scales.
+    val optionWidth = 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+    Box(modifier = modifier.padding(6.dp)) {
         val indicatorX by animateDpAsState(
             targetValue = optionWidth * selectedIndex,
             animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
@@ -56,7 +58,7 @@ fun PillSelector(
             modifier = Modifier
                 .offset { IntOffset(indicatorX.roundToPx(), 0) }
                 .width(optionWidth)
-                .height(46.dp)
+                .height(44.dp)
                 .clip(shape)
                 .background(accent.copy(alpha = 0.2f))
                 .border(1.dp, accent.copy(alpha = 0.4f), shape),
@@ -73,7 +75,7 @@ fun PillSelector(
                 Box(
                     modifier = Modifier
                         .width(optionWidth)
-                        .height(46.dp)
+                        .height(44.dp)
                         .clip(shape)
                         .tactilePress(source, pressedScale = 0.96f)
                         .clickable(interactionSource = source, indication = null) { onSelect(index) }

@@ -50,6 +50,7 @@ import com.lsing.timego.profile.SessionDurationRange
 import com.lsing.timego.profile.TrainingGoal
 import com.lsing.timego.ui.common.SurfaceCard
 import com.lsing.timego.ui.common.formatEnumLabel
+import com.lsing.timego.ui.common.profileLabel
 import com.lsing.timego.ui.theme.Spacing
 
 @Composable
@@ -202,6 +203,11 @@ private fun StepContent(
                 label = "Weight in ${if (imperialUnits) "lb" else "kg"} (optional)",
                 value = draft.weightKg?.let { if (imperialUnits) it / 0.45359237 else it },
             ) { value -> update { it.copy(weightKg = value?.let { raw -> if (imperialUnits) raw * 0.45359237 else raw }) } }
+            Text(
+                "Height and weight are shared with your Body page. They start from your latest entry there, and a change here adds a new Body entry.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         OnboardingStep.LIMITATIONS -> {
             Text("Avoid suggesting movements that rely heavily on these areas. This is not medical advice.")
@@ -336,7 +342,7 @@ private fun optionDescription(value: Any): String? = when (value) {
 }
 
 private fun optionLabel(value: Any): String = when (value) {
-    is Enum<*> -> formatEnumLabel(value.name.removePrefix("AGE_"))
+    is Enum<*> -> profileLabel(value)
     else -> value.toString()
 }
 

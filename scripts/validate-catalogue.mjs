@@ -69,7 +69,7 @@ function validate({ allowIncomplete }) {
   const errors = [];
   if (document.schemaVersion !== 1) errors.push("schemaVersion must be 1");
   if (!Number.isInteger(document.catalogueVersion) || document.catalogueVersion < 1) errors.push("catalogueVersion must be a positive integer");
-  if (!Array.isArray(document.exercises) || document.exercises.length !== 848) errors.push(`expected 848 exercises, found ${document.exercises?.length ?? 0}`);
+  if (!Array.isArray(document.exercises) || document.exercises.length !== 837) errors.push(`expected 837 exercises, found ${document.exercises?.length ?? 0}`);
   const keys = new Set();
   for (const [index, entry] of (document.exercises ?? []).entries()) {
     const at = `exercises[${index}]`;
@@ -81,6 +81,20 @@ function validate({ allowIncomplete }) {
     for (const [muscle, weight] of Object.entries(entry.muscleWeights ?? {})) if (!Number.isInteger(weight) || weight < 0 || weight > 100) errors.push(`${at}.muscleWeights.${muscle} must be an integer from 0 to 100`);
     if (entry.reviewStatus === "REVIEWED_COMPLETE") {
       for (const field of ["purpose", "setup", "steps", "cues", "mistakes"]) if (entry[field]?.length === 0) errors.push(`${at}.${field} cannot be empty when reviewed`);
+    }
+  }
+  const alternativesPath = path.join(root, "catalogue/alternatives.json");
+  if (fs.existsSync(alternativesPath)) {
+    const alternatives = JSON.parse(fs.readFileSync(alternativesPath, "utf8"));
+    for (const key of keys) if (!(key in alternatives)) errors.push(`alternatives.json: no entry for ${key}`);
+    for (const [key, picks] of Object.entries(alternatives)) {
+      if (!keys.has(key)) errors.push(`alternatives.json: unknown exercise ${key}`);
+      if (picks.length > 4) errors.push(`alternatives.json: ${key} has more than 4 alternatives`);
+      if (new Set(picks).size !== picks.length) errors.push(`alternatives.json: ${key} has duplicate alternatives`);
+      for (const pick of picks) {
+        if (pick === key) errors.push(`alternatives.json: ${key} lists itself`);
+        if (!keys.has(pick)) errors.push(`alternatives.json: ${key} lists unknown ${pick}`);
+      }
     }
   }
   for (const entry of document.exercises ?? []) {

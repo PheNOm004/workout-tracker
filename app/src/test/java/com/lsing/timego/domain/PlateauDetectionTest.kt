@@ -53,4 +53,11 @@ class PlateauDetectionTest {
         val hits = listOf(true, true, true, true, true, true)
         assertEquals(PlateauStatus.PLATEAUING, classifyPlateauStatus(values, hits))
     }
+
+    @Test
+    fun `five identical flat entries is PLATEAUING not PROGRESSING`() {
+        val values = listOf(100.0, 100.0, 100.0, 100.0, 100.0)
+        val hits = listOf(true, true, true, true, true)
+        assertEquals(PlateauStatus.PLATEAUING, classifyPlateauStatus(values, hits))
+    }
 }

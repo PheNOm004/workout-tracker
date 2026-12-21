@@ -51,7 +51,7 @@ class RuleBasedOverloadSuggester : OverloadSuggester {
         }
         if (sessionHistory.isEmpty()) return null
         val last = sessionHistory.last()
-        val oneRepMaxes = sessionHistory.map { estimatedOneRepMax(it.weightKg, it.reps) }
+        val oneRepMaxes = sessionHistory.map { rpeAdjustedOneRepMax(it.weightKg, it.reps, it.rpe) }
         val hitFlags = sessionHistory.map { it.reps >= it.targetReps }
         val status = classifyPlateauStatus(oneRepMaxes, hitFlags)
 
@@ -67,7 +67,7 @@ class RuleBasedOverloadSuggester : OverloadSuggester {
             PlateauStatus.PLATEAUING -> OverloadSuggestion(
                 weightKg = last.weightKg,
                 reps = last.targetReps,
-                note = "Plateau: performance has been flat for several sessions -- hold steady one more session before deciding",
+                note = "Plateau: performance has been flat for several sessions, hold steady one more session before deciding",
                 plateauStatus = status,
             )
             PlateauStatus.PROGRESSING -> when {
@@ -78,7 +78,13 @@ class RuleBasedOverloadSuggester : OverloadSuggester {
                 }
                 last.reps < repRange.ceiling -> addOneRep(last, status)
                 else -> when (escalationTierForRpe(last.rpe)) {
-                    EscalationTier.FULL -> fullEscalation(last, weightIncrementKg, status, "Ceiling hit with reps in reserve -- increasing weight.", repRange.ceiling)
+                    EscalationTier.FULL -> fullEscalation(
+                        last,
+                        weightIncrementKg,
+                        status,
+                        "Ceiling hit with reps in reserve, increasing weight.",
+                        if (weightIncrementKg == null) repRange.ceiling + 1 else repRange.floor,
+                    )
                     EscalationTier.PARTIAL -> partialEscalation(last, weightIncrementKg, status, repRange)
                     EscalationTier.HOLD -> holdAtCeiling(last, status, repRange)
                 }
@@ -108,7 +114,7 @@ private fun holdAtCeiling(last: SetPerformance, status: PlateauStatus, repRange:
     OverloadSuggestion(
         weightKg = last.weightKg,
         reps = repRange.ceiling,
-        note = "Ceiling hit at max effort -- hold before adding load.",
+        note = "Ceiling hit at max effort, hold before adding load.",
         plateauStatus = status,
     )
 
@@ -119,14 +125,15 @@ private fun holdAtCeiling(last: SetPerformance, status: PlateauStatus, repRange:
  *  opt-out convention as deload rounding. */
 private fun partialEscalation(last: SetPerformance, weightIncrementKg: Double?, status: PlateauStatus, repRange: RepRange): OverloadSuggestion {
     val fullStep = weightIncrementKg ?: DEFAULT_WEIGHT_INCREMENT_KG
-    val halfStep = if (weightIncrementKg == null) fullStep / 2 else roundDownToIncrement(fullStep / 2, DEFAULT_WEIGHT_INCREMENT_KG)
+    val stepQuantum = if (fullStep < DEFAULT_WEIGHT_INCREMENT_KG) 1.0 else DEFAULT_WEIGHT_INCREMENT_KG
+    val halfStep = if (weightIncrementKg == null) fullStep / 2 else roundDownToIncrement(fullStep / 2, stepQuantum)
     return if (halfStep <= 0.0) {
         holdAtCeiling(last, status, repRange)
     } else {
         OverloadSuggestion(
             weightKg = last.weightKg + halfStep,
-            reps = repRange.ceiling,
-            note = "Ceiling hit but close to your limit -- small increase.",
+            reps = repRange.floor,
+            note = "Ceiling hit but close to your limit, small increase.",
             plateauStatus = status,
         )
     }

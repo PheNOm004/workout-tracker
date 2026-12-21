@@ -99,7 +99,7 @@ fun buildDayHistoryEntries(setLogs: List<SetLog>, exercisesById: Map<Long, Exerc
             val exercise = exercisesById[log.exerciseId] ?: return@mapNotNull null
             val description = when (exercise.loggingType) {
                 LoggingType.DURATION_DISTANCE.name -> {
-                    val distance = log.distanceKm?.let { " -- ${it}km" } ?: ""
+                    val distance = log.distanceKm?.let { " · ${it}km" } ?: ""
                     "${formatHistoryDuration(log.durationMinutes)}$distance"
                 }
                 LoggingType.HOLD.name -> "${log.holdSeconds ?: 0}s hold"
@@ -109,7 +109,9 @@ fun buildDayHistoryEntries(setLogs: List<SetLog>, exercisesById: Map<Long, Exerc
                     "${log.weightKg}kg x ${log.reps}"
                 }
             }
-            exercise.name to description
+            val sided = when (log.side) { "LEFT" -> "L $description"; "RIGHT" -> "R $description"; else -> description }
+            val noted = log.note?.takeIf { it.isNotBlank() }?.let { "$sided - $it" } ?: sided
+            exercise.name to noted
         }
         .groupBy({ it.first }, { it.second })
         .map { (name, descriptions) -> DayHistoryEntry(name, descriptions) }
@@ -191,10 +193,10 @@ fun WorkoutHistoryDialog(
 
             // Formatted date (HeatP style: EEEE, MMM d, yyyy)
             val formattedDateText = remember(title, date) {
-                date?.format(DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy"))
+                date?.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy"))
                     ?: runCatching {
                         val rawDate = if (title.startsWith("Workout on ")) title.removePrefix("Workout on ").trim() else title.trim()
-                        LocalDate.parse(rawDate).format(DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy"))
+                        LocalDate.parse(rawDate).format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy"))
                     }.getOrDefault(title)
             }
 
@@ -202,7 +204,7 @@ fun WorkoutHistoryDialog(
                 text = formattedDateText,
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 6.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
             )
 
             // Subtitle & Pills row (Routine name + Duration pill)
@@ -211,7 +213,7 @@ fun WorkoutHistoryDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 14.dp),
+                    .padding(bottom = 16.dp),
             ) {
                 if (label != null) {
                     Text(
@@ -229,7 +231,7 @@ fun WorkoutHistoryDialog(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Icon(
                                 Icons.Filled.Schedule,
@@ -249,7 +251,7 @@ fun WorkoutHistoryDialog(
                 val worked = muscleIntensities.keys
                 // A card of its own, with the worked regions named underneath, so the map reads as a summary
                 // of the day rather than a loose graphic floating above the list.
-                SurfaceCard(modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+                SurfaceCard(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -302,7 +304,7 @@ fun WorkoutHistoryDialog(
                                 modifier = Modifier.size(24.dp),
                             )
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "No exercises logged",
                             style = MaterialTheme.typography.titleMedium,
@@ -320,7 +322,7 @@ fun WorkoutHistoryDialog(
             } else if (groupedEntries.isNotEmpty()) {
                 groupedEntries.forEachIndexed { groupIndex, group ->
                     if (groupIndex > 0) {
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
                     // Section Header (HeatP style)
                     Row(
@@ -338,7 +340,7 @@ fun WorkoutHistoryDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = group.regionLabel.uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = EyebrowStyle,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
@@ -364,7 +366,7 @@ fun WorkoutHistoryDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                         ) {
                             group.entries.forEachIndexed { index, entry ->
                                 if (index > 0) {
@@ -380,9 +382,9 @@ fun WorkoutHistoryDialog(
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(top = 6.dp),
+                                        modifier = Modifier.padding(top = 8.dp),
                                     ) {
                                         entry.setDescriptions.forEach { setDesc ->
                                             Surface(
@@ -393,7 +395,7 @@ fun WorkoutHistoryDialog(
                                                     text = setDesc,
                                                     style = LedgerFigureValue.copy(fontSize = 12.sp),
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                                 )
                                             }
                                         }
@@ -412,7 +414,7 @@ fun WorkoutHistoryDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         entries.forEachIndexed { index, entry ->
                             if (index > 0) {
@@ -428,9 +430,9 @@ fun WorkoutHistoryDialog(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(top = 6.dp),
+                                    modifier = Modifier.padding(top = 8.dp),
                                 ) {
                                     entry.setDescriptions.forEach { setDesc ->
                                         Surface(
@@ -441,7 +443,7 @@ fun WorkoutHistoryDialog(
                                                 text = setDesc,
                                                 style = LedgerFigureValue.copy(fontSize = 12.sp),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             )
                                         }
                                     }
