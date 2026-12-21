@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogueVersion": 4,
+  "catalogueVersion": 5,
   "exercises": [
     {
       "key": "timego.seed.v1.barbell-bench-press",
@@ -836,48 +836,6 @@
       "easierVariationKey": null,
       "harderVariationKeys": [],
       "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.incline-smith-machine-press",
-      "name": "Incline Smith Machine Press",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CHEST",
-        "FRONT_DELTS",
-        "TRICEPS"
-      ],
-      "muscleWeights": {
-        "FRONT_DELTS": 55,
-        "TRICEPS": 50
-      },
-      "equipment": [
-        "machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "Incline Smith Machine Press trains chest, front delts through a controlled range of motion.",
-      "setup": [
-        "Set up the listed equipment securely and choose a manageable resistance.",
-        "Use a stable stance and begin from a comfortable joint position."
-      ],
-      "steps": [
-        "Brace gently and move into the working range without forcing it.",
-        "Complete the main action smoothly while keeping the listed muscles engaged.",
-        "Return under control and reset before the next repetition."
-      ],
-      "cues": [
-        "Move smoothly; do not chase momentum.",
-        "Stop the set when position or control breaks down."
-      ],
-      "mistakes": [
-        "Using more load or speed than can be controlled.",
-        "Forcing a painful range instead of adjusting or stopping."
-      ],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
       "key": "timego.seed.v1.standing-mid-cable-fly",
@@ -6512,33 +6470,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.cable-rope-hammer-curl",
-      "name": "Cable Rope Hammer Curl",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "BICEPS",
-        "FOREARMS"
-      ],
-      "muscleWeights": {
-        "FOREARMS": 25
-      },
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.machine-preacher-curl",
       "name": "Machine Preacher Curl",
       "aliases": [],
@@ -9848,33 +9779,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.reverse-fly",
-      "name": "Reverse Fly",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "REAR_DELTS",
-        "UPPER_BACK"
-      ],
-      "muscleWeights": {
-        "UPPER_BACK": 40
-      },
-      "equipment": [
-        "appropriate resistance"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.shrugs",
       "name": "Shrugs",
       "aliases": [],
@@ -12611,30 +12515,6 @@
       "easierVariationKey": null,
       "harderVariationKeys": [],
       "reviewStatus": "REVIEWED_COMPLETE"
-    },
-    {
-      "key": "timego.seed.v1.bodyweight-single-leg-calf-raise",
-      "name": "Bodyweight Single-Leg Calf Raise",
-      "aliases": [],
-      "category": "CALISTHENICS",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CALVES"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "bodyweight"
-      ],
-      "difficulty": "ADVANCED",
-      "complexity": "HIGH",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": "timego.seed.v1.bodyweight-calf-raise",
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
     },
     {
       "key": "timego.seed.v1.glute-march",
@@ -21588,36 +21468,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.smith-machine-incline-bench-press",
-      "name": "Smith Machine Incline Bench Press",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CHEST",
-        "FRONT_DELTS",
-        "TRICEPS"
-      ],
-      "muscleWeights": {
-        "FRONT_DELTS": 55,
-        "TRICEPS": 50
-      },
-      "equipment": [
-        "machine",
-        "bench"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.smith-machine-shrug",
       "name": "Smith Machine Shrug",
       "aliases": [],
@@ -26133,33 +25983,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.bayesian-curl",
-      "name": "Bayesian Curl",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "BICEPS",
-        "FOREARMS"
-      ],
-      "muscleWeights": {
-        "FOREARMS": 30
-      },
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.single-leg-calf-raise",
       "name": "Single-Leg Calf Raise",
       "aliases": [],
@@ -26230,30 +26053,6 @@
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.cable-overhead-triceps-extension",
-      "name": "Cable Overhead Triceps Extension",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "TRICEPS"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "LOW",
       "purpose": "",
       "setup": [],
       "steps": [],
@@ -26500,79 +26299,35 @@
         "TRICEPS": 50
       },
       "equipment": [
-        "machine",
-        "bench"
-      ],
-      "difficulty": "BEGINNER",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.machine-incline-press",
-      "name": "Machine Incline Press",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CHEST",
-        "FRONT_DELTS",
-        "TRICEPS"
-      ],
-      "muscleWeights": {
-        "FRONT_DELTS": 55,
-        "TRICEPS": 50
-      },
-      "equipment": [
         "machine"
       ],
-      "difficulty": "BEGINNER",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
+      "difficulty": "INTERMEDIATE",
+      "complexity": "MEDIUM",
+      "purpose": "Smith Machine Incline Press trains chest, front delts through a controlled range of motion.",
+      "setup": [
+        "Set up the listed equipment securely and choose a manageable resistance.",
+        "Use a stable stance and begin from a comfortable joint position."
+      ],
+      "steps": [
+        "Brace gently and move into the working range without forcing it.",
+        "Complete the main action smoothly while keeping the listed muscles engaged.",
+        "Return under control and reset before the next repetition."
+      ],
+      "cues": [
+        "Move smoothly; do not chase momentum.",
+        "Stop the set when position or control breaks down."
+      ],
+      "mistakes": [
+        "Using more load or speed than can be controlled.",
+        "Forcing a painful range instead of adjusting or stopping."
+      ],
       "easierVariationKey": null,
       "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
+      "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
       "key": "timego.seed.v1.rope-hammer-curl",
       "name": "Rope Hammer Curl",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "BICEPS",
-        "FOREARMS"
-      ],
-      "muscleWeights": {
-        "FOREARMS": 30
-      },
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "BEGINNER",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.cable-bicep-curl",
-      "name": "Cable Bicep Curl",
       "aliases": [],
       "category": "STRENGTH",
       "loggingType": "WEIGHT_REPS",
