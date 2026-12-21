@@ -44,7 +44,6 @@ import com.lsing.timego.domain.checkSessionAutoClose
 import com.lsing.timego.domain.expandMuscleGroupRegions
 import com.lsing.timego.domain.exerciseUsageFrequency
 import com.lsing.timego.domain.exercisesRankedByFrequency
-import com.lsing.timego.domain.quickAddExercises
 import com.lsing.timego.domain.lastTrainedDatesByMuscleGroup
 import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
 import com.lsing.timego.domain.lastWorkingSetByExercise
@@ -240,8 +239,13 @@ class LogViewModel(
         onReady(id)
     }
 
-    private val _quickAddExercises = MutableStateFlow<List<Exercise>>(emptyList())
-    val quickAddExercises: StateFlow<List<Exercise>> = _quickAddExercises.asStateFlow()
+    private val _sessionExerciseIds = MutableStateFlow<Set<Long>>(emptySet())
+
+    fun updateActiveSessionExercises(exerciseIds: Set<Long>) {
+        if (_sessionExerciseIds.value != exerciseIds) {
+            _sessionExerciseIds.value = exerciseIds
+        }
+    }
 
     private val _favoriteExerciseIds = MutableStateFlow<Set<Long>>(emptySet())
     val favoriteExerciseIds: StateFlow<Set<Long>> = _favoriteExerciseIds.asStateFlow()
@@ -415,6 +419,73 @@ class LogViewModel(
 
     private val _activeSessionSetsByExercise = MutableStateFlow<Map<Long, List<SetLog>>>(emptyMap())
     val activeSessionSetsByExercise: StateFlow<Map<Long, List<SetLog>>> = _activeSessionSetsByExercise.asStateFlow()
+
+    private data class QuickAddHistoryInputs(
+        val exercises: List<Exercise>,
+        val setLogs: List<SetLog>,
+        val sessions: List<WorkoutSession>,
+        val variantIndex: com.lsing.timego.domain.VariantIndex,
+        val lastUsedVariants: Map<String, Long>,
+    )
+
+    private data class QuickAddSessionInputs(
+        val sessionState: SessionUiState,
+        val sessionExerciseIds: Set<Long>,
+        val activeSetsByExercise: Map<Long, List<SetLog>>,
+        val favoriteIds: Set<Long>,
+        val selectedRoutineId: Long?,
+    )
+
+    private data class QuickAddTargetInputs(
+        val suggestions: Map<Long, OverloadSuggestion>,
+        val holdSuggestions: Map<Long, HoldSuggestion>,
+        val lastWorkingSets: Map<Long, SetLog>,
+        val latestBodyWeightKg: Double?,
+        val activePrescriptions: Map<String, com.lsing.timego.data.Prescription>,
+    )
+
+    private data class QuickAddMetaInputs(
+        val routines: List<Routine>,
+        val routineExercisesById: Map<Long, List<Exercise>>,
+        val trainingProfile: TrainingProfile,
+    )
+
+    val quickAddState: StateFlow<QuickAddUiState> = combine(
+        combine(_exerciseLibrary, repository.setLogs, repository.sessions, variantIndex, lastUsedVariants, ::QuickAddHistoryInputs),
+        combine(_sessionState, _sessionExerciseIds, _activeSessionSetsByExercise, _favoriteExerciseIds, _selectedRoutineId, ::QuickAddSessionInputs),
+        combine(suggestions, holdSuggestions, _lastWorkingSets, _latestBodyWeightKg, activePrescriptions, ::QuickAddTargetInputs),
+        combine(_routines, _routineExercisesById, trainingProfile, ::QuickAddMetaInputs),
+    ) { history, session, targets, meta ->
+        val activeSession = session.sessionState as? SessionUiState.Active ?: return@combine QuickAddUiState()
+        val effectiveSessionIds = if (session.sessionExerciseIds.isNotEmpty()) {
+            session.sessionExerciseIds + session.activeSetsByExercise.keys
+        } else {
+            val routineIds = session.selectedRoutineId?.let { id ->
+                meta.routineExercisesById[id].orEmpty().mapTo(mutableSetOf()) { it.id }
+            }.orEmpty()
+            routineIds + session.activeSetsByExercise.keys
+        }
+        val selectedRoutine = session.selectedRoutineId?.let { id -> meta.routines.firstOrNull { it.id == id } }
+        buildQuickAddUiState(
+            allExercises = history.exercises,
+            setLogs = history.setLogs,
+            sessions = history.sessions,
+            variantIndex = history.variantIndex,
+            lastUsedVariants = history.lastUsedVariants,
+            sessionExerciseIds = effectiveSessionIds,
+            favoriteExerciseIds = session.favoriteIds,
+            selectedRoutine = selectedRoutine,
+            activeSessionId = activeSession.sessionId,
+            suggestions = targets.suggestions,
+            holdSuggestions = targets.holdSuggestions,
+            lastWorkingSets = targets.lastWorkingSets,
+            latestBodyWeightKg = targets.latestBodyWeightKg,
+            activePrescriptions = targets.activePrescriptions,
+            trainingProfile = meta.trainingProfile,
+            today = LocalDate.now(),
+        )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuickAddUiState())
 
     private val _landingSummary = MutableStateFlow(
         LandingSummary(
@@ -712,23 +783,6 @@ class LogViewModel(
         }
         val rankedExercises = exercisesRankedByFrequency(filteredExercises, exerciseUsageCounts)
         _displayedExercises.value = rankedExercises
-        val activeExerciseIds = _activeSessionSetsByExercise.value.keys
-        val hasLoggedSet = activeExerciseIds.isNotEmpty()
-        val strengthContext = activeExerciseIds.any { id ->
-            allExercises.firstOrNull { it.id == id }?.category in setOf(
-                ExerciseCategory.STRENGTH.name,
-                ExerciseCategory.CALISTHENICS.name,
-            )
-        }
-        _quickAddExercises.value = if (hasLoggedSet && strengthContext) {
-            val quickAddPool = exercisesRankedByFrequency(allExercises, exerciseUsageCounts)
-            quickAddExercises(
-                quickAddPool.filter { it.category in setOf(ExerciseCategory.STRENGTH.name, ExerciseCategory.CALISTHENICS.name) },
-                exerciseUsageCounts,
-            )
-        } else {
-            emptyList()
-        }
     }
 
     /** Splits suggestion computation by loggingType: WEIGHT_REPS exercises get a weight/reps
@@ -891,6 +945,7 @@ class LogViewModel(
             autoCloseJob = null
             _activeSessionSets.value = emptyList()
             _activeSessionSetsByExercise.value = emptyMap()
+            _sessionExerciseIds.value = emptySet()
             _sessionState.value = SessionUiState.NoActiveSession
         }
         // Publish the active-session UI first. The landing summary is derived in the background
@@ -1106,6 +1161,7 @@ class LogViewModel(
                 latestSessions.map { if (it.id == current.sessionId) it.copy(endEpochMillis = endedAt) else it }
             }
             refreshLandingSummary(allExercises, latestSetLogs, latestSessions)
+            _sessionExerciseIds.value = emptySet()
             _sessionState.value = SessionUiState.NoActiveSession
             com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
         }

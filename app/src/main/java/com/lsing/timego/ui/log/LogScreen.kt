@@ -1155,7 +1155,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
 ) {
     val exercises by viewModel.displayedExercises.collectAsStateWithLifecycle()
     val libraryExercises by viewModel.exerciseLibrary.collectAsStateWithLifecycle()
-    val quickAddExercises by viewModel.quickAddExercises.collectAsStateWithLifecycle()
+    val quickAddState by viewModel.quickAddState.collectAsStateWithLifecycle()
     val favoriteExerciseIds by viewModel.favoriteExerciseIds.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val holdSuggestions by viewModel.holdSuggestions.collectAsStateWithLifecycle()
@@ -1191,6 +1191,9 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     val selectedExercises = remember(selectedExerciseIds, swaps, activeSessionSetsByExercise, exercisesById) {
         com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys)
             .mapNotNull { exercisesById[it] }
+    }
+    LaunchedEffect(selectedExercises) {
+        viewModel.updateActiveSessionExercises(selectedExercises.mapTo(mutableSetOf()) { it.id })
     }
     // Every exercise on screen shows its sets and reps: the routine's numbers first, then starting rules for anything outside a
     // routine (a freestyle workout, or an exercise added on the day).
@@ -1535,34 +1538,21 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                 }
             }
             item(key = "quickAdd") {
-                SectionHeader("Quick add", topPadding = Spacing.Small)
-                if (quickAddExercises.isNotEmpty()) {
+                if (quickAddState.cards.isNotEmpty()) {
+                    SectionHeader("Quick add", topPadding = Spacing.Small)
                     FlowRow(
                         modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.Small),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
                     ) {
-                        quickAddExercises.forEach { exercise ->
+                        quickAddState.cards.forEach { card ->
                             AnimatedAssistChip(
                                 onClick = {
-                                    onSelectExercise(exercise.id)
+                                    onSelectExercise(card.exercise.id)
                                 },
-                                label = { Text(exercise.name) },
+                                label = { Text(card.displayName) },
                             )
                         }
                     }
-                } else {
-                    val hasLoggedStrength = activeSessionSetsByExercise.keys.any { id ->
-                        libraryExercises.firstOrNull { it.id == id }?.category in setOf(
-                            ExerciseCategory.STRENGTH.name,
-                            ExerciseCategory.CALISTHENICS.name,
-                        )
-                    }
-                    Text(
-                        if (hasLoggedStrength) "No familiar strength exercises to add yet." else "Log a strength or calisthenics set to unlock session-aware quick add.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = Spacing.Small),
-                    )
                 }
             }
             item(key = "logExerciseAction") {
