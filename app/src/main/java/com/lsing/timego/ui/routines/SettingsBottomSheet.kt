@@ -443,5 +443,13 @@ private fun TrainingProfileSummary(profile: TrainingProfile) {
                 Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.6f))
             }
         }
+        if (profile.heightCm != null || profile.weightKg != null) {
+            Text(
+                "Height and weight are your latest Body page entries.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.ExtraSmall),
+            )
+        }
     }
 }
