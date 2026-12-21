@@ -180,6 +180,16 @@ internal fun formatNeglectedReason(muscleGroup: String, daysSince: Int?): String
     }
 }
 
+internal fun resolveEffectiveQuickAddSessionIds(
+    sessionExerciseIds: Set<Long>,
+    activeSetExerciseIds: Set<Long>,
+    routineExerciseIds: Set<Long>,
+): Set<Long> = if (sessionExerciseIds.isNotEmpty()) {
+    sessionExerciseIds + activeSetExerciseIds
+} else {
+    routineExerciseIds + activeSetExerciseIds
+}
+
 internal fun buildQuickAddUiState(
     allExercises: List<Exercise>,
     setLogs: List<SetLog>,

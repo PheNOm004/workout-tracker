@@ -429,11 +429,10 @@ class LogViewModel(
     )
 
     private data class QuickAddSessionInputs(
-        val sessionState: SessionUiState,
+        val activeSessionId: Long?,
         val sessionExerciseIds: Set<Long>,
-        val activeSetsByExercise: Map<Long, List<SetLog>>,
+        val activeSetExerciseIds: Set<Long>,
         val favoriteIds: Set<Long>,
-        val selectedRoutineId: Long?,
     )
 
     private data class QuickAddTargetInputs(
@@ -444,28 +443,42 @@ class LogViewModel(
         val activePrescriptions: Map<String, com.lsing.timego.data.Prescription>,
     )
 
+    private data class QuickAddRoutineSelection(
+        val routine: Routine?,
+        val routineExerciseIds: Set<Long>,
+    )
+
     private data class QuickAddMetaInputs(
-        val routines: List<Routine>,
-        val routineExercisesById: Map<Long, List<Exercise>>,
+        val routineSelection: QuickAddRoutineSelection,
         val trainingProfile: TrainingProfile,
     )
 
     val quickAddState: StateFlow<QuickAddUiState> = combine(
         combine(_exerciseLibrary, repository.setLogs, repository.sessions, variantIndex, lastUsedVariants, ::QuickAddHistoryInputs),
-        combine(_sessionState, _sessionExerciseIds, _activeSessionSetsByExercise, _favoriteExerciseIds, _selectedRoutineId, ::QuickAddSessionInputs),
+        combine(
+            _sessionState.map { (it as? SessionUiState.Active)?.sessionId }.distinctUntilChanged(),
+            _sessionExerciseIds,
+            _activeSessionSetsByExercise.map { it.keys }.distinctUntilChanged(),
+            _favoriteExerciseIds,
+            ::QuickAddSessionInputs,
+        ),
         combine(suggestions, holdSuggestions, _lastWorkingSets, _latestBodyWeightKg, activePrescriptions, ::QuickAddTargetInputs),
-        combine(_routines, _routineExercisesById, trainingProfile, ::QuickAddMetaInputs),
+        combine(
+            combine(_selectedRoutineId, _routines, _routineExercisesById) { id, routines, byId ->
+                val routine = id?.let { rid -> routines.firstOrNull { it.id == rid } }
+                val routineIds = id?.let { rid -> byId[rid].orEmpty().mapTo(mutableSetOf()) { it.id } }.orEmpty()
+                QuickAddRoutineSelection(routine, routineIds)
+            }.distinctUntilChanged(),
+            trainingProfile,
+            ::QuickAddMetaInputs,
+        ),
     ) { history, session, targets, meta ->
-        val activeSession = session.sessionState as? SessionUiState.Active ?: return@combine QuickAddUiState()
-        val effectiveSessionIds = if (session.sessionExerciseIds.isNotEmpty()) {
-            session.sessionExerciseIds + session.activeSetsByExercise.keys
-        } else {
-            val routineIds = session.selectedRoutineId?.let { id ->
-                meta.routineExercisesById[id].orEmpty().mapTo(mutableSetOf()) { it.id }
-            }.orEmpty()
-            routineIds + session.activeSetsByExercise.keys
-        }
-        val selectedRoutine = session.selectedRoutineId?.let { id -> meta.routines.firstOrNull { it.id == id } }
+        val activeSessionId = session.activeSessionId ?: return@combine QuickAddUiState()
+        val effectiveSessionIds = resolveEffectiveQuickAddSessionIds(
+            sessionExerciseIds = session.sessionExerciseIds,
+            activeSetExerciseIds = session.activeSetExerciseIds,
+            routineExerciseIds = meta.routineSelection.routineExerciseIds,
+        )
         buildQuickAddUiState(
             allExercises = history.exercises,
             setLogs = history.setLogs,
@@ -474,8 +487,8 @@ class LogViewModel(
             lastUsedVariants = history.lastUsedVariants,
             sessionExerciseIds = effectiveSessionIds,
             favoriteExerciseIds = session.favoriteIds,
-            selectedRoutine = selectedRoutine,
-            activeSessionId = activeSession.sessionId,
+            selectedRoutine = meta.routineSelection.routine,
+            activeSessionId = activeSessionId,
             suggestions = targets.suggestions,
             holdSuggestions = targets.holdSuggestions,
             lastWorkingSets = targets.lastWorkingSets,

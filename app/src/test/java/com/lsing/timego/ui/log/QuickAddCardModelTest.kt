@@ -311,4 +311,24 @@ class QuickAddCardModelTest {
         assertEquals("Calves not trained in 1 day", formatNeglectedReason(MuscleGroup.CALVES.name, 1))
         assertEquals("Calves not trained in 41 days", formatNeglectedReason(MuscleGroup.CALVES.name, 41))
     }
+
+    @Test
+    fun `resolves effective session ids from explicit list or routine fallback plus active sets`() {
+        assertEquals(
+            setOf(1L, 2L, 3L),
+            resolveEffectiveQuickAddSessionIds(
+                sessionExerciseIds = setOf(1L, 2L),
+                activeSetExerciseIds = setOf(2L, 3L),
+                routineExerciseIds = setOf(99L),
+            ),
+        )
+        assertEquals(
+            setOf(10L, 11L, 3L),
+            resolveEffectiveQuickAddSessionIds(
+                sessionExerciseIds = emptySet(),
+                activeSetExerciseIds = setOf(3L),
+                routineExerciseIds = setOf(10L, 11L),
+            ),
+        )
+    }
 }
