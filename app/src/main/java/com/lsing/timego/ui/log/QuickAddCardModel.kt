@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.ExerciseCategory
 import com.lsing.timego.data.LoggingType
+import com.lsing.timego.data.MuscleGroup
 import com.lsing.timego.data.Prescription
 import com.lsing.timego.data.Routine
 import com.lsing.timego.data.SetLog
@@ -22,17 +23,21 @@ import com.lsing.timego.domain.rankQuickAddCandidates
 import com.lsing.timego.domain.targetAddedKg
 import com.lsing.timego.profile.TrainingProfile
 import com.lsing.timego.ui.common.exerciseDisplayRegion
+import com.lsing.timego.ui.common.formatEnumLabel
 import com.lsing.timego.ui.common.sessionDayLabel
 import java.time.LocalDate
+
+private const val QUICK_ADD_PRIMARY_MUSCLE_THRESHOLD = 70
 
 @Immutable
 data class QuickAddCardModel(
     val exercise: Exercise,
     val displayName: String,
     val regionLabel: String,
+    val primaryMuscleLabel: String?,
     val lastTimeText: String?,
-    val todayTargetText: String?,
-    val todayTargetIsCoach: Boolean,
+    val targetText: String?,
+    val targetIsCoach: Boolean,
     val reasonText: String,
 )
 
@@ -72,7 +77,19 @@ internal fun formatLastTimeSet(
     }
 }
 
-internal fun formatTodayTarget(
+internal fun primaryMuscleLabel(exercise: Exercise): String? {
+    val primary = exercise.muscleGroups
+        .map { group -> group to (exercise.muscleWeights[group] ?: 100) }
+        .filter { (_, weight) -> weight >= QUICK_ADD_PRIMARY_MUSCLE_THRESHOLD }
+    if (primary.isEmpty()) return null
+    val best = primary
+        .filterNot { (group, _) -> group == MuscleGroup.FULL_BODY.name }
+        .maxByOrNull { (_, weight) -> weight }
+        ?: primary.maxBy { (_, weight) -> weight }
+    return formatEnumLabel(best.first)
+}
+
+internal fun formatTarget(
     exercise: Exercise,
     suggestion: OverloadSuggestion?,
     holdSuggestion: HoldSuggestion?,
@@ -176,7 +193,7 @@ internal fun buildQuickAddUiState(
     val cards = candidates.map { candidate ->
         val ex = candidate.exercise
         val prescription = activePrescriptions[ex.name] ?: prescribeStandalone(ex, trainingProfile)
-        val (todayText, isCoach) = formatTodayTarget(
+        val (targetText, isCoach) = formatTarget(
             exercise = ex,
             suggestion = suggestions[ex.id],
             holdSuggestion = holdSuggestions[ex.id],
@@ -187,13 +204,14 @@ internal fun buildQuickAddUiState(
             exercise = ex,
             displayName = candidate.displayName,
             regionLabel = exerciseDisplayRegion(ex),
+            primaryMuscleLabel = primaryMuscleLabel(ex),
             lastTimeText = formatLastTimeSet(
                 exercise = ex,
                 lastWorkingSet = lastWorkingSets[ex.id],
                 latestCompletedSetFallback = latestCompletedByExercise[ex.id],
             ),
-            todayTargetText = todayText,
-            todayTargetIsCoach = isCoach,
+            targetText = targetText,
+            targetIsCoach = isCoach,
             reasonText = formatQuickAddReason(candidate, focusLabel, today),
         )
     }

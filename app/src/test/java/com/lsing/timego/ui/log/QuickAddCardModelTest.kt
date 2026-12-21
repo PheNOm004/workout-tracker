@@ -61,30 +61,74 @@ class QuickAddCardModelTest {
     }
 
     @Test
-    fun `formats today target from coach suggestion falls back to plan range or hides`() {
+    fun `formats target from coach suggestion falls back to plan range or hides`() {
         val strengthSug = OverloadSuggestion(weightKg = 45.0, reps = 12, note = "", plateauStatus = PlateauStatus.PROGRESSING)
-        val (sText, sCoach) = formatTodayTarget(legCurl, strengthSug, null, null, null)
+        val (sText, sCoach) = formatTarget(legCurl, strengthSug, null, null, null)
         assertEquals("45kg x 12", sText)
         assertTrue(sCoach)
 
         val caliSug = OverloadSuggestion(weightKg = 80.0, reps = 8, note = "", plateauStatus = PlateauStatus.PROGRESSING)
-        val (cText, cCoach) = formatTodayTarget(pullUp, caliSug, null, null, latestBodyWeightKg = 75.0)
+        val (cText, cCoach) = formatTarget(pullUp, caliSug, null, null, latestBodyWeightKg = 75.0)
         assertEquals("BW + 5.0kg x 8", cText)
         assertTrue(cCoach)
 
         val holdSug = HoldSuggestion(targetDurationSeconds = 50, note = "", plateauStatus = PlateauStatus.PROGRESSING)
-        val (hText, hCoach) = formatTodayTarget(deadHang, null, holdSug, null, null)
+        val (hText, hCoach) = formatTarget(deadHang, null, holdSug, null, null)
         assertEquals("50s", hText)
         assertTrue(hCoach)
 
         val rx = Prescription(sets = 3, repMin = 10, repMax = 15, restMinSec = 60, restMaxSec = 90, rpeLow = 7, rpeHigh = 8, tempo = "2-0-1-0")
-        val (pText, pCoach) = formatTodayTarget(legCurl, null, null, rx, null)
+        val (pText, pCoach) = formatTarget(legCurl, null, null, rx, null)
         assertEquals("3 x 10-15", pText)
         assertFalse(pCoach)
 
-        val (noneText, noneCoach) = formatTodayTarget(legCurl, null, null, null, null)
+        val (noneText, noneCoach) = formatTarget(legCurl, null, null, null, null)
         assertNull(noneText)
         assertFalse(noneCoach)
+    }
+
+    @Test
+    fun `derives primary muscle label from highest weight at least 70`() {
+        assertEquals("Hamstrings", primaryMuscleLabel(legCurl))
+
+        val rdl = Exercise(
+            id = 10,
+            name = "Romanian Deadlift",
+            muscleGroups = listOf(MuscleGroup.GLUTES.name, MuscleGroup.HAMSTRINGS.name, MuscleGroup.LOWER_BACK.name),
+            isCustom = false,
+            muscleWeights = mapOf(
+                MuscleGroup.GLUTES.name to 85,
+                MuscleGroup.HAMSTRINGS.name to 100,
+                MuscleGroup.LOWER_BACK.name to 60,
+            ),
+        )
+        assertEquals("Hamstrings", primaryMuscleLabel(rdl))
+
+        val lowWeightOnly = Exercise(
+            id = 11,
+            name = "Stabilizer Drill",
+            muscleGroups = listOf(MuscleGroup.ABS.name, MuscleGroup.OBLIQUES.name),
+            isCustom = true,
+            muscleWeights = mapOf(MuscleGroup.ABS.name to 60, MuscleGroup.OBLIQUES.name to 50),
+        )
+        assertNull(primaryMuscleLabel(lowWeightOnly))
+
+        val fullBodyFallback = Exercise(
+            id = 12,
+            name = "Burpee",
+            muscleGroups = listOf(MuscleGroup.FULL_BODY.name),
+            isCustom = false,
+        )
+        assertEquals("Full Body", primaryMuscleLabel(fullBodyFallback))
+
+        val prefersSpecificOverFullBody = Exercise(
+            id = 13,
+            name = "Clean and Press",
+            muscleGroups = listOf(MuscleGroup.FULL_BODY.name, MuscleGroup.SIDE_DELTS.name),
+            isCustom = false,
+            muscleWeights = mapOf(MuscleGroup.FULL_BODY.name to 100, MuscleGroup.SIDE_DELTS.name to 80),
+        )
+        assertEquals("Side Delts", primaryMuscleLabel(prefersSpecificOverFullBody))
     }
 
     @Test
