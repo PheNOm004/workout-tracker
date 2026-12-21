@@ -254,6 +254,10 @@ class LogViewModel(
     private val _selectedRoutineId = MutableStateFlow<Long?>(null)
     val selectedRoutineId: StateFlow<Long?> = _selectedRoutineId.asStateFlow()
 
+    /** The training profile with Body page height and weight, for the swap sheet's program-aware suggestions. */
+    val trainingProfile: StateFlow<TrainingProfile> = profileRepository.profile
+        .stateIn(viewModelScope, SharingStarted.Eagerly, TrainingProfile())
+
     private val _sessionSwaps = MutableStateFlow<List<Pair<Long, Long>>>(emptyList())
 
     /** Program prescriptions (sets, rep range, target RPE, rest, tempo) for the selected routine, keyed by

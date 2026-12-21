@@ -225,6 +225,9 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             exercises = exercises,
             onDismiss = { showRoutineForm = false },
             onCreate = { name, exerciseIds, days, notes -> viewModel.createRoutine(name, exerciseIds, days, notes) },
+            guidanceByKey = guidanceByKey,
+            programOthers = com.lsing.timego.domain.programScopeOthers(routines, routineExercisesById, null),
+            profile = trainingProfile,
         )
     }
 
@@ -235,6 +238,8 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             onCreate = { name, exerciseIds, days, notes -> viewModel.updateRoutine(routine.id, name, exerciseIds, days, notes) },
             guidanceByKey = guidanceByKey,
             onSwapped = { viewModel.carryPrescriptions(routine.id, it) },
+            programOthers = com.lsing.timego.domain.programScopeOthers(routines, routineExercisesById, routine),
+            profile = trainingProfile,
             initial = RoutineFormInitial(
                 name = routine.name,
                 exerciseIds = routineExercisesById[routine.id].orEmpty().map { it.id },
@@ -252,6 +257,7 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             exercises = exercises,
             guidanceByKey = guidanceByKey,
             lengthWeeks = blockLengthWeeks,
+            profile = trainingProfile,
             prescriptionFor = { routine, exercise ->
                 if (routine.programId == com.lsing.timego.data.RIR_PROGRAM_ID) {
                     val source = prescriptionSources.firstOrNull { it.routineId == routine.id && it.exerciseId == exercise.id }?.sourceName ?: exercise.name

@@ -40,6 +40,7 @@ import com.lsing.timego.data.guidance.ExerciseGuidance
 import com.lsing.timego.domain.RotationSwap
 import com.lsing.timego.domain.accessoryExerciseIds
 import com.lsing.timego.domain.alternativesFor
+import com.lsing.timego.domain.smartAlternativesFor
 import com.lsing.timego.domain.decodeRotation
 import com.lsing.timego.domain.encodeRotation
 import com.lsing.timego.domain.prescriptionLabel
@@ -181,6 +182,7 @@ internal fun RotationSheet(
     exercises: List<Exercise>,
     guidanceByKey: Map<String, ExerciseGuidance>,
     lengthWeeks: Int,
+    profile: com.lsing.timego.profile.TrainingProfile,
     prescriptionFor: (Routine, Exercise) -> com.lsing.timego.data.Prescription?,
     replacementPrescriptionFor: (Routine, Exercise, Exercise) -> com.lsing.timego.data.Prescription?,
     onApply: (List<RotationSwap>) -> Unit,
@@ -200,7 +202,16 @@ internal fun RotationSheet(
             val inRoutine = routineExercisesById[routineId].orEmpty().map { it.id }.toSet()
             RoutineSwapSheet(
                 original = original,
-                alternatives = alternativesFor(original, exercises).filter { it.id !in inRoutine && it.id !in stagedTargets(staged, routineId) },
+                alternatives = run {
+                    // The program as it will be once the other staged choices apply; this exercise's own pending choice is set aside.
+                    val others = staged.filterNot { it.routineId == routineId && it.fromId == exerciseId }
+                    val scope = routines.map { routine ->
+                        routineExercisesById[routine.id].orEmpty().map { exercise ->
+                            others.firstOrNull { it.routineId == routine.id && it.fromId == exercise.id }?.let { exercisesById[it.toId] } ?: exercise
+                        }
+                    }
+                    smartAlternativesFor(original, exercises, scope, stagedTargets(others, routineId), profile).filter { it.id !in inRoutine }
+                },
                 guidanceByKey = guidanceByKey,
                 footnote = "Added to your list. Nothing is saved until you apply.",
                 onPick = { alternative ->

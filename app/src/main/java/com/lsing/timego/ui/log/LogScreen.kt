@@ -1172,13 +1172,19 @@ private fun LoggingContent(
             .distinct().mapNotNull { exercisesById[it] }
     }
     val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
+    val allRoutines by viewModel.routines.collectAsStateWithLifecycle()
+    val routineExercisesByRoutine by viewModel.routineExercisesById.collectAsStateWithLifecycle()
+    val selectedRoutineId by viewModel.selectedRoutineId.collectAsStateWithLifecycle()
+    val profile by viewModel.trainingProfile.collectAsStateWithLifecycle()
     var swapTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
     val swappableNames = remember(selectedExercises, libraryExercises) {
         selectedExercises.filter { com.lsing.timego.domain.alternativesFor(it, libraryExercises).isNotEmpty() }.map { it.name }.toSet()
     }
     swapTargetId?.let { id -> exercisesById[id] }?.let { target ->
         val inSession = selectedExercises.map { it.id }.toSet()
-        val rows = com.lsing.timego.domain.alternativesFor(target, libraryExercises).filter { it.id !in inSession }.map { alternative ->
+        val scope = com.lsing.timego.domain.programScope(allRoutines, routineExercisesByRoutine, allRoutines.firstOrNull { it.id == selectedRoutineId }, selectedExercises)
+        val options = com.lsing.timego.domain.smartAlternativesFor(target, libraryExercises, scope, emptySet(), profile).filter { it.id !in inSession }
+        val rows = options.map { alternative ->
             AlternativeRow(
                 exercise = alternative,
                 difference = com.lsing.timego.domain.differenceNote(target, guidanceByKey[target.catalogueKey], alternative, guidanceByKey[alternative.catalogueKey]),

@@ -60,6 +60,8 @@ fun RoutineFormDialog(
     initial: RoutineFormInitial? = null,
     guidanceByKey: Map<String, com.lsing.timego.data.guidance.ExerciseGuidance> = emptyMap(),
     onSwapped: (List<Pair<Long, Long>>) -> Unit = {},
+    programOthers: List<List<Exercise>> = emptyList(),
+    profile: com.lsing.timego.profile.TrainingProfile? = null,
 ) {
     var routineName by remember { mutableStateOf(initial?.name.orEmpty()) }
     val selectedExerciseIds = remember { mutableStateOf(initial?.exerciseIds.orEmpty()) }
@@ -69,7 +71,9 @@ fun RoutineFormDialog(
     var swapRecords by remember { mutableStateOf(listOf<Pair<Long, Long>>()) }
     val exercisesById = remember(exercises) { exercises.associateBy { it.id } }
     swapTargetId?.let { exercisesById[it] }?.let { target ->
-        val alternatives = com.lsing.timego.domain.alternativesFor(target, exercises).filter { it.id !in selectedExerciseIds.value }
+        val working = selectedExerciseIds.value.mapNotNull { exercisesById[it] }
+        val alternatives = com.lsing.timego.domain.smartAlternativesFor(target, exercises, programOthers + listOf(working), emptySet(), profile)
+            .filter { it.id !in selectedExerciseIds.value }
         com.lsing.timego.ui.log.RoutineSwapSheet(
             original = target,
             alternatives = alternatives,

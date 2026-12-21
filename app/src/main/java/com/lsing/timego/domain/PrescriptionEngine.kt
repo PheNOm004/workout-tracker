@@ -86,6 +86,13 @@ private fun weeklySetsFor(experience: ExperienceLevel): Int = when (experience) 
     ExperienceLevel.ADVANCED -> 18
 }
 
+/** Hard sets per muscle per week this profile aims for, or null while goal or experience is missing. */
+fun weeklySetsTarget(profile: TrainingProfile): Double? {
+    val goal = profile.goal ?: return null
+    val experience = profile.experience ?: return null
+    return weeklySetsFor(experience) * goalFactor(goal)
+}
+
 private fun goalFactor(goal: TrainingGoal): Double = when (goal) {
     TrainingGoal.HYPERTROPHY -> 1.0
     TrainingGoal.STRENGTH -> 0.8
