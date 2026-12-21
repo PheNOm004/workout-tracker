@@ -39,8 +39,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material.icons.outlined.Settings
 import com.lsing.timego.ui.common.TimeGoDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -496,32 +494,13 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
                 }
             }
             if (!onPreinstalledPage && untrainedGroups.isNotEmpty()) {
-                item {
-                    Text(
-                        "Not trained in a while",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth().padding(top = Spacing.Large, bottom = Spacing.ExtraSmall),
+                item(key = "neglectedMuscles") {
+                    NeglectedMusclesSection(
+                        groups = untrainedGroups,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = Spacing.Large, bottom = Spacing.Medium),
                     )
-                    FlowRow(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.Medium)) {
-                        untrainedGroups.take(6).forEach { group ->
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(formatEnumLabel(group)) },
-                                colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.error),
-                                border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = MaterialTheme.colorScheme.error),
-                                modifier = Modifier.padding(end = Spacing.ExtraSmall, bottom = Spacing.ExtraSmall),
-                            )
-                        }
-                    }
-                    if (untrainedGroups.size > 6) {
-                        Text(
-                            "Showing the six longest-neglected groups.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = Spacing.Medium),
-                        )
-                    }
                 }
             }
         }
