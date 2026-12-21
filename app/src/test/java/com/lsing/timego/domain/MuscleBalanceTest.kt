@@ -420,4 +420,190 @@ class MuscleBalanceTest {
 
         assertEquals("QUADS", result[0])
     }
+
+    @Test
+    fun `muscleTrainingRhythms returns never-trained group with null date and empty buckets`() {
+        val today = LocalDate.of(2026, 12, 21)
+
+        val result = muscleTrainingRhythms(
+            groups = listOf("ADDUCTORS"),
+            setLogs = emptyList(),
+            exercisesById = emptyMap(),
+            sessionDateById = emptyMap(),
+            today = today,
+        )
+
+        assertEquals(1, result.size)
+        val item = result.single()
+        assertEquals("ADDUCTORS", item.muscleGroup)
+        assertEquals(null, item.daysSince)
+        assertEquals(List(12) { 0 }, item.weeklySetCounts)
+        assertEquals(null, item.lastTrainedDate)
+        assertEquals(null, item.lastExerciseName)
+        assertEquals(0, item.lastExerciseSetCount)
+    }
+
+    @Test
+    fun `muscleTrainingRhythms populates rightmost bucket when trained this week`() {
+        val today = LocalDate.of(2026, 12, 21)
+        val calves = Exercise(id = 10, name = "Standing Calf Raise", muscleGroups = listOf("CALVES"), isCustom = false)
+        val logs = listOf(
+            SetLog(id = 1, sessionId = 1, exerciseId = 10, weightKg = 60.0, reps = 12, targetReps = 12, loggedAtEpochMillis = 100),
+            SetLog(id = 2, sessionId = 1, exerciseId = 10, weightKg = 60.0, reps = 12, targetReps = 12, loggedAtEpochMillis = 200),
+            SetLog(id = 3, sessionId = 1, exerciseId = 10, weightKg = 60.0, reps = 12, targetReps = 12, loggedAtEpochMillis = 300),
+        )
+        val sessions = mapOf(1L to today.minusDays(2))
+
+        val result = muscleTrainingRhythms(
+            groups = listOf("CALVES"),
+            setLogs = logs,
+            exercisesById = mapOf(10L to calves),
+            sessionDateById = sessions,
+            today = today,
+        )
+
+        val item = result.single()
+        assertEquals(2, item.daysSince)
+        assertEquals(listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3), item.weeklySetCounts)
+        assertEquals(today.minusDays(2), item.lastTrainedDate)
+        assertEquals("Standing Calf Raise", item.lastExerciseName)
+        assertEquals(3, item.lastExerciseSetCount)
+    }
+
+    @Test
+    fun `muscleTrainingRhythms handles mid-window gap and sessions older than 12 weeks`() {
+        val today = LocalDate.of(2026, 12, 21)
+        val calves = Exercise(id = 10, name = "Standing Calf Raise", muscleGroups = listOf("CALVES"), isCustom = false)
+        val traps = Exercise(id = 11, name = "Barbell Shrug", muscleGroups = listOf("TRAPS"), isCustom = false)
+        val logs = listOf(
+            SetLog(id = 1, sessionId = 1, exerciseId = 10, weightKg = 60.0, reps = 12, targetReps = 12, loggedAtEpochMillis = 100),
+            SetLog(id = 2, sessionId = 1, exerciseId = 10, weightKg = 60.0, reps = 12, targetReps = 12, loggedAtEpochMillis = 200),
+            SetLog(id = 3, sessionId = 2, exerciseId = 11, weightKg = 80.0, reps = 10, targetReps = 10, loggedAtEpochMillis = 300),
+        )
+        val sessions = mapOf(
+            1L to today.minusDays(41), // 41 / 7 = 5 -> bucket 11 - 5 = 6
+            2L to today.minusDays(90), // outside 84-day window
+        )
+
+        val result = muscleTrainingRhythms(
+            groups = listOf("CALVES", "TRAPS"),
+            setLogs = logs,
+            exercisesById = mapOf(10L to calves, 11L to traps),
+            sessionDateById = sessions,
+            today = today,
+        )
+
+        val trapsItem = result.first { it.muscleGroup == "TRAPS" }
+        assertEquals(90, trapsItem.daysSince)
+        assertEquals(List(12) { 0 }, trapsItem.weeklySetCounts)
+        assertEquals(today.minusDays(90), trapsItem.lastTrainedDate)
+        assertEquals("Barbell Shrug", trapsItem.lastExerciseName)
+        assertEquals(1, trapsItem.lastExerciseSetCount)
+
+        val calvesItem = result.first { it.muscleGroup == "CALVES" }
+        assertEquals(41, calvesItem.daysSince)
+        assertEquals(listOf(0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0), calvesItem.weeklySetCounts)
+        assertEquals(today.minusDays(41), calvesItem.lastTrainedDate)
+        assertEquals("Standing Calf Raise", calvesItem.lastExerciseName)
+        assertEquals(2, calvesItem.lastExerciseSetCount)
+    }
+
+    @Test
+    fun `muscleTrainingRhythms buckets exact week boundaries relative to today`() {
+        val today = LocalDate.of(2026, 12, 21)
+        val forearms = Exercise(id = 12, name = "Wrist Curl", muscleGroups = listOf("FOREARMS"), isCustom = false)
+        val boundaryDaysAgo = listOf(0L, 6L, 7L, 13L, 77L, 83L, 84L)
+        val sessions = boundaryDaysAgo.mapIndexed { idx, days -> (idx + 1L) to today.minusDays(days) }.toMap()
+        val logs = boundaryDaysAgo.mapIndexed { idx, _ ->
+            SetLog(
+                id = idx + 1L,
+                sessionId = idx + 1L,
+                exerciseId = 12,
+                weightKg = 20.0,
+                reps = 15,
+                targetReps = 15,
+                loggedAtEpochMillis = (idx + 1L) * 100L,
+            )
+        }
+
+        val item = muscleTrainingRhythms(
+            groups = listOf("FOREARMS"),
+            setLogs = logs,
+            exercisesById = mapOf(12L to forearms),
+            sessionDateById = sessions,
+            today = today,
+        ).single()
+
+        // days 77 & 83 -> bucket 0; days 7 & 13 -> bucket 10; days 0 & 6 -> bucket 11; day 84 excluded
+        assertEquals(listOf(2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2), item.weeklySetCounts)
+        assertEquals(0, item.daysSince)
+    }
+
+    @Test
+    fun `muscleTrainingRhythms orders never-trained first then longest gap descending`() {
+        val today = LocalDate.of(2026, 12, 21)
+        val quads = Exercise(id = 1, name = "Squat", muscleGroups = listOf("QUADS"), isCustom = false)
+        val chest = Exercise(id = 2, name = "Bench", muscleGroups = listOf("CHEST"), isCustom = false)
+        val calves = Exercise(id = 3, name = "Calf Raise", muscleGroups = listOf("CALVES"), isCustom = false)
+        val logs = listOf(
+            SetLog(id = 1, sessionId = 1, exerciseId = 1, weightKg = 100.0, reps = 5, targetReps = 5, loggedAtEpochMillis = 1),
+            SetLog(id = 2, sessionId = 2, exerciseId = 2, weightKg = 60.0, reps = 8, targetReps = 8, loggedAtEpochMillis = 2),
+            SetLog(id = 3, sessionId = 3, exerciseId = 3, weightKg = 50.0, reps = 12, targetReps = 12, loggedAtEpochMillis = 3),
+        )
+        val sessions = mapOf(
+            1L to today.minusDays(5),
+            2L to today.minusDays(20),
+            3L to today.minusDays(41),
+        )
+
+        val result = muscleTrainingRhythms(
+            groups = listOf("QUADS", "CHEST", "ADDUCTORS", "CALVES"),
+            setLogs = logs,
+            exercisesById = mapOf(1L to quads, 2L to chest, 3L to calves),
+            sessionDateById = sessions,
+            today = today,
+        )
+
+        assertEquals(listOf("ADDUCTORS", "CALVES", "CHEST", "QUADS"), result.map { it.muscleGroup })
+    }
+
+    @Test
+    fun `muscleTrainingRhythms excludes warmup and cardio sets and picks latest exercise on lastTrainedDate`() {
+        val today = LocalDate.of(2026, 12, 21)
+        val bench = Exercise(id = 1, name = "Bench Press", muscleGroups = listOf("CHEST"), isCustom = false)
+        val fly = Exercise(id = 2, name = "Cable Fly", muscleGroups = listOf("CHEST"), isCustom = false)
+        val cardio = Exercise(
+            id = 3,
+            name = "Rowing",
+            muscleGroups = listOf("CHEST"),
+            category = com.lsing.timego.data.ExerciseCategory.CARDIO.name,
+            isCustom = false,
+        )
+        val lastDate = today.minusDays(14)
+        val logs = listOf(
+            SetLog(id = 1, sessionId = 1, exerciseId = 1, weightKg = 60.0, reps = 8, targetReps = 8, loggedAtEpochMillis = 100),
+            SetLog(id = 2, sessionId = 1, exerciseId = 2, weightKg = 20.0, reps = 12, targetReps = 12, loggedAtEpochMillis = 200),
+            SetLog(id = 3, sessionId = 1, exerciseId = 2, weightKg = 20.0, reps = 12, targetReps = 12, loggedAtEpochMillis = 300),
+            SetLog(id = 4, sessionId = 1, exerciseId = 2, weightKg = 15.0, reps = 12, targetReps = 12, isWarmup = true, loggedAtEpochMillis = 400),
+            SetLog(id = 5, sessionId = 2, exerciseId = 3, weightKg = 0.0, reps = 0, targetReps = 0, durationMinutes = 10.0, loggedAtEpochMillis = 500),
+        )
+        val sessions = mapOf(
+            1L to lastDate,
+            2L to today.minusDays(1),
+        )
+
+        val item = muscleTrainingRhythms(
+            groups = listOf("CHEST"),
+            setLogs = logs,
+            exercisesById = mapOf(1L to bench, 2L to fly, 3L to cardio),
+            sessionDateById = sessions,
+            today = today,
+        ).single()
+
+        assertEquals(14, item.daysSince)
+        assertEquals(lastDate, item.lastTrainedDate)
+        assertEquals("Cable Fly", item.lastExerciseName)
+        assertEquals(2, item.lastExerciseSetCount)
+        assertEquals(listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0), item.weeklySetCounts)
+    }
 }

@@ -74,6 +74,16 @@ fun lastTrainedDatesByMuscleGroup(
     return result
 }
 
+private fun workedMuscleGroups(
+    exercise: Exercise,
+    threshold: Int = SYNERGIST_RECOVERY_THRESHOLD,
+): List<String> =
+    exercise.muscleGroups
+        .filter { (exercise.muscleWeights[it] ?: 100) >= threshold }
+        .flatMap { group ->
+            if (group == MuscleGroup.FULL_BODY.name) ANATOMICAL_MUSCLE_GROUPS else listOf(group)
+        }
+
 /** Tracks the most recent date each muscle group was loaded as either a primary mover or a
  *  heavy synergist (EMG weight >= [threshold]). Used by the recommendation engine to monitor
  *  collateral synergist fatigue (e.g. Triceps loaded during heavy bench press) so secondary movers
@@ -89,15 +99,93 @@ fun lastWorkedDatesByMuscleGroup(
         val exercise = exercisesById[log.exerciseId] ?: continue
         if (!isTrainingSet(log, exercise)) continue
         val date = sessionDateById[log.sessionId] ?: continue
-        val groups = exercise.muscleGroups.filter { (exercise.muscleWeights[it] ?: 100) >= threshold }.flatMap { group ->
-            if (group == MuscleGroup.FULL_BODY.name) ANATOMICAL_MUSCLE_GROUPS else listOf(group)
-        }
-        for (group in groups) {
+        for (group in workedMuscleGroups(exercise, threshold)) {
             val current = result[group]
             if (current == null || date.isAfter(current)) result[group] = date
         }
     }
     return result
+}
+
+@androidx.compose.runtime.Immutable
+data class MuscleTrainingRhythm(
+    val muscleGroup: String,
+    val daysSince: Int?,
+    val weeklySetCounts: List<Int>,
+    val lastTrainedDate: LocalDate?,
+    val lastExerciseName: String?,
+    val lastExerciseSetCount: Int,
+)
+
+/** Per-group training rhythm over the trailing [weeks] weeks (oldest bucket at index 0, current
+ *  week at index [weeks] - 1, boundaries relative to [today]). Ordered never-trained first, then
+ *  longest gap descending using [rankUntrainedMuscleGroups]. */
+fun muscleTrainingRhythms(
+    groups: List<String>,
+    setLogs: List<SetLog>,
+    exercisesById: Map<Long, Exercise>,
+    sessionDateById: Map<Long, LocalDate>,
+    today: LocalDate,
+    weeks: Int = 12,
+    threshold: Int = SYNERGIST_RECOVERY_THRESHOLD,
+    lastWorkedByGroup: Map<String, LocalDate> = lastWorkedDatesByMuscleGroup(
+        setLogs = setLogs,
+        exercisesById = exercisesById,
+        sessionDateById = sessionDateById,
+        threshold = threshold,
+    ),
+): List<MuscleTrainingRhythm> {
+    if (groups.isEmpty()) return emptyList()
+    val windowDays = weeks * 7L
+    val targetGroups = groups.toSet()
+    val bucketsByGroup = groups.associateWith { IntArray(weeks) }
+    val lastSetByGroup = mutableMapOf<String, SetLog>()
+    val lastSessionCounts = mutableMapOf<String, MutableMap<Pair<Long, Long>, Int>>()
+
+    for (log in setLogs) {
+        val exercise = exercisesById[log.exerciseId] ?: continue
+        if (!isTrainingSet(log, exercise)) continue
+        val date = sessionDateById[log.sessionId] ?: continue
+        val daysAgo = ChronoUnit.DAYS.between(date, today)
+        val bucketIndex = if (daysAgo in 0 until windowDays) {
+            weeks - 1 - (daysAgo / 7L).toInt()
+        } else {
+            -1
+        }
+        for (group in workedMuscleGroups(exercise, threshold)) {
+            if (group !in targetGroups) continue
+            if (bucketIndex >= 0) {
+                bucketsByGroup.getValue(group)[bucketIndex]++
+            }
+            if (date == lastWorkedByGroup[group]) {
+                val previous = lastSetByGroup[group]
+                if (previous == null || log.loggedAtEpochMillis >= previous.loggedAtEpochMillis) {
+                    lastSetByGroup[group] = log
+                }
+                val counts = lastSessionCounts.getOrPut(group) { mutableMapOf() }
+                val key = log.sessionId to log.exerciseId
+                counts[key] = (counts[key] ?: 0) + 1
+            }
+        }
+    }
+
+    return rankUntrainedMuscleGroups(groups, lastWorkedByGroup, today).map { group ->
+        val lastDate = lastWorkedByGroup[group]
+        val daysSince = lastDate?.let { ChronoUnit.DAYS.between(it, today).coerceAtLeast(0).toInt() }
+        val lastLog = lastSetByGroup[group]
+        val lastExerciseName = lastLog?.let { exercisesById[it.exerciseId]?.name }
+        val lastExerciseSetCount = lastLog?.let {
+            lastSessionCounts[group]?.get(it.sessionId to it.exerciseId)
+        } ?: 0
+        MuscleTrainingRhythm(
+            muscleGroup = group,
+            daysSince = daysSince,
+            weeklySetCounts = bucketsByGroup.getValue(group).toList(),
+            lastTrainedDate = lastDate,
+            lastExerciseName = lastExerciseName,
+            lastExerciseSetCount = lastExerciseSetCount,
+        )
+    }
 }
 
 fun untrainedMuscleGroups(
