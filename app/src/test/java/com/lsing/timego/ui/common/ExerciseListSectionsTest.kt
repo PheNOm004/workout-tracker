@@ -32,6 +32,13 @@ class ExerciseListSectionsTest {
     }
 
     @Test
+    fun `boundedExerciseSearch finds a merged exercise by its old name`() {
+        val rearDeltFly = Exercise(id = 1, name = "Rear Delt Fly", muscleGroups = listOf("REAR_DELTS"), isCustom = false)
+
+        assertEquals(listOf(rearDeltFly), boundedExerciseSearch(listOf(rearDeltFly), "reverse fly"))
+    }
+
+    @Test
     fun `boundedExerciseSearch treats spaced and hyphenated queries as equivalent`() {
         val exercise = Exercise(id = 1, name = "Pull-Up", muscleGroups = listOf("LATS"), isCustom = false)
 

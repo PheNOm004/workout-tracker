@@ -1,6 +1,7 @@
 package com.lsing.timego.domain
 
 import com.lsing.timego.data.BodyMetric
+import com.lsing.timego.data.EXERCISE_MERGES
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.Routine
 import com.lsing.timego.data.RoutineExercise
@@ -41,7 +42,9 @@ private fun resolveLiveExerciseId(
     liveByName: Map<String, Exercise>,
 ): Long? {
     backupExercise.catalogueKey?.let { key -> liveByCatalogueKey[key]?.let { return it.id } }
-    return liveByName[backupExercise.name]?.id
+    liveByName[backupExercise.name]?.let { return it.id }
+    // A name merged away by EXERCISE_MERGES (an older backup) resolves to the exercise it was folded into.
+    return EXERCISE_MERGES[backupExercise.name]?.let { liveByName[it]?.id }
 }
 
 /** Plans a restore as a pure diff against live data: a backup session is imported only when no

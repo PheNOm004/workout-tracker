@@ -54,6 +54,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.ExerciseCategory
 import com.lsing.timego.data.MuscleGroup
+import com.lsing.timego.data.searchAliasesFor
 import com.lsing.timego.data.SetLog
 import com.lsing.timego.domain.ProgressTimeframe
 import com.lsing.timego.domain.isCardioOnlySession
@@ -311,7 +312,9 @@ internal fun boundedExerciseSearch(exercises: List<Exercise>, query: String): Li
     if (normalizedQuery.isBlank()) return emptyList()
     return exercises
         .asSequence()
-        .filter { normalizeForSearch(it.name).contains(normalizedQuery) }
+        .filter { exercise ->
+            (listOf(exercise.name) + searchAliasesFor(exercise.name)).any { normalizeForSearch(it).contains(normalizedQuery) }
+        }
         .take(EXERCISE_SEARCH_RESULT_LIMIT)
         .toList()
 }
