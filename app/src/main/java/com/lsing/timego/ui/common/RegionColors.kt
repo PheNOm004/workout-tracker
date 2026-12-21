@@ -19,25 +19,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import com.lsing.timego.ui.theme.PlateArms
-import com.lsing.timego.ui.theme.PlateBlue
-import com.lsing.timego.ui.theme.PlateChest
-import com.lsing.timego.ui.theme.PlateGreen
-import com.lsing.timego.ui.theme.PlateSteel
-import com.lsing.timego.ui.theme.PlateYellow
+import com.lsing.timego.ui.theme.DarkPalette
+import com.lsing.timego.ui.theme.DarkScheme
+import com.lsing.timego.ui.theme.LightPalette
+import com.lsing.timego.ui.theme.LightScheme
+import com.lsing.timego.ui.theme.LocalTimeGoPalette
+import com.lsing.timego.ui.theme.TimeGoPalette
 
-/** The plate colour that identifies a body region everywhere it appears: chest pink, back blue, shoulders
+/** Pure region plate colour lookup backed by [TimeGoPalette]: chest violet, back blue, shoulders
+ *  yellow, legs green, arms white, core and cardio steel. Shared by Compose UI and home-screen widgets. */
+fun regionColorForPalette(label: String, palette: TimeGoPalette): Color = when (label) {
+    SessionDisplayRegion.CHEST.label -> palette.chest
+    SessionDisplayRegion.BACK.label -> palette.blue
+    SessionDisplayRegion.SHOULDERS.label -> palette.yellow
+    SessionDisplayRegion.LEGS.label -> palette.green
+    SessionDisplayRegion.ARMS.label -> palette.arms
+    else -> palette.steel
+}
+
+/** ARGB plate colour for non-Compose surfaces (home-screen widgets) matching [regionColor]. */
+fun regionColorArgb(label: String, darkTheme: Boolean): Int =
+    regionColorForPalette(label, if (darkTheme) DarkPalette else LightPalette).toArgb()
+
+/** The plate colour that identifies a body region everywhere it appears: chest violet, back blue, shoulders
  *  yellow, legs green, arms white, core and anything else steel. */
 @Composable
-fun regionColor(label: String): Color = when (label) {
-    SessionDisplayRegion.CHEST.label -> PlateChest
-    SessionDisplayRegion.BACK.label -> PlateBlue
-    SessionDisplayRegion.SHOULDERS.label -> PlateYellow
-    SessionDisplayRegion.LEGS.label -> PlateGreen
-    SessionDisplayRegion.ARMS.label -> PlateArms
-    else -> PlateSteel
-}
+fun regionColor(label: String): Color = regionColorForPalette(label, LocalTimeGoPalette.current)
 
 /** Lightness step of a muscle within its region colour: sub-groups share the region's hue and differ in shade
  *  (lats vs upper back, biceps vs triceps vs forearms). Positive lightens, negative darkens; for arms (a neutral)
@@ -52,19 +61,35 @@ private val SUBGROUP_SHADE = mapOf(
     MuscleGroup.ABS.name to 0f, MuscleGroup.OBLIQUES.name to -0.35f,
 )
 
-/** The region colour of [group], shaded by its sub-group so neighbouring muscles stay distinguishable. */
-@Composable
-fun muscleGroupColor(group: String, hasBackMuscles: Boolean = false): Color {
-    val region = sessionDisplayRegion(group, hasBackMuscles) ?: return PlateSteel
-    val base = regionColor(region.label)
+/** Pure sub-group shaded region colour, shared by Compose body diagrams and home-screen widgets. */
+fun muscleGroupColorForPalette(
+    group: String,
+    palette: TimeGoPalette,
+    surface: Color,
+    hasBackMuscles: Boolean = false,
+): Color {
+    val region = sessionDisplayRegion(group, hasBackMuscles) ?: return palette.steel
+    val base = regionColorForPalette(region.label, palette)
     val shade = SUBGROUP_SHADE[group] ?: 0f
     return when {
         shade == 0f -> base
-        region == SessionDisplayRegion.ARMS -> lerp(base, MaterialTheme.colorScheme.surface, -shade)
+        region == SessionDisplayRegion.ARMS -> lerp(base, surface, -shade)
         shade > 0f -> lerp(base, Color.White, shade)
         else -> lerp(base, Color.Black, -shade)
     }
 }
+
+/** ARGB sub-group shaded colour for non-Compose surfaces (home-screen widgets) matching [muscleGroupColor]. */
+fun muscleGroupColorArgb(group: String, darkTheme: Boolean, hasBackMuscles: Boolean = false): Int {
+    val palette = if (darkTheme) DarkPalette else LightPalette
+    val surface = if (darkTheme) DarkScheme.surface else LightScheme.surface
+    return muscleGroupColorForPalette(group, palette, surface, hasBackMuscles).toArgb()
+}
+
+/** The region colour of [group], shaded by its sub-group so neighbouring muscles stay distinguishable. */
+@Composable
+fun muscleGroupColor(group: String, hasBackMuscles: Boolean = false): Color =
+    muscleGroupColorForPalette(group, LocalTimeGoPalette.current, MaterialTheme.colorScheme.surface, hasBackMuscles)
 
 /** The distinct body regions a set of muscle groups touches, in the usual chest-to-core order. */
 fun regionLabelsFor(groups: Collection<String>): List<String> {

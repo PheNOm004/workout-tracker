@@ -30,6 +30,8 @@ import com.lsing.timego.ui.common.BACK_BODY_VIEWBOX
 import com.lsing.timego.ui.common.FRONT_BODY_PATHS
 import com.lsing.timego.ui.common.FRONT_BODY_VIEWBOX
 import com.lsing.timego.ui.common.MusclePathSpec
+import com.lsing.timego.ui.common.muscleGroupColorArgb
+import com.lsing.timego.ui.common.regionColorArgb
 
 private data class CachedWidgetShape(
     val path: Path,
@@ -71,22 +73,9 @@ object WidgetBitmapRenderer {
     private const val STRUCTURAL_TONE = 0.08f
     /** Extra neutral alpha for a region worked in the last 7 days (brightness, never hue: the lit muscle stays the only colour). */
     private const val LOAD_BRIGHTNESS = 0.12f
-    /** Sub-group strength inside a lit region (1 = full plate colour); lower steps toward the ground. */
-    private val ACTIVE_SHADE = mapOf(
-        "FOREARMS" to 0.70f, "TRICEPS" to 0.86f, "UPPER_BACK" to 0.84f, "TRAPS" to 0.68f, "REAR_DELTS" to 0.90f,
-        "SIDE_DELTS" to 0.90f,
-    )
 
-    private fun mixChannel(fg: Int, bg: Int, k: Float): Int = (fg * k + bg * (1f - k)).toInt().coerceIn(0, 255)
-
-    fun plateColorInt(region: WidgetPlateRegion, darkTheme: Boolean): Int = when (region) {
-        WidgetPlateRegion.CHEST -> Color.parseColor(if (darkTheme) "#BB8AEF" else "#7F36BC")
-        WidgetPlateRegion.BACK -> Color.parseColor(if (darkTheme) "#65A7FA" else "#145EC1")
-        WidgetPlateRegion.SHOULDERS -> Color.parseColor(if (darkTheme) "#F8CC2F" else "#B37900")
-        WidgetPlateRegion.LEGS -> Color.parseColor(if (darkTheme) "#3EC87D" else "#007840")
-        WidgetPlateRegion.ARMS -> Color.parseColor(if (darkTheme) "#F0F2F4" else "#14161A")
-        WidgetPlateRegion.CORE -> Color.parseColor(if (darkTheme) "#A7AFB5" else "#5D646A")
-    }
+    fun plateColorInt(region: WidgetPlateRegion, darkTheme: Boolean): Int =
+        regionColorArgb(region.label, darkTheme)
 
     /**
      * Renders a zoomed partial anatomical vector cropped to [cropGroups], highlighting [activeGroups]
@@ -161,7 +150,12 @@ object WidgetBitmapRenderer {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
         }
         val ink = if (darkTheme) Color.parseColor("#F0F2F4") else Color.parseColor("#14161A")
-        val ground = if (darkTheme) Color.parseColor("#14181E") else Color.parseColor("#EFF0F3")
+        val hasBackMuscles = activeGroups.any {
+            it == MuscleGroup.LATS.name ||
+                it == MuscleGroup.UPPER_BACK.name ||
+                it == MuscleGroup.LOWER_BACK.name ||
+                it == MuscleGroup.TRAPS.name
+        }
 
         for (shape in shapes) {
             if (shape.isOutline) canvas.drawPath(shape.path, outlineFill)
@@ -173,14 +167,8 @@ object WidgetBitmapRenderer {
             if (shape.isOutline) continue
             val group = shape.muscleGroup?.name
             if (group != null && group in activeGroups) {
-                val base = plateColorInt(plateRegionForMuscleGroup(group), darkTheme)
-                val shade = ACTIVE_SHADE[group] ?: 1f
-                activePaint.color = Color.argb(
-                    200,
-                    mixChannel(Color.red(base), Color.red(ground), shade),
-                    mixChannel(Color.green(base), Color.green(ground), shade),
-                    mixChannel(Color.blue(base), Color.blue(ground), shade),
-                )
+                val shaded = muscleGroupColorArgb(group, darkTheme, hasBackMuscles)
+                activePaint.color = Color.argb(200, Color.red(shaded), Color.green(shaded), Color.blue(shaded))
                 canvas.drawPath(shape.path, activePaint)
             } else {
                 val load = group?.let { regionLoads[plateRegionForMuscleGroup(it)] } ?: 0f

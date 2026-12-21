@@ -18,9 +18,10 @@ enum class WidgetPlateRegion(val label: String) {
     CORE("Core"),
 }
 
-fun plateRegionForMuscleGroup(groupName: String): WidgetPlateRegion = when (groupName.uppercase()) {
+fun plateRegionForMuscleGroup(groupName: String, hasBackMuscles: Boolean = false): WidgetPlateRegion = when (groupName.uppercase()) {
     "CHEST" -> WidgetPlateRegion.CHEST
-    "LATS", "UPPER_BACK", "LOWER_BACK", "TRAPS", "REAR_DELTS", "BACK" -> WidgetPlateRegion.BACK
+    "LATS", "UPPER_BACK", "LOWER_BACK", "TRAPS", "BACK" -> WidgetPlateRegion.BACK
+    "REAR_DELTS" -> if (hasBackMuscles) WidgetPlateRegion.BACK else WidgetPlateRegion.SHOULDERS
     "SHOULDERS", "FRONT_DELTS", "SIDE_DELTS" -> WidgetPlateRegion.SHOULDERS
     "QUADS", "HAMSTRINGS", "GLUTES", "CALVES", "LEGS", "ADDUCTORS", "ABDUCTORS" -> WidgetPlateRegion.LEGS
     "BICEPS", "TRICEPS", "FOREARMS", "ARMS" -> WidgetPlateRegion.ARMS
