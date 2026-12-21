@@ -4,11 +4,14 @@ import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.ExerciseCategory
 import com.lsing.timego.data.MuscleGroup
 import com.lsing.timego.data.SetLog
+import com.lsing.timego.data.TrainingLean
 import com.lsing.timego.data.WorkoutSession
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.ln
 import kotlin.math.pow
+
+const val MAX_NEGLECTED_RECOMMENDATIONS = 3
 
 private const val RECENCY_HALF_LIFE_DAYS = 42.0
 private const val CO_OCCURRENCE_SMOOTHING_BETA = 3.0
@@ -90,6 +93,44 @@ private fun dominantPrimaryMuscle(exercise: Exercise): String {
 private fun familyKeyOf(exercise: Exercise, variantIndex: VariantIndex): String =
     variantIndex.infoOf(exercise)?.familyKey ?: "id:${exercise.id}"
 
+internal fun recencyWeightedSessionScore(
+    sessionIds: Set<Long>,
+    pastSessionsById: Map<Long, WorkoutSession>,
+    today: LocalDate,
+): Double {
+    var total = 0.0
+    for (sid in sessionIds) {
+        val date = pastSessionsById[sid]?.date ?: continue
+        val daysAgo = ChronoUnit.DAYS.between(date, today).coerceAtLeast(0L).toDouble()
+        total += 2.0.pow(-daysAgo / RECENCY_HALF_LIFE_DAYS)
+    }
+    return total
+}
+
+private fun pickFamiliarFamilyRepresentative(
+    members: List<Exercise>,
+    preferredId: Long?,
+    sessionsByExercise: Map<Long, Set<Long>>,
+    pastSessionsById: Map<Long, WorkoutSession>,
+    today: LocalDate,
+): Exercise = members.firstOrNull { it.id == preferredId }
+    ?: members.maxWith(
+        compareBy<Exercise> { recencyWeightedSessionScore(sessionsByExercise[it.id].orEmpty(), pastSessionsById, today) }
+            .thenByDescending { it.name }
+            .thenByDescending { it.id },
+    )
+
+data class NeglectedExerciseRecommendation(
+    val muscleGroup: String,
+    val daysSince: Int?,
+    val exercise: Exercise,
+    val familyKey: String,
+    val displayName: String,
+    val rawRecency: Double,
+    val isFamiliar: Boolean,
+    val lastDoneDate: LocalDate?,
+)
+
 /**
  * Ranks up to [limit] contextual Quick Add candidates using Alternative B:
  * - Excludes exercises already in the active session or Favorites (and their variant families).
@@ -150,16 +191,6 @@ fun rankQuickAddCandidates(
         familiesBySession.getOrPut(log.sessionId) { mutableSetOf() }.add(familyKey)
     }
 
-    fun recencySum(sessionIds: Set<Long>): Double {
-        var total = 0.0
-        for (sid in sessionIds) {
-            val date = pastSessionsById[sid]?.date ?: continue
-            val daysAgo = ChronoUnit.DAYS.between(date, today).coerceAtLeast(0L).toDouble()
-            total += 2.0.pow(-daysAgo / RECENCY_HALF_LIFE_DAYS)
-        }
-        return total
-    }
-
     // Group eligible non-excluded exercises into families that pass the familiarity bar.
     val eligibleByFamily = allExercises
         .asSequence()
@@ -179,13 +210,13 @@ fun rankQuickAddCandidates(
     )
 
     val preps = eligibleByFamily.map { (familyKey, members) ->
-        val preferredId = lastUsedVariants[familyKey]
-        val rep = members.firstOrNull { it.id == preferredId }
-            ?: members.maxWith(
-                compareBy<Exercise> { recencySum(sessionsByExercise[it.id].orEmpty()) }
-                    .thenByDescending { it.name }
-                    .thenByDescending { it.id },
-            )
+        val rep = pickFamiliarFamilyRepresentative(
+            members = members,
+            preferredId = lastUsedVariants[familyKey],
+            sessionsByExercise = sessionsByExercise,
+            pastSessionsById = pastSessionsById,
+            today = today,
+        )
         val fSessions = sessionsByFamily.getValue(familyKey)
         val lastDone = fSessions.mapNotNull { pastSessionsById[it]?.date }.maxOrNull()
         FamilyPrep(
@@ -193,7 +224,7 @@ fun rankQuickAddCandidates(
             rep = rep,
             displayName = variantIndex.displayName(rep),
             sessionIds = fSessions,
-            rawRecency = recencySum(fSessions),
+            rawRecency = recencyWeightedSessionScore(fSessions, pastSessionsById, today),
             lastDoneDate = lastDone,
         )
     }
@@ -376,6 +407,139 @@ fun formatRelativeDaysAgo(date: LocalDate?, today: LocalDate): String {
             "$months months ago"
         }
     }
+}
+
+/** Picks one recommended exercise for each of the top [limit] neglected muscle groups
+ *  (already ordered by [muscleTrainingRhythms] / [rankUntrainedMuscleGroups]).
+ *  Prefers the exercise family the user knows best via [recencyWeightedSessionScore]; falls back
+ *  to [suggestedExerciseFor] over the highest-weight seed-catalogue primary movers when the user
+ *  has never trained any eligible exercise for that group. */
+fun recommendNeglectedMuscleExercises(
+    neglectedMuscles: List<MuscleTrainingRhythm>,
+    allExercises: List<Exercise>,
+    setLogs: List<SetLog>,
+    sessions: List<WorkoutSession>,
+    variantIndex: VariantIndex,
+    lastUsedVariants: Map<String, Long>,
+    sessionExerciseIds: Set<Long>,
+    favoriteExerciseIds: Set<Long>,
+    today: LocalDate,
+    activeSessionId: Long? = null,
+    trainingLean: TrainingLean = TrainingLean.BALANCED,
+    limit: Int = MAX_NEGLECTED_RECOMMENDATIONS,
+): List<NeglectedExerciseRecommendation> {
+    if (limit <= 0 || neglectedMuscles.isEmpty() || allExercises.isEmpty()) return emptyList()
+
+    val strengthCategories = setOf(ExerciseCategory.STRENGTH.name, ExerciseCategory.CALISTHENICS.name)
+    val exercisesById = allExercises.associateBy { it.id }
+    val familyByExerciseId = allExercises.associate { it.id to familyKeyOf(it, variantIndex) }
+
+    val excludedIds = sessionExerciseIds + favoriteExerciseIds
+    val excludedFamilies = excludedIds
+        .mapNotNull { exercisesById[it] }
+        .mapTo(mutableSetOf()) { familyByExerciseId.getValue(it.id) }
+
+    val pastSessionsById = sessions
+        .asSequence()
+        .filter { it.endEpochMillis != null && it.id != activeSessionId }
+        .associateBy { it.id }
+
+    val sessionsByFamily = mutableMapOf<String, MutableSet<Long>>()
+    val sessionsByExercise = mutableMapOf<Long, MutableSet<Long>>()
+    for (log in setLogs) {
+        if (log.sessionId !in pastSessionsById || log.isWarmup) continue
+        val exercise = exercisesById[log.exerciseId] ?: continue
+        if (exercise.category !in strengthCategories) continue
+        val familyKey = familyByExerciseId[exercise.id] ?: continue
+        sessionsByFamily.getOrPut(familyKey) { mutableSetOf() }.add(log.sessionId)
+        sessionsByExercise.getOrPut(exercise.id) { mutableSetOf() }.add(log.sessionId)
+    }
+
+    val usedFamilies = mutableSetOf<String>()
+    val recommendations = mutableListOf<NeglectedExerciseRecommendation>()
+
+    for (rhythm in neglectedMuscles.take(limit)) {
+        val group = rhythm.muscleGroup
+        val eligibleByFamily = allExercises
+            .asSequence()
+            .filter { ex ->
+                ex.category in strengthCategories &&
+                    group in primaryMuscleGroups(ex) &&
+                    familyByExerciseId.getValue(ex.id).let { it !in excludedFamilies && it !in usedFamilies }
+            }
+            .groupBy { familyByExerciseId.getValue(it.id) }
+
+        if (eligibleByFamily.isEmpty()) continue
+
+        val familiarFamilies = eligibleByFamily.filterKeys { !sessionsByFamily[it].isNullOrEmpty() }
+        if (familiarFamilies.isNotEmpty()) {
+            val best = familiarFamilies.entries
+                .map { (familyKey, members) ->
+                    val fSessions = sessionsByFamily.getValue(familyKey)
+                    val rep = pickFamiliarFamilyRepresentative(
+                        members = members,
+                        preferredId = lastUsedVariants[familyKey],
+                        sessionsByExercise = sessionsByExercise,
+                        pastSessionsById = pastSessionsById,
+                        today = today,
+                    )
+                    NeglectedExerciseRecommendation(
+                        muscleGroup = group,
+                        daysSince = rhythm.daysSince,
+                        exercise = rep,
+                        familyKey = familyKey,
+                        displayName = variantIndex.displayName(rep),
+                        rawRecency = recencyWeightedSessionScore(fSessions, pastSessionsById, today),
+                        isFamiliar = true,
+                        lastDoneDate = fSessions.mapNotNull { pastSessionsById[it]?.date }.maxOrNull(),
+                    )
+                }
+                .maxWith(
+                    compareBy<NeglectedExerciseRecommendation> { it.rawRecency }
+                        .thenByDescending { it.displayName }
+                        .thenByDescending { it.familyKey },
+                )
+            usedFamilies.add(best.familyKey)
+            recommendations.add(best)
+        } else {
+            val familyReps = eligibleByFamily.map { (familyKey, members) ->
+                val preferredId = lastUsedVariants[familyKey]
+                members.firstOrNull { it.id == preferredId }
+                    ?: members.maxWith(
+                        compareBy<Exercise> { variantIndex.infoOf(it)?.primaryKey == it.catalogueKey }
+                            .thenBy { !it.isCustom }
+                            .thenBy { it.muscleWeights[group] ?: 100 }
+                            .thenByDescending { it.name }
+                            .thenByDescending { it.id },
+                    )
+            }
+            val seedPreferred = familyReps.filterNot { it.isCustom }.ifEmpty { familyReps }
+            val maxWeight = seedPreferred.maxOf { it.muscleWeights[group] ?: 100 }
+            val topWeighted = seedPreferred.filter { (it.muscleWeights[group] ?: 100) == maxWeight }
+            val chosen = suggestedExerciseFor(
+                targetGroups = setOf(group),
+                exercises = topWeighted,
+                lean = trainingLean,
+                usageCounts = emptyMap(),
+            ) ?: continue
+            val chosenFamily = familyByExerciseId.getValue(chosen.id)
+            usedFamilies.add(chosenFamily)
+            recommendations.add(
+                NeglectedExerciseRecommendation(
+                    muscleGroup = group,
+                    daysSince = rhythm.daysSince,
+                    exercise = chosen,
+                    familyKey = chosenFamily,
+                    displayName = variantIndex.displayName(chosen),
+                    rawRecency = 0.0,
+                    isFamiliar = false,
+                    lastDoneDate = null,
+                ),
+            )
+        }
+    }
+
+    return recommendations
 }
 
 /** Short truthful reason line derived from [candidate]'s strongest ranking signal. */
