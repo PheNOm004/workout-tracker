@@ -642,6 +642,16 @@ class LogViewModel(
                         launch {
                             repository.bodyMetrics.collect { metrics ->
                                 _latestBodyWeightKg.value = latestWeightKg(metrics)
+                                if (allExercises.isNotEmpty()) {
+                                    refreshSuggestions(allExercises, latestSetLogs, latestSessions)
+                                }
+                            }
+                        }
+                        launch {
+                            activePrescriptions.collect {
+                                if (allExercises.isNotEmpty()) {
+                                    refreshSuggestions(allExercises, latestSetLogs, latestSessions)
+                                }
                             }
                         }
                     }
@@ -750,10 +760,16 @@ class LogViewModel(
                         .maxOfOrNull { com.lsing.timego.domain.estimatedOneRepMax(it.weightKg, it.reps) }
                         ?.let { e1rmMap[exercise.id] = it }
                     val strengthHistory = sessionTopSetHistory(exerciseSets, sessionStartById)
-                    val repRange = repRangeFor(exerciseSets, strengthHistory)
-                        ?: goalRepRange(currentTrainingProfile.goal)?.takeIf { exercise.category != ExerciseCategory.CALISTHENICS.name }
                     val isCalisthenics = exercise.category == ExerciseCategory.CALISTHENICS.name
                     val bodyWeightKg = _latestBodyWeightKg.value
+                    val prescription = activePrescriptions.value[exercise.name]
+                        ?: com.lsing.timego.domain.prescribeStandalone(exercise, currentTrainingProfile)
+                    val repRange = com.lsing.timego.domain.effectiveRepRange(
+                        prescription = prescription,
+                        historyRepRange = repRangeFor(exerciseSets, strengthHistory),
+                        goalRepRange = goalRepRange(currentTrainingProfile.goal),
+                        isCalisthenics = isCalisthenics,
+                    )
                     fun perfFor(set: SetLog): SetPerformance {
                         val effectiveWeight = if (isCalisthenics) {
                             com.lsing.timego.domain.effectiveTotalLoadKg(set.weightKg, set.addedWeightKg, bodyWeightKg)
