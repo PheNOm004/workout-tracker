@@ -121,3 +121,49 @@ fun freshMuscleRegionsSummary(
     val fresh = sorted.filter { it.value <= 0.5f }.map { it.key.label }
     return (if (fresh.isNotEmpty()) fresh else sorted.map { it.key.label }).take(limit)
 }
+
+data class NeglectedMuscleWidgetRow(
+    val muscleGroup: String,
+    val displayName: String,
+    val region: WidgetPlateRegion,
+    val weeklySetCounts: List<Int>,
+    val lastSessionWeekIndex: Int,
+    val daysLabel: String,
+)
+
+data class NeglectedMusclesWidgetSummary(
+    val rows: List<NeglectedMuscleWidgetRow>,
+    val totalNeglectedCount: Int,
+)
+
+fun buildNeglectedMusclesWidgetSummary(
+    rhythms: List<MuscleTrainingRhythm>,
+    limit: Int = 4,
+): NeglectedMusclesWidgetSummary {
+    val ordered = rhythms.sortedWith(
+        compareByDescending<MuscleTrainingRhythm> { it.daysSince == null }
+            .thenByDescending { it.daysSince ?: Int.MAX_VALUE },
+    )
+    val rows = ordered.take(limit.coerceAtLeast(0)).map { item ->
+        val displayName = item.muscleGroup
+            .lowercase()
+            .split("_")
+            .joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+        val lastSessionWeekIndex = item.daysSince
+            ?.takeIf { it in 0 until item.weeklySetCounts.size * 7 }
+            ?.let { item.weeklySetCounts.size - 1 - (it / 7) }
+            ?: -1
+        NeglectedMuscleWidgetRow(
+            muscleGroup = item.muscleGroup,
+            displayName = displayName,
+            region = plateRegionForMuscleGroup(item.muscleGroup),
+            weeklySetCounts = item.weeklySetCounts,
+            lastSessionWeekIndex = lastSessionWeekIndex,
+            daysLabel = item.daysSince?.let { "$it d" } ?: "Never",
+        )
+    }
+    return NeglectedMusclesWidgetSummary(
+        rows = rows,
+        totalNeglectedCount = rhythms.size,
+    )
+}

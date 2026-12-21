@@ -76,4 +76,61 @@ class WidgetDataMathTest {
         val fresh = freshMuscleRegionsSummary(intensities, limit = 2)
         assertEquals(listOf("Shoulders", "Arms"), fresh)
     }
+
+    @Test
+    fun `buildNeglectedMusclesWidgetSummary orders never first then longest gap and truncates`() {
+        val twelveWeeks = List(12) { 0 }
+        val rhythms = listOf(
+            MuscleTrainingRhythm("CHEST", daysSince = 14, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+            MuscleTrainingRhythm("UPPER_BACK", daysSince = 41, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+            MuscleTrainingRhythm("CALVES", daysSince = null, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+            MuscleTrainingRhythm("QUADS", daysSince = 21, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+            MuscleTrainingRhythm("BICEPS", daysSince = 9, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+        )
+
+        val summary = buildNeglectedMusclesWidgetSummary(rhythms, limit = 4)
+
+        assertEquals(5, summary.totalNeglectedCount)
+        assertEquals(listOf("CALVES", "UPPER_BACK", "QUADS", "CHEST"), summary.rows.map { it.muscleGroup })
+        assertEquals("Calves", summary.rows[0].displayName)
+        assertEquals(WidgetPlateRegion.LEGS, summary.rows[0].region)
+        assertEquals("Never", summary.rows[0].daysLabel)
+        assertEquals("Upper Back", summary.rows[1].displayName)
+        assertEquals(WidgetPlateRegion.BACK, summary.rows[1].region)
+        assertEquals("41 d", summary.rows[1].daysLabel)
+    }
+
+    @Test
+    fun `buildNeglectedMusclesWidgetSummary computes lastSessionWeekIndex bounds`() {
+        val twelveWeeks = List(12) { 0 }
+        val rhythms = listOf(
+            MuscleTrainingRhythm("CHEST", daysSince = 0, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+            MuscleTrainingRhythm("LATS", daysSince = 7, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+            MuscleTrainingRhythm("QUADS", daysSince = 83, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+            MuscleTrainingRhythm("GLUTES", daysSince = 84, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+            MuscleTrainingRhythm("ABS", daysSince = null, weeklySetCounts = twelveWeeks, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+        )
+
+        val byGroup = buildNeglectedMusclesWidgetSummary(rhythms, limit = 10).rows.associateBy { it.muscleGroup }
+
+        assertEquals(11, byGroup.getValue("CHEST").lastSessionWeekIndex)
+        assertEquals(10, byGroup.getValue("LATS").lastSessionWeekIndex)
+        assertEquals(0, byGroup.getValue("QUADS").lastSessionWeekIndex)
+        assertEquals(-1, byGroup.getValue("GLUTES").lastSessionWeekIndex)
+        assertEquals(-1, byGroup.getValue("ABS").lastSessionWeekIndex)
+    }
+
+    @Test
+    fun `buildNeglectedMusclesWidgetSummary handles empty input and zero limit`() {
+        val empty = buildNeglectedMusclesWidgetSummary(emptyList())
+        assertEquals(emptyList<NeglectedMuscleWidgetRow>(), empty.rows)
+        assertEquals(0, empty.totalNeglectedCount)
+
+        val rhythms = listOf(
+            MuscleTrainingRhythm("CHEST", daysSince = 14, weeklySetCounts = List(12) { 0 }, lastTrainedDate = null, lastExerciseName = null, lastExerciseSetCount = 0),
+        )
+        val zeroLimit = buildNeglectedMusclesWidgetSummary(rhythms, limit = 0)
+        assertEquals(emptyList<NeglectedMuscleWidgetRow>(), zeroLimit.rows)
+        assertEquals(1, zeroLimit.totalNeglectedCount)
+    }
 }
