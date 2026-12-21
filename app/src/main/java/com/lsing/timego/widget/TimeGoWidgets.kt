@@ -26,7 +26,7 @@ object TimeGoWidgets {
             val manager = AppWidgetManager.getInstance(appContext) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(appContext, GymCompanionWidgetProvider::class.java))
             if (ids.isEmpty()) return
-            val snapshot = WidgetSnapshotLoader.load(appContext)
+            val snapshot = WidgetSnapshotLoader.loadRestFast(appContext) ?: WidgetSnapshotLoader.load(appContext)
             val dark = (appContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             val views = GymCompanionWidgetProvider.buildViews(appContext, snapshot, dark)
             for (id in ids) {

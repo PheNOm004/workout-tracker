@@ -105,4 +105,15 @@ class RestTimerTest {
         assertEquals(80_000L, extended.startedAtMillis)
         assertEquals(15, extended.totalSeconds)
     }
+
+    @Test
+    fun `restAlarmDisposition handles on-time, short early wakeup, large early wakeup, and stale alarms`() {
+        assertEquals(RestAlarmDisposition.DELIVER_NOW, restAlarmDisposition(121_000L, 121_000L, 0L, 121_000L))
+        assertEquals(RestAlarmDisposition.DELIVER_NOW, restAlarmDisposition(121_000L, 121_000L, 0L, 120_500L))
+        assertEquals(RestAlarmDisposition.WAIT_SHORT, restAlarmDisposition(121_000L, 121_000L, 0L, 118_500L))
+        assertEquals(RestAlarmDisposition.RESCHEDULE, restAlarmDisposition(121_000L, 121_000L, 0L, 110_000L))
+        assertEquals(RestAlarmDisposition.IGNORE, restAlarmDisposition(121_000L, 121_000L, 121_000L, 121_000L))
+        assertEquals(RestAlarmDisposition.IGNORE, restAlarmDisposition(136_000L, 121_000L, 0L, 121_000L))
+        assertEquals(RestAlarmDisposition.IGNORE, restAlarmDisposition(0L, 121_000L, 0L, 121_000L))
+    }
 }

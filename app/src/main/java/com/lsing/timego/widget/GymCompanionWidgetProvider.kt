@@ -138,7 +138,12 @@ class GymCompanionWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.gym_rest_skip, if (isOver) "Done" else "Skip")
 
                 val base = chronometerBaseElapsed(endAt, nowWall, SystemClock.elapsedRealtime())
-                views.setChronometer(R.id.gym_rest_chronometer, base, null, true)
+                views.setChronometerCountDown(R.id.gym_rest_chronometer, !isOver)
+                views.setChronometer(R.id.gym_rest_chronometer, base, if (isOver) "+%s" else null, true)
+                views.setTextColor(
+                    R.id.gym_rest_chronometer,
+                    ContextCompat.getColor(context, if (isOver) R.color.widget_yellow else R.color.widget_text_primary),
+                )
 
                 val active = snapshot.activeRestGroups.toSet()
                 val (crop, useBack, _) = selectCrop(active)

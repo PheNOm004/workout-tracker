@@ -3,11 +3,16 @@ package com.lsing.timego.ui.log
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.lsing.timego.domain.RestAlarmDisposition
+import com.lsing.timego.domain.endAtMillis
 import com.lsing.timego.domain.extendedBy
+import com.lsing.timego.domain.isRestOver
+import com.lsing.timego.domain.restAlarmDisposition
 import com.lsing.timego.widget.TimeGoWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -22,8 +27,28 @@ class RestAlarmReceiver : BroadcastReceiver() {
                     when (action) {
                         ACTION_REST_FINISHED -> {
                             val expectedEndAt = intent.getLongExtra(EXTRA_END_AT_MILLIS, 0L)
-                            RestAlert.claimAndDeliverFinished(context, expectedEndAt, refreshWidgets = false)
-                            TimeGoWidgets.refreshRestWidgetsSuspend(context)
+                            val saved = RestTimerPrefs.read(context) ?: return@withTimeoutOrNull
+                            val now = System.currentTimeMillis()
+                            when (restAlarmDisposition(saved.state.endAtMillis, expectedEndAt, saved.alertedEndAt, now)) {
+                                RestAlarmDisposition.DELIVER_NOW -> {
+                                    RestAlert.claimAndDeliverFinished(context, expectedEndAt, now, refreshWidgets = false)
+                                    TimeGoWidgets.refreshRestWidgetsSuspend(context)
+                                }
+                                RestAlarmDisposition.WAIT_SHORT -> {
+                                    val waitMs = (saved.state.endAtMillis - now).coerceAtLeast(1L)
+                                    delay(waitMs)
+                                    RestAlert.claimAndDeliverFinished(context, expectedEndAt, refreshWidgets = false)
+                                    TimeGoWidgets.refreshRestWidgetsSuspend(context)
+                                }
+                                RestAlarmDisposition.RESCHEDULE -> {
+                                    RestAlert.schedule(context, saved.state, saved.exerciseName, saved.setLabel)
+                                }
+                                RestAlarmDisposition.IGNORE -> {
+                                    if (isRestOver(saved.state.endAtMillis, saved.alertedEndAt, now)) {
+                                        TimeGoWidgets.refreshRestWidgetsSuspend(context)
+                                    }
+                                }
+                            }
                         }
                         ACTION_ADD_15S -> {
                             val saved = RestTimerPrefs.read(context) ?: return@withTimeoutOrNull

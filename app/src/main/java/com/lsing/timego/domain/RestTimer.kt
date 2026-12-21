@@ -30,6 +30,37 @@ fun shouldFireRestAlert(
         alertedEndAtMillis != currentEndAtMillis &&
         nowMillis >= currentEndAtMillis - 500L
 
+enum class RestAlarmDisposition {
+    DELIVER_NOW,
+    WAIT_SHORT,
+    RESCHEDULE,
+    IGNORE,
+}
+
+private const val MAX_ALARM_SHORT_WAIT_MILLIS = 5_000L
+
+/** Decides how [RestAlarmReceiver] should handle an incoming expiry broadcast so an early wakeup
+ *  neither silently drops the expiry nor leaves the rest widget stuck in RESTING. */
+fun restAlarmDisposition(
+    currentEndAtMillis: Long,
+    expectedEndAtMillis: Long,
+    alertedEndAtMillis: Long,
+    nowMillis: Long,
+): RestAlarmDisposition {
+    if (currentEndAtMillis <= 0L ||
+        currentEndAtMillis != expectedEndAtMillis ||
+        alertedEndAtMillis == currentEndAtMillis
+    ) {
+        return RestAlarmDisposition.IGNORE
+    }
+    val remaining = currentEndAtMillis - nowMillis
+    return when {
+        remaining <= 500L -> RestAlarmDisposition.DELIVER_NOW
+        remaining <= MAX_ALARM_SHORT_WAIT_MILLIS -> RestAlarmDisposition.WAIT_SHORT
+        else -> RestAlarmDisposition.RESCHEDULE
+    }
+}
+
 fun RestTimerState.adjusted(deltaSeconds: Int): RestTimerState =
     copy(totalSeconds = (totalSeconds + deltaSeconds).coerceAtLeast(MIN_REST_SECONDS))
 

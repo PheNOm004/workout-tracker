@@ -51,6 +51,30 @@ data class WidgetSnapshot(
 )
 
 object WidgetSnapshotLoader {
+    /** Fast path for rest-timer updates (start, +15s, expiry) so [RestAlarmReceiver] flips the
+     *  Gym Companion widget without scanning all sessions, sets, and neglected-muscle history. */
+    suspend fun loadRestFast(context: Context): WidgetSnapshot? {
+        val activeRest = RestTimerPrefs.read(context) ?: return null
+        val db = TimeGoDatabase.getInstance(context)
+        val activeRestGroups = activeRest.exerciseId?.let { id -> db.exerciseDao().getById(id)?.muscleGroups }.orEmpty()
+        return WidgetSnapshot(
+            activeRest = activeRest,
+            activeRestGroups = activeRestGroups,
+            nextRoutineName = "Start Workout",
+            nextRoutineGroups = emptyList(),
+            nextRoutineRegions = emptyList(),
+            nextRoutineLastLabel = "",
+            weeklyStrip = WeeklyStripSummary(emptyList(), 0, 0),
+            muscleIntensities = emptyMap(),
+            regionLoads = emptyMap(),
+            freshRegions = emptyList(),
+            lastSessionLabel = "",
+            regionDaysSince = emptyMap(),
+            nextRoutineDaysSince = null,
+            neglectedMuscles = NeglectedMusclesWidgetSummary(emptyList(), 0),
+        )
+    }
+
     suspend fun load(context: Context): WidgetSnapshot {
         val db = TimeGoDatabase.getInstance(context)
         val sessions = db.sessionDao().getAll()
