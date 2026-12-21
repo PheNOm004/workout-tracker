@@ -887,7 +887,6 @@ val SEED_EXERCISES = listOf(
     strength("Weighted Crunch", MuscleGroup.ABS),
     calisthenics("Roman Chair Side Crunch", MuscleGroup.OBLIQUES),
     // Added 2026-11-03: common machine/cable/dumbbell staples that were missing
-    strength("Cable Crunch", MuscleGroup.ABS),
     strength("Dumbbell Romanian Deadlift", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.LOWER_BACK, MuscleGroup.TRAPS, weights = mapOf(MuscleGroup.GLUTES to 65, MuscleGroup.LOWER_BACK to 40, MuscleGroup.TRAPS to 20)),
     strength("Assisted Pull-Up Machine", MuscleGroup.LATS, MuscleGroup.UPPER_BACK, MuscleGroup.BICEPS, weights = mapOf(MuscleGroup.UPPER_BACK to 60, MuscleGroup.BICEPS to 40)),
     strength("Assisted Dip Machine", MuscleGroup.TRICEPS, MuscleGroup.CHEST, MuscleGroup.FRONT_DELTS, weights = mapOf(MuscleGroup.CHEST to 55, MuscleGroup.FRONT_DELTS to 40)),
@@ -900,7 +899,6 @@ val SEED_EXERCISES = listOf(
     calisthenics("Russian Twist", MuscleGroup.OBLIQUES, MuscleGroup.ABS, weights = mapOf(MuscleGroup.ABS to 60)),
     calisthenics("Decline Sit-Up", MuscleGroup.ABS),
     strength("Machine Lat Pulldown", MuscleGroup.LATS, MuscleGroup.BICEPS, MuscleGroup.UPPER_BACK, weights = mapOf(MuscleGroup.BICEPS to 35, MuscleGroup.UPPER_BACK to 50)),
-    strength("Dumbbell Shoulder Press", MuscleGroup.FRONT_DELTS, MuscleGroup.SIDE_DELTS, MuscleGroup.TRICEPS, MuscleGroup.TRAPS, weights = mapOf(MuscleGroup.SIDE_DELTS to 60, MuscleGroup.TRICEPS to 50, MuscleGroup.TRAPS to 25)),
     strength("EZ-Bar Skull Crusher", MuscleGroup.TRICEPS),
     strength("Smith Machine Incline Press", MuscleGroup.CHEST, MuscleGroup.FRONT_DELTS, MuscleGroup.TRICEPS, weights = mapOf(MuscleGroup.FRONT_DELTS to 55, MuscleGroup.TRICEPS to 50)),
     strength("Rope Hammer Curl", MuscleGroup.BICEPS, MuscleGroup.FOREARMS, weights = mapOf(MuscleGroup.FOREARMS to 30)),

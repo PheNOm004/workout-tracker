@@ -13,6 +13,8 @@ val EXERCISE_MERGES: Map<String, String> = mapOf(
     "Cable Rope Hammer Curl" to "Rope Hammer Curl",
     "Bodyweight Single-Leg Calf Raise" to "Single-Leg Calf Raise",
     "Reverse Fly" to "Rear Delt Fly",
+    "Cable Crunch" to "Cable Kneeling Crunch",
+    "Dumbbell Shoulder Press" to "Seated Dumbbell Shoulder Press",
 )
 
 fun searchAliasesFor(keptName: String): List<String> =

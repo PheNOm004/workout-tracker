@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogueVersion": 5,
+  "catalogueVersion": 6,
   "exercises": [
     {
       "key": "timego.seed.v1.barbell-bench-press",
@@ -2436,7 +2436,7 @@
         "UPPER_BACK": 35
       },
       "equipment": [
-        "appropriate resistance"
+        "trap bar"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -3708,7 +3708,6 @@
         "UPPER_BACK": 50
       },
       "equipment": [
-        "cable machine",
         "machine"
       ],
       "difficulty": "INTERMEDIATE",
@@ -4456,7 +4455,7 @@
         "CHEST": 20
       },
       "equipment": [
-        "appropriate resistance"
+        "weight plate"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -9284,7 +9283,7 @@
         "HAMSTRINGS": 25
       },
       "equipment": [
-        "appropriate resistance"
+        "trap bar"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -10304,7 +10303,7 @@
         "TRAPS": 50
       },
       "equipment": [
-        "appropriate resistance"
+        "trap bar"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -12872,7 +12871,7 @@
         "FRONT_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -12930,7 +12929,7 @@
         "TRICEPS": 55
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -12990,7 +12989,7 @@
         "FRONT_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -13164,7 +13163,7 @@
         "FRONT_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -13719,7 +13718,8 @@
         "BICEPS": 40
       },
       "equipment": [
-        "pull-up bar"
+        "pull-up bar",
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -13901,7 +13901,7 @@
         "REAR_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14002,7 +14002,7 @@
         "REAR_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -14035,7 +14035,7 @@
         "REAR_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14064,7 +14064,7 @@
         "TRAPS": 35
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14313,7 +14313,7 @@
         "UPPER_BACK": 50
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -14437,7 +14437,7 @@
         "SIDE_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14466,7 +14466,7 @@
         "FRONT_DELTS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -14974,7 +14974,7 @@
         "OBLIQUES": 20
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -19385,7 +19385,7 @@
         "LOWER_BACK": 35
       },
       "equipment": [
-        "appropriate resistance"
+        "sandbag"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -19416,7 +19416,7 @@
         "FOREARMS": 45
       },
       "equipment": [
-        "appropriate resistance"
+        "sandbag"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -22652,7 +22652,7 @@
         "LOWER_BACK": 35
       },
       "equipment": [
-        "appropriate resistance"
+        "sandbag"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -23257,7 +23257,7 @@
         "FRONT_DELTS": 45
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23286,7 +23286,7 @@
         "FRONT_DELTS": 45
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23317,7 +23317,7 @@
         "TRICEPS": 55
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23344,7 +23344,7 @@
         "FOREARMS": 30
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23371,7 +23371,7 @@
         "ABS": 35
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23398,7 +23398,7 @@
         "LATS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -23429,7 +23429,7 @@
         "TRAPS": 25
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "ADVANCED",
       "complexity": "HIGH",
@@ -23899,7 +23899,7 @@
         "FOREARMS": 45
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -24081,7 +24081,7 @@
         "TRICEPS": 40
       },
       "equipment": [
-        "bodyweight"
+        "rings"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -25870,30 +25870,6 @@
       "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
-      "key": "timego.seed.v1.cable-crunch",
-      "name": "Cable Crunch",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "ABS"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.dumbbell-romanian-deadlift",
       "name": "Dumbbell Romanian Deadlift",
       "aliases": [],
@@ -26218,37 +26194,6 @@
       ],
       "difficulty": "BEGINNER",
       "complexity": "LOW",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.dumbbell-shoulder-press",
-      "name": "Dumbbell Shoulder Press",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "FRONT_DELTS",
-        "SIDE_DELTS",
-        "TRICEPS",
-        "TRAPS"
-      ],
-      "muscleWeights": {
-        "SIDE_DELTS": 60,
-        "TRICEPS": 50,
-        "TRAPS": 25
-      },
-      "equipment": [
-        "dumbbells"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
       "purpose": "",
       "setup": [],
       "steps": [],

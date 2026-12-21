@@ -69,7 +69,7 @@ function validate({ allowIncomplete }) {
   const errors = [];
   if (document.schemaVersion !== 1) errors.push("schemaVersion must be 1");
   if (!Number.isInteger(document.catalogueVersion) || document.catalogueVersion < 1) errors.push("catalogueVersion must be a positive integer");
-  if (!Array.isArray(document.exercises) || document.exercises.length !== 839) errors.push(`expected 839 exercises, found ${document.exercises?.length ?? 0}`);
+  if (!Array.isArray(document.exercises) || document.exercises.length !== 837) errors.push(`expected 837 exercises, found ${document.exercises?.length ?? 0}`);
   const keys = new Set();
   for (const [index, entry] of (document.exercises ?? []).entries()) {
     const at = `exercises[${index}]`;
