@@ -18,7 +18,7 @@ fun alternativesFor(
 /** Applies this session's swaps (from id to to id, in the order they were made) over the session's exercise ids.
  *  An exercise with sets already logged stays visible beside its alternative; one nobody has touched is replaced. */
 fun applySessionSwaps(ids: List<Long>, swaps: List<Pair<Long, Long>>, loggedIds: Set<Long>): List<Long> =
-    swaps.fold(ids) { current, (from, to) ->
+    swaps.fold((ids + loggedIds).distinct()) { current, (from, to) ->
         current.flatMap { id -> if (id != from) listOf(id) else if (from in loggedIds) listOf(from, to) else listOf(to) }.distinct()
     }
 

@@ -1189,8 +1189,8 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     )
     val exercisesById = remember(libraryExercises) { libraryExercises.associateBy { it.id } }
     val selectedExercises = remember(selectedExerciseIds, swaps, activeSessionSetsByExercise, exercisesById) {
-        (com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys) + activeSessionSetsByExercise.keys)
-            .distinct().mapNotNull { exercisesById[it] }
+        com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys)
+            .mapNotNull { exercisesById[it] }
     }
     // Every exercise on screen shows its sets and reps: the routine's numbers first, then starting rules for anything outside a
     // routine (a freestyle workout, or an exercise added on the day).
@@ -1616,7 +1616,16 @@ private fun ExercisePickerContent(
     }
     val variantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
     val lastUsedVariants by viewModel.lastUsedVariants.collectAsStateWithLifecycle()
-    var chosenByFamily by remember { mutableStateOf(mapOf<String, Long>()) }
+    var chosenVariantPairs by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val chosenByFamily = remember(chosenVariantPairs) {
+        chosenVariantPairs.mapNotNull { entry ->
+            val sep = entry.lastIndexOf(':')
+            if (sep <= 0) null else entry.substring(0, sep) to (entry.substring(sep + 1).toLongOrNull() ?: return@mapNotNull null)
+        }.toMap()
+    }
+    fun recordChosenVariant(familyKey: String, toId: Long) {
+        chosenVariantPairs = chosenVariantPairs.filterNot { it.startsWith("$familyKey:") } + "$familyKey:$toId"
+    }
     // One row per exercise, equipment picked on the card; searching shows every version so a specific one can still be found.
     val listedExercises = remember(exercises, variantIndex, lastUsedVariants, chosenByFamily, searchQuery) {
         if (searchQuery.isBlank()) com.lsing.timego.domain.pickerRepresentatives(exercises, variantIndex, lastUsedVariants, chosenByFamily) else exercises
@@ -1716,7 +1725,7 @@ private fun ExercisePickerContent(
                         selectedEquipment = variantIndex.equipmentOf(exercise),
                         onSelectEquipment = { label ->
                             viewModel.chooseEquipment(exercise, label) { toId ->
-                                variantIndex.infoOf(exercise)?.let { chosenByFamily = chosenByFamily + (it.familyKey to toId) }
+                                variantIndex.infoOf(exercise)?.let { recordChosenVariant(it.familyKey, toId) }
                                 expandedExerciseId = toId
                             }
                         },
@@ -1724,7 +1733,7 @@ private fun ExercisePickerContent(
                         selectedGrip = variantIndex.gripOf(exercise),
                         onSelectGrip = { label ->
                             viewModel.chooseGrip(exercise, label) { toId ->
-                                variantIndex.infoOf(exercise)?.let { chosenByFamily = chosenByFamily + (it.familyKey to toId) }
+                                variantIndex.infoOf(exercise)?.let { recordChosenVariant(it.familyKey, toId) }
                                 expandedExerciseId = toId
                             }
                         },

@@ -82,6 +82,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -224,6 +225,10 @@ class LogViewModel(
             val id = choice.exerciseId ?: run {
                 val info = index.infoOf(exercise) ?: return@launch
                 repository.ensureVariantExercise(exercise, info, label)
+            }
+            if (_exerciseLibrary.value.none { it.id == id }) {
+                val created = _exerciseLibrary.first { list -> list.any { it.id == id } }.first { it.id == id }
+                variantIndex.first { it.infoOf(created) != null }
             }
             onReady(id)
         }
