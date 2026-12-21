@@ -51,6 +51,11 @@ class ExerciseSwapTest {
     }
 
     @Test
+    fun swapAppliesToLoggedExerciseNotInRoutineList() {
+        assertEquals(listOf(1L, 2L), applySessionSwaps(emptyList(), listOf(1L to 2L), loggedIds = setOf(1L)))
+    }
+
+    @Test
     fun referenceSetPrefersTheExercisesOwnHistory() {
         val own = set(1, exerciseId = 2, at = 10)
         val reference = referenceSetFor(legPress, library, mapOf(2L to own, 1L to set(2, 1, 20)), swappedFromId = 1, keys = keys)

@@ -36,7 +36,7 @@ class HoldSuggesterTest {
         )
         val result = suggester.suggestNext(history, emptyList(), "Plank")
         assertEquals(27, result!!.targetDurationSeconds)
-        assertEquals("Deload: missed target hold twice in a row", result.note)
+        assertEquals("Deload: missed target hold twice in a row (target 27s)", result.note)
         assertEquals(PlateauStatus.REGRESSING, result.plateauStatus)
     }
 
@@ -77,14 +77,22 @@ class HoldSuggesterTest {
     fun `ceiling hit on an exercise with no known progression falls through to normal suggestion`() {
         val history = listOf(HoldPerformance(durationSeconds = 45, targetDurationSeconds = 30))
         val result = suggester.suggestNext(history, emptyList(), "Plank")
-        assertEquals(35, result!!.targetDurationSeconds)
+        assertEquals(50, result!!.targetDurationSeconds)
     }
 
     @Test
     fun `ceiling hit on the top tier of a progression chain falls through to normal suggestion`() {
         val history = listOf(HoldPerformance(durationSeconds = 45, targetDurationSeconds = 30))
         val result = suggester.suggestNext(history, emptyList(), "Full Planche Hold")
-        assertEquals(35, result!!.targetDurationSeconds)
+        assertEquals(50, result!!.targetDurationSeconds)
+    }
+
+    @Test
+    fun `hit target by a wide margin progresses from latest performed duration not stale target`() {
+        val history = listOf(HoldPerformance(durationSeconds = 60, targetDurationSeconds = 43))
+        val result = suggester.suggestNext(history, emptyList(), "Dead Hang")
+        assertEquals(65, result!!.targetDurationSeconds)
+        assertEquals(true, result.note.contains("65s"))
     }
 
     @Test
@@ -94,17 +102,24 @@ class HoldSuggesterTest {
             HoldPerformance(durationSeconds = 40, targetDurationSeconds = 30), // later hold -- must be ignored
         )
         val result = suggester.suggestNext(emptyList(), currentSessionWorkingSets, "Plank")
-        assertEquals(30, result!!.targetDurationSeconds)
+        assertEquals(35, result!!.targetDurationSeconds)
         assertEquals(PlateauStatus.REPEATING, result.plateauStatus)
-        assertEquals("Repeating today's working hold", result.note)
+        assertEquals("Repeating today's hold: 35s", result.note)
     }
 
     @Test
     fun `tier progression is skipped mid-session even if the ceiling is cleared`() {
         val currentSessionWorkingSets = listOf(HoldPerformance(durationSeconds = 45, targetDurationSeconds = 30))
         val result = suggester.suggestNext(emptyList(), currentSessionWorkingSets, "Tuck Planche Hold")
-        assertEquals(30, result!!.targetDurationSeconds)
+        assertEquals(45, result!!.targetDurationSeconds)
         assertEquals(PlateauStatus.REPEATING, result.plateauStatus)
         assertEquals(false, result.note.contains("Advanced Tuck Planche Hold"))
+    }
+
+    @Test
+    fun `holdPlanLine formats sets target and rest or completion`() {
+        assertEquals("3 x 65s \u00b7 1-2 min", holdPlanLine(targetSeconds = 65, plannedSets = 3, doneSets = 0))
+        assertEquals("3 sets \u00b7 1-2 min", holdPlanLine(targetSeconds = null, plannedSets = 3, doneSets = 0))
+        assertEquals("All 3 sets done", holdPlanLine(targetSeconds = 65, plannedSets = 3, doneSets = 3))
     }
 }

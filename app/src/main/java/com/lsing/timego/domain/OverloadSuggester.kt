@@ -1,6 +1,12 @@
 package com.lsing.timego.domain
 
-data class SetPerformance(val weightKg: Double, val reps: Int, val targetReps: Int, val rpe: Int? = null)
+data class SetPerformance(
+    val weightKg: Double,
+    val reps: Int,
+    val targetReps: Int,
+    val rpe: Int? = null,
+    val addedWeightKg: Double? = null,
+)
 
 data class OverloadSuggestion(val weightKg: Double, val reps: Int, val note: String, val plateauStatus: PlateauStatus)
 
@@ -42,10 +48,11 @@ class RuleBasedOverloadSuggester : OverloadSuggester {
     ): OverloadSuggestion? {
         if (currentSessionWorkingSets.isNotEmpty()) {
             val locked = currentSessionWorkingSets.first()
+            val targetReps = if (repRange != null) locked.targetReps.coerceIn(repRange.floor, repRange.ceiling) else locked.targetReps
             return OverloadSuggestion(
                 weightKg = locked.weightKg,
-                reps = locked.targetReps,
-                note = "Repeating today's working weight",
+                reps = targetReps,
+                note = "Repeating today's weight for $targetReps reps",
                 plateauStatus = PlateauStatus.REPEATING,
             )
         }
@@ -60,13 +67,13 @@ class RuleBasedOverloadSuggester : OverloadSuggester {
                 weightKg = (last.weightKg * 0.9).let { deloaded ->
                     if (weightIncrementKg == null) deloaded else roundDownToIncrement(deloaded, weightIncrementKg)
                 },
-                reps = last.targetReps,
+                reps = if (repRange != null) last.targetReps.coerceIn(repRange.floor, repRange.ceiling) else last.targetReps,
                 note = "Deload: missed target reps twice in a row",
                 plateauStatus = status,
             )
             PlateauStatus.PLATEAUING -> OverloadSuggestion(
                 weightKg = last.weightKg,
-                reps = last.targetReps,
+                reps = if (repRange != null) last.targetReps.coerceIn(repRange.floor, repRange.ceiling) else last.targetReps,
                 note = "Plateau: performance has been flat for several sessions, hold steady one more session before deciding",
                 plateauStatus = status,
             )
@@ -76,15 +83,23 @@ class RuleBasedOverloadSuggester : OverloadSuggester {
                 } else {
                     addOneRep(last, status)
                 }
-                last.reps < repRange.ceiling -> addOneRep(last, status)
+                last.reps < repRange.ceiling -> OverloadSuggestion(
+                    weightKg = last.weightKg,
+                    reps = maxOf(last.reps + 1, repRange.floor),
+                    note = "Same weight, aim for one more rep",
+                    plateauStatus = status,
+                )
                 else -> when (escalationTierForRpe(last.rpe)) {
-                    EscalationTier.FULL -> fullEscalation(
-                        last,
-                        weightIncrementKg,
-                        status,
-                        "Ceiling hit with reps in reserve, increasing weight.",
-                        if (weightIncrementKg == null) repRange.ceiling + 1 else repRange.floor,
-                    )
+                    EscalationTier.FULL -> {
+                        val isPureBodyweight = weightIncrementKg == null && (last.addedWeightKg ?: 0.0) <= 0.0
+                        fullEscalation(
+                            last,
+                            weightIncrementKg,
+                            status,
+                            "Ceiling hit with reps in reserve, increasing weight.",
+                            if (isPureBodyweight) repRange.ceiling + 1 else repRange.floor,
+                        )
+                    }
                     EscalationTier.PARTIAL -> partialEscalation(last, weightIncrementKg, status, repRange)
                     EscalationTier.HOLD -> holdAtCeiling(last, status, repRange)
                 }

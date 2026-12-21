@@ -1189,8 +1189,8 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     )
     val exercisesById = remember(libraryExercises) { libraryExercises.associateBy { it.id } }
     val selectedExercises = remember(selectedExerciseIds, swaps, activeSessionSetsByExercise, exercisesById) {
-        (com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys) + activeSessionSetsByExercise.keys)
-            .distinct().mapNotNull { exercisesById[it] }
+        com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys)
+            .mapNotNull { exercisesById[it] }
     }
     // Every exercise on screen shows its sets and reps: the routine's numbers first, then starting rules for anything outside a
     // routine (a freestyle workout, or an exercise added on the day).
@@ -1616,7 +1616,16 @@ private fun ExercisePickerContent(
     }
     val variantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
     val lastUsedVariants by viewModel.lastUsedVariants.collectAsStateWithLifecycle()
-    var chosenByFamily by remember { mutableStateOf(mapOf<String, Long>()) }
+    var chosenVariantPairs by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val chosenByFamily = remember(chosenVariantPairs) {
+        chosenVariantPairs.mapNotNull { entry ->
+            val sep = entry.lastIndexOf(':')
+            if (sep <= 0) null else entry.substring(0, sep) to (entry.substring(sep + 1).toLongOrNull() ?: return@mapNotNull null)
+        }.toMap()
+    }
+    fun recordChosenVariant(familyKey: String, toId: Long) {
+        chosenVariantPairs = chosenVariantPairs.filterNot { it.startsWith("$familyKey:") } + "$familyKey:$toId"
+    }
     // One row per exercise, equipment picked on the card; searching shows every version so a specific one can still be found.
     val listedExercises = remember(exercises, variantIndex, lastUsedVariants, chosenByFamily, searchQuery) {
         if (searchQuery.isBlank()) com.lsing.timego.domain.pickerRepresentatives(exercises, variantIndex, lastUsedVariants, chosenByFamily) else exercises
@@ -1716,7 +1725,7 @@ private fun ExercisePickerContent(
                         selectedEquipment = variantIndex.equipmentOf(exercise),
                         onSelectEquipment = { label ->
                             viewModel.chooseEquipment(exercise, label) { toId ->
-                                variantIndex.infoOf(exercise)?.let { chosenByFamily = chosenByFamily + (it.familyKey to toId) }
+                                variantIndex.infoOf(exercise)?.let { recordChosenVariant(it.familyKey, toId) }
                                 expandedExerciseId = toId
                             }
                         },
@@ -1724,7 +1733,7 @@ private fun ExercisePickerContent(
                         selectedGrip = variantIndex.gripOf(exercise),
                         onSelectGrip = { label ->
                             viewModel.chooseGrip(exercise, label) { toId ->
-                                variantIndex.infoOf(exercise)?.let { chosenByFamily = chosenByFamily + (it.familyKey to toId) }
+                                variantIndex.infoOf(exercise)?.let { recordChosenVariant(it.familyKey, toId) }
                                 expandedExerciseId = toId
                             }
                         },
@@ -1926,6 +1935,7 @@ private fun ExerciseRowHeader(
         label = "starScale",
     )
 
+    Column(modifier = Modifier.fillMaxWidth()) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1979,7 +1989,6 @@ private fun ExerciseRowHeader(
                     )
                 }
             }
-            if (expanded) variantBar?.invoke()
         }
         val showDetails = LocalShowExerciseDetails.current
         if (!expanded && isFavorite) {
@@ -2019,6 +2028,16 @@ private fun ExerciseRowHeader(
             }
         }
         com.lsing.timego.ui.common.ExpandChevron(expanded)
+    }
+    if (expanded && variantBar != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.Medium, end = Spacing.Medium, bottom = Spacing.Small),
+        ) {
+            variantBar()
+        }
+    }
     }
 }
 
@@ -2165,8 +2184,12 @@ private fun StrengthLogRow(
     val reps = repsText.toPositiveIntOrNull()
     val rpe = rpeText.toIntOrNull()?.takeIf { it in 1..10 }
     val validRpe = rpeText.isBlank() || rpe != null
+    // Resolve each field independently: adjusting one box keeps the other box's ghost target live.
+    val targetKg = suggestion?.let {
+        if (isBodyweight) com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg) else displayKg(it.weightKg)
+    }
     val enteredWeight = if (isBodyweight) {
-        if (weightText.isBlank()) 0.0 else weightText.toFiniteDoubleOrNull()
+        if (weightText.isBlank()) (targetKg ?: 0.0) else weightText.toFiniteDoubleOrNull()
     } else {
         weightText.toPositiveFiniteDoubleOrNull()
     }
@@ -2175,10 +2198,6 @@ private fun StrengthLogRow(
         (bodyWeight + enteredWeight).takeIf { it.isFinite() && it > 0.0 }
     } else {
         null
-    }
-    // Resolve each field independently: adjusting one box keeps the other box's ghost target live.
-    val targetKg = suggestion?.let {
-        if (isBodyweight) com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg) else displayKg(it.weightKg)
     }
     val effectiveWeight = if (isBodyweight) enteredWeight else (enteredWeight ?: targetKg)
     val effectiveReps = reps ?: suggestion?.reps ?: prescription?.repMin
@@ -2251,7 +2270,11 @@ private fun StrengthLogRow(
             expanded,
             isFavorite,
             onToggleFavorite,
-            onToggle = onToggle,
+            onToggle = {
+                val (nextPicker, shouldCollapse) = dismissPickerOrCollapseCard(activeVariantPicker)
+                activeVariantPicker = nextPicker
+                if (shouldCollapse) onToggle()
+            },
             todaySummary = todayHint,
             todaySetCount = workingToday.size,
             hideBadgeWhenExpanded = true,
@@ -2293,6 +2316,7 @@ private fun StrengthLogRow(
                                         if (label != selectedEquipment) onSelectEquipment(label)
                                     },
                                     usageCounts = variantUsageCounts,
+                                    onDismiss = { activeVariantPicker = VariantPicker.NONE },
                                     modifier = Modifier.padding(horizontal = Spacing.Medium).padding(top = Spacing.Small),
                                 )
                             }
@@ -2306,6 +2330,7 @@ private fun StrengthLogRow(
                                         if (label != selectedGrip) onSelectGrip(label)
                                     },
                                     usageCounts = variantUsageCounts,
+                                    onDismiss = { activeVariantPicker = VariantPicker.NONE },
                                     modifier = Modifier.padding(horizontal = Spacing.Medium).padding(top = Spacing.Small),
                                 )
                             }
@@ -2344,14 +2369,10 @@ private fun StrengthLogRow(
             ) {
                 val allPrescribedDone = prescription != null && workingDone >= prescription.sets
                 val bestE1rm = extras.bestOneRepMaxByExercise[activeExerciseId]
-                var isNewPr = false
-                var repsNeeded: Int? = null
-                if (!isBodyweight && bestE1rm != null && shownKg != null && !isWarmup) {
-                    val evalStoredKg = com.lsing.timego.domain.combinedEntryToStored(shownKg, combined)
-                    val evalReps = effectiveReps
-                    isNewPr = evalReps != null && com.lsing.timego.domain.estimatedOneRepMax(evalStoredKg, evalReps) > bestE1rm + 0.05
-                    repsNeeded = if (isNewPr) null else com.lsing.timego.domain.repsToBeatOneRepMax(evalStoredKg, bestE1rm)
-                }
+                val sessionPr = if (!isBodyweight) {
+                    com.lsing.timego.domain.loggedSessionPr(currentSessionSets, bestE1rm)
+                } else null
+                val prValueLabel = sessionPr?.let { "${formatKg(displayKg(it.weightKg))}kg x ${it.reps}" }
                 // Draft D single telemetry strip: dots + plan/rest + inline PR badge
                 Row(
                     modifier = Modifier
@@ -2376,8 +2397,8 @@ private fun StrengthLogRow(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (isNewPr || repsNeeded != null) {
-                        LivePrBadge(isNewPr = isNewPr, repsNeeded = repsNeeded)
+                    if (prValueLabel != null) {
+                        LivePrBadge(prValueLabel = prValueLabel)
                     }
                 }
                 if (suggestion != null) {
@@ -2385,8 +2406,6 @@ private fun StrengthLogRow(
                         suggestion.note,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
                 if (isBodyweight && bodyWeight == null) {
@@ -2407,7 +2426,7 @@ private fun StrengthLogRow(
                     weightUnit = if (isBodyweight) "added kg" else if (combined) "kg (both)" else "kg",
                     weightText = weightText,
                     onWeightChange = { weightText = it },
-                    weightPlaceholder = if (isBodyweight) "0" else targetKg?.let(::formatKg) ?: "\u2013",
+                    weightPlaceholder = if (isBodyweight) targetKg?.takeIf { it > 0.0 }?.let(::formatKg) ?: "0" else targetKg?.let(::formatKg) ?: "\u2013",
                     weightError = weightText.isNotBlank() && (enteredWeight == null || (isBodyweight && totalBodyweightLoad == null)),
                     repsText = repsText,
                     onRepsChange = { repsText = it },
@@ -2817,12 +2836,36 @@ private fun HoldLogRow(
                 thickness = 0.5.dp,
                 modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
             )
+            val allHoldSetsDone = todaySetCount >= com.lsing.timego.domain.DEFAULT_HOLD_SETS
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .border(1.dp, Hairline, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SetTimelineDots(done = todaySetCount, planned = com.lsing.timego.domain.DEFAULT_HOLD_SETS)
+                Text(
+                    text = com.lsing.timego.domain.holdPlanLine(
+                        targetSeconds = suggestion?.targetDurationSeconds,
+                        plannedSets = com.lsing.timego.domain.DEFAULT_HOLD_SETS,
+                        doneSets = todaySetCount,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (allHoldSetsDone) PlateGreen else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             if (suggestion != null) {
                 Text(
                     suggestion.note,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(horizontal = Spacing.Medium),
+                    modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = 2.dp),
                 )
             }
             Row(
@@ -2893,7 +2936,6 @@ private fun HoldLogRow(
                     modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
                     verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
                 ) {
-                    SetTimeline(done = todaySetCount, planned = null)
                     SingleEntryTile(
                         unit = "seconds",
                         text = manualDurationText,

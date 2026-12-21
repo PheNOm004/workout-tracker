@@ -1,8 +1,22 @@
 package com.lsing.timego.domain
 
+import com.lsing.timego.data.Prescription
 import com.lsing.timego.data.SetLog
 
 data class RepRange(val floor: Int, val ceiling: Int)
+
+/** Resolves the rep range governing overload targets: the exercise's active plan/program
+ *  prescription always wins over history-derived or generic goal fallbacks, including for
+ *  calisthenics. */
+fun effectiveRepRange(
+    prescription: Prescription?,
+    historyRepRange: RepRange?,
+    goalRepRange: RepRange?,
+    isCalisthenics: Boolean,
+): RepRange? =
+    prescription?.let { RepRange(floor = it.repMin, ceiling = it.repMax) }
+        ?: historyRepRange
+        ?: goalRepRange?.takeIf { !isCalisthenics }
 
 private const val MIN_SESSIONS_FOR_RANGE = 3
 

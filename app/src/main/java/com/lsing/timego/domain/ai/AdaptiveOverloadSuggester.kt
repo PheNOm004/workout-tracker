@@ -30,10 +30,11 @@ class AdaptiveOverloadSuggester(
         // In-session lock: never escalate between working sets within the same session
         if (currentSessionWorkingSets.isNotEmpty()) {
             val locked = currentSessionWorkingSets.first()
+            val targetReps = if (repRange != null) locked.targetReps.coerceIn(repRange.floor, repRange.ceiling) else locked.targetReps
             return OverloadSuggestion(
                 weightKg = locked.weightKg,
-                reps = locked.targetReps,
-                note = "Repeating today's working weight",
+                reps = targetReps,
+                note = "Repeating today's weight for $targetReps reps",
                 plateauStatus = PlateauStatus.REPEATING
             )
         }
@@ -51,9 +52,10 @@ class AdaptiveOverloadSuggester(
             val deloaded = (last.weightKg * deloadFactor).let {
                 if (weightIncrementKg == null) it else roundDownToIncrement(it, weightIncrementKg)
             }
+            val deloadReps = if (repRange != null) last.targetReps.coerceIn(repRange.floor, repRange.ceiling) else last.targetReps
             return OverloadSuggestion(
                 weightKg = deloaded,
-                reps = last.targetReps,
+                reps = deloadReps,
                 note = "Deload: recovery dip detected across consecutive sessions",
                 plateauStatus = status
             )
@@ -70,9 +72,10 @@ class AdaptiveOverloadSuggester(
 
         // 3. Check for Plateau status
         if (status == PlateauStatus.PLATEAUING || (sessionHistory.size >= 4 && abs(trendSlope) < maxOf(0.25, ema1RM * 0.005) && !hitFlags.last())) {
+            val holdReps = if (repRange != null) last.targetReps.coerceIn(repRange.floor, repRange.ceiling) else last.targetReps
             return OverloadSuggestion(
                 weightKg = last.weightKg,
-                reps = last.targetReps,
+                reps = holdReps,
                 note = "Performance holding steady; maintain load for adaptation",
                 plateauStatus = PlateauStatus.PLATEAUING
             )
@@ -101,10 +104,11 @@ class AdaptiveOverloadSuggester(
 
         // With repRange: Check if below ceiling
         if (last.reps < repRange.ceiling) {
+            val nextReps = maxOf(last.reps + 1, repRange.floor)
             return OverloadSuggestion(
                 weightKg = last.weightKg,
-                reps = last.reps + 1,
-                note = "Building volume: target one more rep toward ceiling (${repRange.ceiling})",
+                reps = nextReps,
+                note = "Building volume: target $nextReps reps toward ceiling (${repRange.ceiling})",
                 plateauStatus = status
             )
         }
@@ -112,10 +116,11 @@ class AdaptiveOverloadSuggester(
         // At or above ceiling: check RPE
         return when (escalationTierForRpe(last.rpe)) {
             EscalationTier.FULL -> {
-                val isBodyweight = weightIncrementKg == null
-                val nextWeight = if (isBodyweight) last.weightKg else last.weightKg + stepKg
-                val nextReps = if (isBodyweight) repRange.ceiling + 1 else repRange.floor
-                val note = if (isBodyweight) {
+                val isWeightedBodyweight = weightIncrementKg == null && (last.addedWeightKg ?: 0.0) > 0.0
+                val isPureBodyweight = weightIncrementKg == null && !isWeightedBodyweight
+                val nextWeight = if (isPureBodyweight) last.weightKg else last.weightKg + stepKg
+                val nextReps = if (isPureBodyweight) repRange.ceiling + 1 else repRange.floor
+                val note = if (isPureBodyweight) {
                     "Ceiling hit with reserve: push volume (+1 rep) or ready for progression upgrade"
                 } else {
                     "Ceiling hit with reserve: escalating weight +$stepKg kg"

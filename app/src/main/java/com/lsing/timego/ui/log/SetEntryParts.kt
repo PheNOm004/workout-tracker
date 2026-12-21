@@ -546,28 +546,23 @@ fun WarmupRampTray(
     }
 }
 
-/** Live PR badge shown while logging a strength set. */
+/** Post-log PR badge shown only after a completed working set beats the previous best. */
 @Composable
 fun LivePrBadge(
-    isNewPr: Boolean,
-    repsNeeded: Int?,
+    prValueLabel: String?,
     modifier: Modifier = Modifier,
 ) {
-    if (!isNewPr && repsNeeded == null) return
-    val bg = if (isNewPr) PlateGreen else MaterialTheme.colorScheme.surfaceContainerHigh
-    val fg = if (isNewPr) OnPlateGreen else MaterialTheme.colorScheme.onSurfaceVariant
-    val label = if (isNewPr) "★ NEW PR" else "PR target: ${repsNeeded}+ reps"
+    if (prValueLabel.isNullOrBlank()) return
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(bg)
-            .then(if (!isNewPr) Modifier.border(1.dp, Hairline, RoundedCornerShape(8.dp)) else Modifier)
+            .background(PlateGreen)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(
-            label,
+            "\u2605 NEW PR \u00b7 $prValueLabel",
             style = MaterialTheme.typography.labelSmall,
-            color = fg,
+            color = OnPlateGreen,
         )
     }
 }

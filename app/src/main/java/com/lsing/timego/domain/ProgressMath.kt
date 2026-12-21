@@ -29,6 +29,23 @@ fun repsToBeatOneRepMax(weightKg: Double, bestOneRepMaxKg: Double, maxReps: Int 
     return (1..maxReps).firstOrNull { r -> estimatedOneRepMax(weightKg, r) > bestOneRepMaxKg + 0.05 }
 }
 
+data class SessionPr(val weightKg: Double, val reps: Int, val estimatedOneRepMaxKg: Double)
+
+/** Best completed working set from [currentSessionSets] that beats [previousBestOneRepMaxKg], or
+ *  null when no set has been logged yet, no prior best exists, or no logged set beats it. */
+fun loggedSessionPr(
+    currentSessionSets: List<SetLog>,
+    previousBestOneRepMaxKg: Double?,
+): SessionPr? {
+    if (previousBestOneRepMaxKg == null || !previousBestOneRepMaxKg.isFinite() || previousBestOneRepMaxKg <= 0.0) return null
+    return currentSessionSets
+        .asSequence()
+        .filter { !it.isWarmup && it.weightKg > 0.0 && it.reps in 1..15 }
+        .map { set -> SessionPr(set.weightKg, set.reps, estimatedOneRepMax(set.weightKg, set.reps)) }
+        .filter { it.estimatedOneRepMaxKg > previousBestOneRepMaxKg + 0.05 }
+        .maxByOrNull { it.estimatedOneRepMaxKg }
+}
+
 /** Best estimated 1RM among [history] (one exercise's sets) logged in the [windowDays] before
  *  [beforeEpochMillis], or null if none qualify. Excludes the set being evaluated by construction
  *  (strictly earlier), so a PR set is measured against what it beat instead of pinning at 100%.

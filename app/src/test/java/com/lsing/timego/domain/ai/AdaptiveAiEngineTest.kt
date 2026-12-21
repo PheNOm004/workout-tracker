@@ -72,6 +72,52 @@ class AdaptiveAiEngineTest {
     }
 
     @Test
+    fun testAdaptiveOverloadSuggester_weightedBodyweightEscalatesAddedLoadWithinPlanRange() {
+        val suggester = AdaptiveOverloadSuggester()
+        // Last session: BW (70 kg) + 10 kg = 80 kg x 15, stale targetReps = 6, plan 10-15
+        val history = listOf(
+            SetPerformance(weightKg = 80.0, reps = 15, targetReps = 6, rpe = 7, addedWeightKg = 10.0)
+        )
+        val repRange = RepRange(floor = 10, ceiling = 15)
+
+        val suggestion = suggester.suggestNext(history, emptyList(), weightIncrementKg = null, repRange = repRange)
+        assertNotNull(suggestion)
+        assertEquals(82.5, suggestion!!.weightKg, 0.01)
+        assertEquals(10, suggestion.reps)
+        assertTrue(suggestion.reps in repRange.floor..repRange.ceiling)
+        assertTrue(suggestion.weightKg > history.last().weightKg)
+    }
+
+    @Test
+    fun testAdaptiveOverloadSuggester_belowPlanFloorTargetsAtLeastFloor() {
+        val suggester = AdaptiveOverloadSuggester()
+        val history = listOf(
+            SetPerformance(weightKg = 80.0, reps = 6, targetReps = 6, rpe = 7, addedWeightKg = 10.0)
+        )
+        val repRange = RepRange(floor = 10, ceiling = 15)
+
+        val suggestion = suggester.suggestNext(history, emptyList(), weightIncrementKg = null, repRange = repRange)
+        assertNotNull(suggestion)
+        assertEquals(80.0, suggestion!!.weightKg, 0.01)
+        assertEquals(10, suggestion.reps)
+    }
+
+    @Test
+    fun testAdaptiveOverloadSuggester_repeatingClampsStaleTargetRepsToPlanUpperBound() {
+        val suggester = AdaptiveOverloadSuggester()
+        // Owner did 10 reps on RDL (plan 6-10) when an older target had been 11
+        val currentWorking = listOf(SetPerformance(weightKg = 100.0, reps = 10, targetReps = 11))
+        val repRange = RepRange(floor = 6, ceiling = 10)
+
+        val suggestion = suggester.suggestNext(emptyList(), currentWorking, weightIncrementKg = 2.5, repRange = repRange)
+        assertNotNull(suggestion)
+        assertEquals(100.0, suggestion!!.weightKg, 0.01)
+        assertEquals(10, suggestion.reps)
+        assertEquals(PlateauStatus.REPEATING, suggestion.plateauStatus)
+        assertTrue(suggestion.note.contains("10 reps"))
+    }
+
+    @Test
     fun testCategoryPreferenceLearner_adaptsToCalisthenics() {
         val learner = CategoryPreferenceLearner()
         // Log 5 calisthenics sessions in a row
