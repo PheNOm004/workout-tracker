@@ -1809,12 +1809,13 @@ private fun ExerciseRowHeader(
         Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.padding(end = Spacing.Small))
         // Two states, told apart by label and colour: green TODAY once a set is logged, blue TARGET
         // (derived from last session) before that. The badge sits under the name so a long name never fights it.
-        // One line, not two: before anything is logged the plan and the next target read together ("3 x 6-10 · BW + 2.3 kg x 6").
+        // Collapsed: just the next target ("BW + 2.3 kg x 6"). The full plan (sets, reps, rest, effort) is inside the card. Until
+        // there is a target to show, the short plan ("3 x 10-15") stands in so a new exercise is never blank.
         val plan = if (LocalKeepCardHeaderVisible.current) null else LocalPlanLabels.current[exerciseName]
-        val planAndTarget = listOfNotNull(plan, suggestionSummary).joinToString(" \u00b7 ").takeIf { it.isNotEmpty() }
         val (badgeLabel, badgeValue, badgeColor) = when {
             todaySummary != null -> Triple("TODAY \u00b7 $todaySetCount ${if (todaySetCount == 1) "SET" else "SETS"}", todaySummary, PlateGreen)
-            planAndTarget != null -> Triple(null, planAndTarget, if (suggestionSummary != null) PlateBlue else Color.Unspecified)
+            suggestionSummary != null -> Triple(null, suggestionSummary, PlateBlue)
+            plan != null -> Triple(null, plan, Color.Unspecified)
             else -> Triple(null, null, Color.Unspecified)
         }
         Column(modifier = Modifier.weight(1f)) {
