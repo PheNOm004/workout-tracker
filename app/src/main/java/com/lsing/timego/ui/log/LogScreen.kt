@@ -127,6 +127,7 @@ import com.lsing.timego.data.SetLog
 import com.lsing.timego.data.TargetProvenance
 import com.lsing.timego.data.targetProvenanceFor
 import com.lsing.timego.domain.HoldSuggestion
+import com.lsing.timego.domain.baseCatalogueKey
 import com.lsing.timego.domain.MET_CARDIO
 import com.lsing.timego.domain.MET_WARMUP
 import com.lsing.timego.domain.ProgressTimeframe
@@ -331,7 +332,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val exerciseLibrary by viewModel.exerciseLibrary.collectAsStateWithLifecycle()
     val blockCountdown by viewModel.blockCountdown.collectAsStateWithLifecycle()
     val exerciseSubtitles = androidx.compose.runtime.remember(exerciseLibrary, guidanceByKey) {
-        exerciseLibrary.mapNotNull { exercise -> exerciseSubtitle(guidanceByKey[exercise.catalogueKey], exercise)?.let { exercise.name to it } }.toMap()
+        exerciseLibrary.mapNotNull { exercise -> exerciseSubtitle(guidanceByKey[baseCatalogueKey(exercise)], exercise)?.let { exercise.name to it } }.toMap()
     }
     val activeProgramId by viewModel.activeProgramId.collectAsStateWithLifecycle()
     val calisthenicsTier by viewModel.calisthenicsTier.collectAsStateWithLifecycle()
@@ -542,7 +543,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     }
     }
     detailExercise?.let { exercise ->
-        val guidance = exercise.catalogueKey?.let(guidanceByKey::get)
+        val guidance = baseCatalogueKey(exercise)?.let(guidanceByKey::get)
         val model = buildExerciseDetail(exercise, guidance)
         val easierExercise = model.easierVariationKey?.let { key ->
             exerciseLibrary.firstOrNull { it.catalogueKey == key }
@@ -1197,13 +1198,13 @@ private fun LoggingContent(
         val rows = options.map { alternative ->
             AlternativeRow(
                 exercise = alternative,
-                difference = com.lsing.timego.domain.differenceNote(target, guidanceByKey[target.catalogueKey], alternative, guidanceByKey[alternative.catalogueKey]),
+                difference = com.lsing.timego.domain.differenceNote(target, guidanceByKey[baseCatalogueKey(target)], alternative, guidanceByKey[alternative.catalogueKey]),
                 ownLast = lastWorkingSets[alternative.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
             )
         }
         SwapExerciseSheet(
             original = target,
-            mainMuscles = musclesLabel(guidanceByKey[target.catalogueKey], target, count = 3),
+            mainMuscles = musclesLabel(guidanceByKey[baseCatalogueKey(target)], target, count = 3),
             mainLast = lastWorkingSets[target.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
             alternatives = rows,
             onPick = { alternative ->

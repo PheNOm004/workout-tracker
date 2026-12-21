@@ -62,14 +62,18 @@ fun smartAlternativesFor(
     curated: Map<String, List<String>> = EXERCISE_ALTERNATIVE_KEYS,
     more: Map<String, List<String>> = EXERCISE_MORE_ALTERNATIVE_KEYS,
     limit: Int = 4,
+    members: Map<String, com.lsing.timego.data.guidance.VariantMember> = com.lsing.timego.data.guidance.EXERCISE_VARIANT_MEMBERS,
 ): List<Exercise> {
-    val key = original.catalogueKey ?: return emptyList()
+    val key = baseCatalogueKey(original) ?: return emptyList()
     val byKey = library.filter { it.catalogueKey != null }.associateBy { it.catalogueKey!! }
     val pool = (curated[key].orEmpty() + more[key].orEmpty()).distinct().mapNotNull(byKey::get)
 
     val inProgramIds = scope.flatten().map { it.id }.toSet() + staged
     val inProgramNames = scope.flatten().map { it.name }.toSet()
-    val candidates = pool.filter { it.id != original.id && it.id !in inProgramIds && it.name !in inProgramNames }
+    // The same movement on other equipment is one exercise, not an alternative, and neither is a movement the program already has.
+    fun familyOf(exercise: Exercise) = variantInfo(exercise, { null }, members)?.familyKey ?: "id:${exercise.id}"
+    val programFamilies = (scope.flatten() + library.filter { it.id in staged } + original).map(::familyOf).toSet()
+    val candidates = pool.filter { it.id != original.id && it.id !in inProgramIds && it.name !in inProgramNames && familyOf(it) !in programFamilies }
 
     val others = scope.map { routine -> routine.filter { it.id != original.id } }
     val patternCounts = others.flatten().groupingBy(::movementPattern).eachCount()

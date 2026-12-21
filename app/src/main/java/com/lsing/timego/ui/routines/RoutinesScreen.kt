@@ -527,7 +527,7 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
         }
     }
     detailExercise?.let { exercise ->
-        val model = buildExerciseDetail(exercise, exercise.catalogueKey?.let(guidanceByKey::get))
+        val model = buildExerciseDetail(exercise, com.lsing.timego.domain.baseCatalogueKey(exercise)?.let(guidanceByKey::get))
         val easierExercise = model.easierVariationKey?.let { key -> exercises.firstOrNull { it.catalogueKey == key } }
         ExerciseDetailSheet(
             model = model,

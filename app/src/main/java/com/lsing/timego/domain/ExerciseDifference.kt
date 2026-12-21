@@ -18,7 +18,7 @@ fun differenceNote(
     alternativeGuidance: ExerciseGuidance?,
     curated: Map<String, String> = EXERCISE_DIFFERENCE_NOTES,
 ): String? {
-    alternative.catalogueKey?.let { key -> curated[key]?.let { return it } }
+    baseCatalogueKey(alternative)?.let { key -> curated[key]?.let { return it } }
     val parts = mutableListOf<String>()
     val mainRank = DIFFICULTY_ORDER.indexOf(mainGuidance?.difficulty)
     val altRank = DIFFICULTY_ORDER.indexOf(alternativeGuidance?.difficulty)

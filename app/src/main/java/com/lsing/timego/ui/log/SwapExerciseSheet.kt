@@ -95,7 +95,7 @@ internal fun RoutineSwapSheet(
     onPick: (Exercise) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val originalGuidance = guidanceByKey[original.catalogueKey]
+    val originalGuidance = guidanceByKey[com.lsing.timego.domain.baseCatalogueKey(original)]
     SwapExerciseSheet(
         original = original,
         mainMuscles = musclesLabel(originalGuidance, original, count = 3),
@@ -103,7 +103,7 @@ internal fun RoutineSwapSheet(
         alternatives = alternatives.map { alternative ->
             AlternativeRow(
                 exercise = alternative,
-                difference = com.lsing.timego.domain.differenceNote(original, originalGuidance, alternative, guidanceByKey[alternative.catalogueKey]),
+                difference = com.lsing.timego.domain.differenceNote(original, originalGuidance, alternative, guidanceByKey[com.lsing.timego.domain.baseCatalogueKey(alternative)]),
                 ownLast = null,
             )
         },

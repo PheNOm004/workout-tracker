@@ -10,7 +10,7 @@ fun alternativesFor(
     library: List<Exercise>,
     keys: Map<String, List<String>> = EXERCISE_ALTERNATIVE_KEYS,
 ): List<Exercise> {
-    val key = exercise.catalogueKey ?: return emptyList()
+    val key = baseCatalogueKey(exercise) ?: return emptyList()
     val byKey = library.filter { it.catalogueKey != null }.associateBy { it.catalogueKey!! }
     return keys[key].orEmpty().mapNotNull(byKey::get)
 }
