@@ -78,6 +78,34 @@ class WidgetDataMathTest {
     }
 
     @Test
+    fun `buildRegionLegendRows includes all six regions including Shoulders and Core`() {
+        val intensities = mapOf(
+            "CHEST" to 0.9f,
+            "LATS" to 0.9f,
+            "FRONT_DELTS" to 0.9f,
+            "QUADS" to 0.9f,
+            "BICEPS" to 0.9f,
+            "ABS" to 0.0f,
+        )
+        val ready = freshMuscleRegionsSummary(intensities, limit = 1).single()
+        assertEquals("Core", ready)
+
+        val rows = buildRegionLegendRows(
+            mapOf(
+                WidgetPlateRegion.CHEST to 1,
+                WidgetPlateRegion.BACK to 2,
+                WidgetPlateRegion.SHOULDERS to 3,
+                WidgetPlateRegion.LEGS to 0,
+                WidgetPlateRegion.ARMS to 4,
+                WidgetPlateRegion.CORE to null,
+            ),
+        )
+        assertEquals(WidgetPlateRegion.entries, rows.map { it.region })
+        assertEquals(null, rows.first { it.region.label == ready }.daysSince)
+        assertEquals(3, rows.first { it.region == WidgetPlateRegion.SHOULDERS }.daysSince)
+    }
+
+    @Test
     fun `buildNeglectedMusclesWidgetSummary orders never first then longest gap and truncates`() {
         val twelveWeeks = List(12) { 0 }
         val rhythms = listOf(

@@ -123,6 +123,17 @@ fun freshMuscleRegionsSummary(
     return (if (fresh.isNotEmpty()) fresh else sorted.map { it.key.label }).take(limit)
 }
 
+data class RegionLegendRow(
+    val region: WidgetPlateRegion,
+    val daysSince: Int?,
+)
+
+/** Builds the Muscle Freshness widget legend rows across all six plate regions so no READY group is omitted. */
+fun buildRegionLegendRows(regionDaysSince: Map<WidgetPlateRegion, Int?>): List<RegionLegendRow> =
+    WidgetPlateRegion.entries.map { region ->
+        RegionLegendRow(region = region, daysSince = regionDaysSince[region])
+    }
+
 data class NeglectedMuscleWidgetRow(
     val muscleGroup: String,
     val displayName: String,

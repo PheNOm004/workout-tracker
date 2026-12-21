@@ -24,6 +24,7 @@ import com.lsing.timego.data.MuscleGroup
 import com.lsing.timego.domain.NeglectedMuscleWidgetRow
 import com.lsing.timego.domain.WeeklyStripSummary
 import com.lsing.timego.domain.WidgetPlateRegion
+import com.lsing.timego.domain.buildRegionLegendRows
 import com.lsing.timego.domain.plateRegionForMuscleGroup
 import com.lsing.timego.ui.common.BACK_BODY_PATHS
 import com.lsing.timego.ui.common.BACK_BODY_VIEWBOX
@@ -293,44 +294,39 @@ object WidgetBitmapRenderer {
         return bitmap
     }
 
-    /** Legend column (440x384 px, 110x96 dp): a plate dot, the region name and days since it was trained. */
+    /** Legend column (480x432 px): a plate dot, the region name and days since trained for all six regions. */
     fun renderRegionLegend(regionDaysSince: Map<WidgetPlateRegion, Int?>, darkTheme: Boolean): Bitmap {
-        val width = 440
-        val height = 384
+        val width = 480
+        val height = 432
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        val regions = listOf(
-            WidgetPlateRegion.CHEST,
-            WidgetPlateRegion.BACK,
-            WidgetPlateRegion.LEGS,
-            WidgetPlateRegion.ARMS,
-        )
+        val rows = buildRegionLegendRows(regionDaysSince)
         val shadow = if (darkTheme) Color.parseColor("#99000000") else Color.TRANSPARENT
         val textColor = Color.parseColor(if (darkTheme) "#D9DBE0" else "#4A4D54")
         val dotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 52f
+            textSize = 38f
             isFakeBoldText = true
             color = textColor
             setShadowLayer(8f, 0f, 3f, shadow)
         }
         val daysPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 44f
+            textSize = 34f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             color = textColor
             setShadowLayer(8f, 0f, 3f, shadow)
         }
 
-        val rowHeight = height / regions.size.toFloat()
-        val daysX = 52f + regions.maxOf { namePaint.measureText(it.label) } + 28f
-        regions.forEachIndexed { idx, region ->
+        val rowHeight = height / rows.size.toFloat()
+        val daysX = 42f + rows.maxOf { namePaint.measureText(it.region.label) } + 24f
+        rows.forEachIndexed { idx, row ->
             val cy = idx * rowHeight + rowHeight / 2f
-            dotFill.color = plateColorInt(region, darkTheme)
-            canvas.drawCircle(18f, cy, 17f, dotFill)
-            canvas.drawText(region.label, 52f, cy + 18f, namePaint)
-            val days = regionDaysSince[region]
-            canvas.drawText(if (days == null) "-" else "${days}d", daysX, cy + 15f, daysPaint)
+            dotFill.color = plateColorInt(row.region, darkTheme)
+            canvas.drawCircle(14f, cy, 12f, dotFill)
+            canvas.drawText(row.region.label, 42f, cy + 13f, namePaint)
+            val days = row.daysSince
+            canvas.drawText(if (days == null) "-" else "${days}d", daysX, cy + 12f, daysPaint)
         }
         return bitmap
     }
