@@ -1517,6 +1517,13 @@ private fun ExercisePickerContent(
     val holdDelaySeconds by viewModel.holdDelaySeconds.collectAsStateWithLifecycle()
     val setLoggedPulse by viewModel.setLoggedPulse.collectAsStateWithLifecycle()
     val activeSessionSetsByExercise by viewModel.activeSessionSetsByExercise.collectAsStateWithLifecycle()
+    val routinePrescriptions by viewModel.activePrescriptions.collectAsStateWithLifecycle()
+    val planProfile by viewModel.trainingProfile.collectAsStateWithLifecycle()
+    // Sets and reps for any exercise opened from the library: the routine's own numbers, else the profile's starting rules.
+    val standaloneCache = remember(planProfile) { HashMap<String, com.lsing.timego.data.Prescription?>() }
+    val prescriptionFor = { exercise: com.lsing.timego.data.Exercise ->
+        routinePrescriptions[exercise.name] ?: standaloneCache.getOrPut(exercise.name) { com.lsing.timego.domain.prescribeStandalone(exercise, planProfile) }
+    }
     val muscleContext = expandedExerciseId?.let { id ->
         exercises.firstOrNull { it.id == id }?.muscleGroups?.let(::formatMuscleGroupList)
     }
@@ -1607,6 +1614,7 @@ private fun ExercisePickerContent(
                     androidx.compose.runtime.CompositionLocalProvider(LocalKeepCardHeaderVisible provides true) {
                     ExercisePickerRow(
                         exercise = exercise,
+                        prescription = if (expandedExerciseId == exercise.id) prescriptionFor(exercise) else null,
                         expanded = expandedExerciseId == exercise.id,
                         suggestion = suggestions[exercise.id],
                         holdSuggestion = holdSuggestions[exercise.id],
@@ -1686,6 +1694,7 @@ private fun ExercisePickerContent(
 @Composable
 private fun ExercisePickerRow(
     exercise: com.lsing.timego.data.Exercise,
+    prescription: com.lsing.timego.data.Prescription?,
     expanded: Boolean,
     suggestion: com.lsing.timego.domain.OverloadSuggestion?,
     holdSuggestion: HoldSuggestion?,
@@ -1748,6 +1757,7 @@ private fun ExercisePickerRow(
             suggestion = suggestion,
             lastWorkingSet = lastWorkingSet,
             currentSessionSets = currentSessionSets,
+            prescription = prescription,
             isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
             latestBodyWeightKg = latestBodyWeightKg,
             isFavorite = isFavorite,
@@ -1799,9 +1809,12 @@ private fun ExerciseRowHeader(
         Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.padding(end = Spacing.Small))
         // Two states, told apart by label and colour: green TODAY once a set is logged, blue TARGET
         // (derived from last session) before that. The badge sits under the name so a long name never fights it.
+        // One line, not two: before anything is logged the plan and the next target read together ("3 x 6-10 · BW + 2.3 kg x 6").
+        val plan = if (LocalKeepCardHeaderVisible.current) null else LocalPlanLabels.current[exerciseName]
+        val planAndTarget = listOfNotNull(plan, suggestionSummary).joinToString(" \u00b7 ").takeIf { it.isNotEmpty() }
         val (badgeLabel, badgeValue, badgeColor) = when {
             todaySummary != null -> Triple("TODAY \u00b7 $todaySetCount ${if (todaySetCount == 1) "SET" else "SETS"}", todaySummary, PlateGreen)
-            suggestionSummary != null -> Triple("TARGET", suggestionSummary, PlateBlue)
+            planAndTarget != null -> Triple(null, planAndTarget, if (suggestionSummary != null) PlateBlue else Color.Unspecified)
             else -> Triple(null, null, Color.Unspecified)
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -1821,9 +1834,6 @@ private fun ExerciseRowHeader(
             } else {
                 Text(exerciseName, style = MaterialTheme.typography.titleSmall)
             }
-            if (!LocalKeepCardHeaderVisible.current) LocalPlanLabels.current[exerciseName]?.let { plan ->
-                Text("Plan $plan reps", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             // Picker rows only (LocalKeepCardHeaderVisible is provided there): look-alike names need telling apart before a tap.
             if (LocalKeepCardHeaderVisible.current) LocalExerciseSubtitles.current[exerciseName]?.let { subtitle ->
                 Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -1831,8 +1841,13 @@ private fun ExerciseRowHeader(
             if (badgeValue != null) {
                 // FlowRow so the figure drops to its own line at large text sizes instead of being squeezed into a column.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Small), verticalArrangement = Arrangement.Center) {
-                    Text(badgeLabel!!, style = com.lsing.timego.ui.theme.EyebrowStyle, color = badgeColor, modifier = Modifier.alignByBaseline())
-                    Text(badgeValue, style = LedgerFigureValue.copy(fontSize = 14.sp), color = badgeColor, modifier = Modifier.alignByBaseline())
+                    badgeLabel?.let { Text(it, style = com.lsing.timego.ui.theme.EyebrowStyle, color = badgeColor, modifier = Modifier.alignByBaseline()) }
+                    Text(
+                        badgeValue,
+                        style = LedgerFigureValue.copy(fontSize = 14.sp),
+                        color = if (badgeColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else badgeColor,
+                        modifier = Modifier.alignByBaseline(),
+                    )
                 }
             }
         }
@@ -2123,6 +2138,12 @@ private fun StrengthLogRow(
             ) {
                 val allPrescribedDone = prescription != null && workingDone >= prescription.sets
                 SetTimeline(done = workingDone, planned = prescription?.sets)
+                if (prescription != null && !allPrescribedDone) {
+                    Text(
+                        "Target ${com.lsing.timego.domain.prescriptionLabel(prescription)} reps \u00b7 rest ${prescription.restText}",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
                 if (allPrescribedDone && prescription != null) {
                     Box(
                         modifier = Modifier
@@ -2293,7 +2314,7 @@ private fun StrengthLogRow(
                 val noteLine = routineNote?.takeIf { it.isNotBlank() } ?: prescription?.note
                 if (prescription != null || noteLine != null) {
                     Text(
-                        text = listOfNotNull(prescription?.summary, noteLine).joinToString(separator = "\u000A"),
+                        text = listOfNotNull(prescription?.detail, noteLine).joinToString(separator = "\u000A"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

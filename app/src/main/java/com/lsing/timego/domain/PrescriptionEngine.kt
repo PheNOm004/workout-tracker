@@ -244,7 +244,7 @@ fun prescribeRoutine(
         var note: String? = null
         val muscle = exercise.muscleGroups.first()
         val reasons = mutableListOf(
-            "${kind.label.replaceFirstChar { it.uppercase() }}: a ${goalName(goal)} goal uses ${base.repMin}-${base.repMax} reps, ${base.restMin / 60.0}-${base.restMax / 60.0} min rest and effort $rpeLow-$rpeHigh out of 10 for this type.",
+            "${kind.label.replaceFirstChar { it.uppercase() }}: a ${goalName(goal)} goal uses ${base.repMin}-${base.repMax} reps, ${restRangeText(base.restMin, base.restMax)} rest and effort $rpeLow-$rpeHigh out of 10 for this type.",
             "${experienceName(experience)}: about ${Math.round(weeklyTarget)} hard sets per muscle per week for ${goalName(goal)}. ${muscle.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }} is trained ${frequency(muscle)} time${if (frequency(muscle) == 1) "" else "s"} a week here, shared by ${sharing.getValue(muscle)} exercise${if (sharing.getValue(muscle) == 1) "" else "s"} in this routine, which gives $setCount sets.",
         )
         profile.sessionDuration?.let { duration ->
@@ -282,3 +282,6 @@ fun prescribeStandalone(exercise: Exercise, profile: TrainingProfile): Prescript
 
 /** [rules] with hand-set prescriptions on top: where a program sets its own numbers, those win. */
 fun withOwnPrescriptions(rules: Map<String, Prescription>, own: Map<String, Prescription>): Map<String, Prescription> = rules + own
+
+private fun restRangeText(minSec: Int, maxSec: Int): String =
+    Prescription(1, 1, 1, minSec, maxSec, 1, 1, "").restText

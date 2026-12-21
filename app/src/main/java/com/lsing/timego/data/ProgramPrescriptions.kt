@@ -16,12 +16,14 @@ data class Prescription(
     val reasons: List<String> = emptyList(),
 ) {
     val rpeText get() = "$rpeLow-$rpeHigh"
-    val summary get() = buildString {
-        append("$sets x $repMin-$repMax")
-        append(" · rest ${restMinSec / 60}-${restMaxSec / 60} min")
-        append(" · tempo $tempo")
-    }
+    /** "2-3 min" (or "1.5-2 min"), so a 90 second rest is not shown as 1. */
+    val restText get() = "${minutesText(restMinSec)}-${minutesText(restMaxSec)} min"
+    /** What the card shows below the target line: how hard to go and how fast to lift. */
+    val detail get() = "effort $rpeText out of 10 · tempo $tempo"
+    val summary get() = "$sets x $repMin-$repMax · rest $restText · tempo $tempo"
 }
+
+private fun minutesText(seconds: Int): String = if (seconds % 60 == 0) "${seconds / 60}" else "%.1f".format(seconds / 60.0)
 
 const val RIR_PROGRAM_ID = "rir_upper_lower"
 
