@@ -83,6 +83,20 @@ function validate({ allowIncomplete }) {
       for (const field of ["purpose", "setup", "steps", "cues", "mistakes"]) if (entry[field]?.length === 0) errors.push(`${at}.${field} cannot be empty when reviewed`);
     }
   }
+  const alternativesPath = path.join(root, "catalogue/alternatives.json");
+  if (fs.existsSync(alternativesPath)) {
+    const alternatives = JSON.parse(fs.readFileSync(alternativesPath, "utf8"));
+    for (const key of keys) if (!(key in alternatives)) errors.push(`alternatives.json: no entry for ${key}`);
+    for (const [key, picks] of Object.entries(alternatives)) {
+      if (!keys.has(key)) errors.push(`alternatives.json: unknown exercise ${key}`);
+      if (picks.length > 4) errors.push(`alternatives.json: ${key} has more than 4 alternatives`);
+      if (new Set(picks).size !== picks.length) errors.push(`alternatives.json: ${key} has duplicate alternatives`);
+      for (const pick of picks) {
+        if (pick === key) errors.push(`alternatives.json: ${key} lists itself`);
+        if (!keys.has(pick)) errors.push(`alternatives.json: ${key} lists unknown ${pick}`);
+      }
+    }
+  }
   for (const entry of document.exercises ?? []) {
     const links = [entry.easierVariationKey, ...(entry.harderVariationKeys ?? [])].filter(Boolean);
     for (const target of links) {
