@@ -2,6 +2,7 @@ package com.lsing.timego.domain
 
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.ExerciseCategory
+import com.lsing.timego.data.Routine
 import com.lsing.timego.data.SetLog
 import com.lsing.timego.data.WorkoutSession
 import java.time.DayOfWeek
@@ -151,6 +152,46 @@ fun regionDaysSinceTrained(
             .maxOrNull()
             ?.let { date -> ChronoUnit.DAYS.between(date, today).toInt().coerceAtLeast(0) }
     }
+}
+
+/** Latest date per routine across closed sessions, inferred freeform matches, and any active
+ *  session that already has at least one logged set (so today's in-progress routine counts in the
+ *  rotation immediately, while an empty abandoned session is ignored). */
+fun widgetRoutineLastDoneDates(
+    sessions: List<WorkoutSession>,
+    setLogs: List<SetLog>,
+    inferredLastDone: Map<Long, LocalDate>,
+): Map<Long, LocalDate> {
+    val sessionIdsWithSets = setLogs.mapTo(mutableSetOf()) { it.sessionId }
+    return buildMap {
+        putAll(inferredLastDone)
+        for (session in sessions) {
+            val routineId = session.routineId ?: continue
+            if (session.endEpochMillis == null && session.id !in sessionIdsWithSets) continue
+            merge(routineId, session.date) { a, b -> maxOf(a, b) }
+        }
+    }
+}
+
+/** Formats the most recent trained session for widgets (e.g. "Lower B · Today"). Includes active
+ *  sessions that have at least one logged set so a workout in progress today is not shadowed by an
+ *  older closed session, and orders by calendar date before timestamp. */
+fun buildLastSessionLabel(
+    sessions: List<WorkoutSession>,
+    setLogs: List<SetLog>,
+    routines: List<Routine>,
+    today: LocalDate,
+): String {
+    val sessionIdsWithSets = setLogs.mapTo(mutableSetOf()) { it.sessionId }
+    val latest = sessions
+        .filter { it.endEpochMillis != null || it.id in sessionIdsWithSets }
+        .maxWithOrNull(
+            compareBy<WorkoutSession> { it.date }
+                .thenBy { it.endEpochMillis ?: it.startEpochMillis }
+                .thenBy { it.id },
+        ) ?: return "No sessions yet"
+    val routineName = latest.routineId?.let { id -> routines.firstOrNull { it.id == id }?.name } ?: "Freeform"
+    return "$routineName · ${formatDaysSince(latest.date, today)}"
 }
 
 data class NeglectedMuscleWidgetRow(

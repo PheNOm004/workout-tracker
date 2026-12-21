@@ -3,6 +3,7 @@ package com.lsing.timego.domain
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.ExerciseCategory
 import com.lsing.timego.data.LoggingType
+import com.lsing.timego.data.Routine
 import com.lsing.timego.data.SetLog
 import com.lsing.timego.data.WorkoutSession
 import org.junit.Assert.assertEquals
@@ -141,6 +142,32 @@ class WidgetDataMathTest {
         assertEquals(0, days[WidgetPlateRegion.LEGS])
         assertEquals(3, days[WidgetPlateRegion.ARMS])
         assertEquals(null, days[WidgetPlateRegion.BACK])
+    }
+
+    @Test
+    fun `buildLastSessionLabel and widgetRoutineLastDoneDates reflect today's active Lower B over 4d old Lower A`() {
+        val today = LocalDate.of(2026, 12, 22)
+        val fourDaysAgo = today.minusDays(4)
+        val lowerA = Routine(id = 1L, name = "Lower A", daysOfWeek = emptyList())
+        val lowerB = Routine(id = 2L, name = "Lower B", daysOfWeek = emptyList())
+        val sessions = listOf(
+            WorkoutSession(id = 10L, routineId = 1L, date = fourDaysAgo, startEpochMillis = 1000L, endEpochMillis = 2000L),
+            // Today's Lower B has logged sets but is not yet closed
+            WorkoutSession(id = 11L, routineId = 2L, date = today, startEpochMillis = 3000L, endEpochMillis = null),
+            // Empty unstarted active session should be ignored
+            WorkoutSession(id = 12L, routineId = 1L, date = today, startEpochMillis = 4000L, endEpochMillis = null),
+        )
+        val sets = listOf(
+            SetLog(id = 1L, sessionId = 10L, exerciseId = 2L, weightKg = 100.0, reps = 5, targetReps = 5, loggedAtEpochMillis = 1500L),
+            SetLog(id = 2L, sessionId = 11L, exerciseId = 2L, weightKg = 100.0, reps = 5, targetReps = 5, loggedAtEpochMillis = 3500L),
+        )
+
+        val label = buildLastSessionLabel(sessions, sets, listOf(lowerA, lowerB), today)
+        assertEquals("Lower B · Today", label)
+
+        val lastDone = widgetRoutineLastDoneDates(sessions, sets, emptyMap())
+        assertEquals(fourDaysAgo, lastDone[1L])
+        assertEquals(today, lastDone[2L])
     }
 
     @Test
