@@ -2836,12 +2836,36 @@ private fun HoldLogRow(
                 thickness = 0.5.dp,
                 modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
             )
+            val allHoldSetsDone = todaySetCount >= com.lsing.timego.domain.DEFAULT_HOLD_SETS
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .border(1.dp, Hairline, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SetTimelineDots(done = todaySetCount, planned = com.lsing.timego.domain.DEFAULT_HOLD_SETS)
+                Text(
+                    text = com.lsing.timego.domain.holdPlanLine(
+                        targetSeconds = suggestion?.targetDurationSeconds,
+                        plannedSets = com.lsing.timego.domain.DEFAULT_HOLD_SETS,
+                        doneSets = todaySetCount,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (allHoldSetsDone) PlateGreen else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             if (suggestion != null) {
                 Text(
                     suggestion.note,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(horizontal = Spacing.Medium),
+                    modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = 2.dp),
                 )
             }
             Row(
@@ -2912,7 +2936,6 @@ private fun HoldLogRow(
                     modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
                     verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
                 ) {
-                    SetTimeline(done = todaySetCount, planned = null)
                     SingleEntryTile(
                         unit = "seconds",
                         text = manualDurationText,

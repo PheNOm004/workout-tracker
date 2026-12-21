@@ -43,9 +43,10 @@ class RuleBasedHoldSuggester : HoldSuggester {
     ): HoldSuggestion? {
         if (currentSessionWorkingSets.isNotEmpty()) {
             val locked = currentSessionWorkingSets.first()
+            val target = if (locked.durationSeconds > 0) locked.durationSeconds else locked.targetDurationSeconds
             return HoldSuggestion(
-                targetDurationSeconds = locked.targetDurationSeconds,
-                note = "Repeating today's working hold",
+                targetDurationSeconds = target,
+                note = "Repeating today's hold: ${target}s",
                 plateauStatus = PlateauStatus.REPEATING,
             )
         }
@@ -58,38 +59,60 @@ class RuleBasedHoldSuggester : HoldSuggester {
         val nextTier = CALISTHENICS_PROGRESSIONS[exerciseName]
         val clearedCeiling = last.durationSeconds >= last.targetDurationSeconds * PROGRESSION_CEILING_RATIO
         if (status != PlateauStatus.REGRESSING && clearedCeiling && nextTier != null) {
+            val target = maxOf(last.durationSeconds, last.targetDurationSeconds)
             return HoldSuggestion(
-                targetDurationSeconds = last.targetDurationSeconds,
-                note = "Consistently hitting target, try $nextTier next",
+                targetDurationSeconds = target,
+                note = "Consistently hitting target (${target}s), try $nextTier next",
                 plateauStatus = status,
             )
         }
 
         return when (status) {
-            PlateauStatus.REGRESSING -> HoldSuggestion(
-                targetDurationSeconds = (last.targetDurationSeconds * 0.9).toInt(),
-                note = "Deload: missed target hold twice in a row",
-                plateauStatus = status,
-            )
-            PlateauStatus.PLATEAUING -> HoldSuggestion(
-                targetDurationSeconds = last.targetDurationSeconds,
-                note = "Plateau: hold duration has been flat for several sessions, hold steady one more session before deciding",
-                plateauStatus = status,
-            )
-            PlateauStatus.PROGRESSING -> if (last.durationSeconds >= last.targetDurationSeconds) {
+            PlateauStatus.REGRESSING -> {
+                val target = (last.targetDurationSeconds * 0.9).toInt()
                 HoldSuggestion(
-                    targetDurationSeconds = last.targetDurationSeconds + 5,
-                    note = "Increase hold: hit target last time",
+                    targetDurationSeconds = target,
+                    note = "Deload: missed target hold twice in a row (target ${target}s)",
+                    plateauStatus = status,
+                )
+            }
+            PlateauStatus.PLATEAUING -> {
+                val target = maxOf(last.durationSeconds, last.targetDurationSeconds)
+                HoldSuggestion(
+                    targetDurationSeconds = target,
+                    note = "Plateau: hold duration has been flat, hold steady at ${target}s",
+                    plateauStatus = status,
+                )
+            }
+            PlateauStatus.PROGRESSING -> if (last.durationSeconds >= last.targetDurationSeconds) {
+                val target = last.durationSeconds + 5
+                HoldSuggestion(
+                    targetDurationSeconds = target,
+                    note = "Increase hold to ${target}s: hit ${last.durationSeconds}s last time",
                     plateauStatus = status,
                 )
             } else {
                 HoldSuggestion(
                     targetDurationSeconds = last.targetDurationSeconds,
-                    note = "Same target, aim to hold longer",
+                    note = "Target ${last.targetDurationSeconds}s: aim to hold longer",
                     plateauStatus = status,
                 )
             }
             PlateauStatus.REPEATING -> error("classifyPlateauStatus never returns REPEATING")
         }
     }
+}
+
+const val DEFAULT_HOLD_SETS = 3
+const val DEFAULT_HOLD_REST_TEXT = "1-2 min"
+
+/** Plan line for timed-hold cards, matching the strength telemetry strip format ("3 x 60s · 1-2 min"). */
+fun holdPlanLine(
+    targetSeconds: Int?,
+    plannedSets: Int = DEFAULT_HOLD_SETS,
+    doneSets: Int = 0,
+): String = when {
+    doneSets >= plannedSets -> "All $plannedSets sets done"
+    targetSeconds != null && targetSeconds > 0 -> "$plannedSets x ${targetSeconds}s \u00b7 $DEFAULT_HOLD_REST_TEXT"
+    else -> "$plannedSets sets \u00b7 $DEFAULT_HOLD_REST_TEXT"
 }
