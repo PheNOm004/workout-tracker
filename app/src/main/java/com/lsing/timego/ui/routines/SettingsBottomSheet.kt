@@ -443,6 +443,7 @@ private fun TrainingProfileSummary(profile: TrainingProfile) {
                 Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.6f))
             }
         }
+        PrescriptionExplainer()
         if (profile.heightCm != null || profile.weightKg != null) {
             Text(
                 "Height and weight are your latest Body page entries.",
@@ -450,6 +451,28 @@ private fun TrainingProfileSummary(profile: TrainingProfile) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Spacing.ExtraSmall),
             )
+        }
+    }
+}
+
+/** Where the sets, reps, rest and effort numbers on routine exercises come from. */
+@Composable
+private fun PrescriptionExplainer() {
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.material3.TextButton(onClick = { open = !open }) {
+        Text(if (open) "Hide how sets and reps are worked out" else "How are my sets and reps worked out?")
+    }
+    if (open) {
+        Column(modifier = Modifier.padding(bottom = Spacing.Small), verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall)) {
+            listOf(
+                "Goal and exercise type set the rep range, rest and effort. A heavy compound lift (squat, bench, deadlift) gets fewer reps and longer rests than an isolation move or a small-muscle exercise.",
+                "Experience sets how many hard sets each muscle gets per week: about 8 for a beginner up to 18 for advanced, scaled down for strength, endurance and general fitness goals.",
+                "Those weekly sets are split over the sessions that train the muscle, then over the exercises in the routine that share it.",
+                "Days per week and session length cap the sets. A 60+ minute session holds about 18 sets, a 15 to 30 minute one about 6. Smaller exercises are trimmed first, never below 2 sets.",
+                "Areas you avoid soften moves that lean on them: more reps with lighter loads and lower effort, with a note. The worst offenders are set light and a swap is suggested. Nothing is removed from your routines.",
+                "Your Upper/Lower AB (RIR) program keeps its own hand-set numbers. Tap Why these numbers? on any exercise to see its reasons.",
+                "These are fixed starting rules. The adaptive coach, when it is switched on, will tune them from your logged sessions.",
+            ).forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

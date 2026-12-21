@@ -256,7 +256,20 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
                 if (routine.programId == com.lsing.timego.data.RIR_PROGRAM_ID) {
                     val source = prescriptionSources.firstOrNull { it.routineId == routine.id && it.exerciseId == exercise.id }?.sourceName ?: exercise.name
                     com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS[source]
-                } else null
+                } else {
+                    val others = routines.filter { it.id != routine.id && it.daysOfWeek.isNotEmpty() }.map { routineExercisesById[it.id].orEmpty() }
+                    com.lsing.timego.domain.prescribeRoutine(routineExercisesById[routine.id].orEmpty(), trainingProfile, others)[exercise.name]
+                }
+            },
+            replacementPrescriptionFor = { routine, from, to ->
+                if (routine.programId == com.lsing.timego.data.RIR_PROGRAM_ID) {
+                    val source = prescriptionSources.firstOrNull { it.routineId == routine.id && it.exerciseId == from.id }?.sourceName ?: from.name
+                    com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS[to.name] ?: com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS[source]
+                } else {
+                    val others = routines.filter { it.id != routine.id && it.daysOfWeek.isNotEmpty() }.map { routineExercisesById[it.id].orEmpty() }
+                    val replaced = routineExercisesById[routine.id].orEmpty().map { if (it.id == from.id) to else it }
+                    com.lsing.timego.domain.prescribeRoutine(replaced, trainingProfile, others)[to.name]
+                }
             },
             onApply = viewModel::applyRotation,
             onStartNewBlock = viewModel::startNewBlock,

@@ -182,6 +182,7 @@ internal fun RotationSheet(
     guidanceByKey: Map<String, ExerciseGuidance>,
     lengthWeeks: Int,
     prescriptionFor: (Routine, Exercise) -> com.lsing.timego.data.Prescription?,
+    replacementPrescriptionFor: (Routine, Exercise, Exercise) -> com.lsing.timego.data.Prescription?,
     onApply: (List<RotationSwap>) -> Unit,
     onStartNewBlock: () -> Unit,
     onDismiss: () -> Unit,
@@ -288,7 +289,8 @@ internal fun RotationSheet(
                         StagedSwapRow(
                             from = exercise.name,
                             to = exercisesById[choice.toId]?.name.orEmpty(),
-                            prescription = prescription,
+                            before = prescription,
+                            after = exercisesById[choice.toId]?.let { replacementPrescriptionFor(routine, exercise, it) }?.let(::prescriptionLabel),
                             onUndo = { stagedEncoded = encodeRotation(unstageSwap(staged, routine.id, exercise.id)).toList() },
                             onChange = { target = routine.id to exercise.id },
                         )
@@ -329,7 +331,7 @@ internal fun RotationSheet(
 /** A swap chosen but not yet applied: tinted so it stands out, the old exercise struck through, the new one in bold, and the
  *  sets and reps it will keep. */
 @Composable
-private fun StagedSwapRow(from: String, to: String, prescription: String?, onUndo: () -> Unit, onChange: () -> Unit) {
+private fun StagedSwapRow(from: String, to: String, before: String?, after: String?, onUndo: () -> Unit, onChange: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -343,7 +345,13 @@ private fun StagedSwapRow(from: String, to: String, prescription: String?, onUnd
         Column(modifier = Modifier.weight(1f)) {
             Text(from, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
             Text(to, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            prescription?.let { Text("Keeps $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            val sets = when {
+                after == null -> null
+                after == before -> "Keeps $after"
+                before == null -> "Sets and reps: $after"
+                else -> "Sets and reps change from $before to $after"
+            }
+            sets?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         TextButton(onClick = onUndo) { Text("Undo") }
     }

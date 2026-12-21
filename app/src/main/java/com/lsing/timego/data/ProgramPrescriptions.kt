@@ -12,6 +12,8 @@ data class Prescription(
     val rpeHigh: Int,
     val tempo: String,
     val note: String? = null,
+    /** Plain-language lines explaining where each number came from, shown behind "Why these numbers?". Empty for hand-set programs. */
+    val reasons: List<String> = emptyList(),
 ) {
     val rpeText get() = "$rpeLow-$rpeHigh"
     val summary get() = buildString {

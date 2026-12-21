@@ -2278,6 +2278,7 @@ private fun StrengthLogRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                PrescriptionWhyLink(exerciseName, prescription)
                 if (onDraftNoteChange != null && showNoteField) {
                     OutlinedTextField(
                         value = draftNote,

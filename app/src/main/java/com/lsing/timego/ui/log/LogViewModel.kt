@@ -259,7 +259,14 @@ class LogViewModel(
     /** Program prescriptions (sets, rep range, target RPE, rest, tempo) for the selected routine, keyed by
      *  exercise name; empty for freeform sessions and programs without prescriptions. */
     val activePrescriptions: StateFlow<Map<String, com.lsing.timego.data.Prescription>> =
-        combine(_selectedRoutineId, _routines, settingsRepository.prescriptionSources, _sessionSwaps) { routineId, routines, sources, swaps ->
+        combine(
+            combine(_selectedRoutineId, _routines, settingsRepository.prescriptionSources, _sessionSwaps) { routineId, routines, sources, swaps ->
+                PrescriptionInputs(routineId, routines, sources, swaps)
+            },
+            profileRepository.profile,
+            _routineExercisesById,
+        ) { inputs, profile, exercisesByRoutine ->
+            val (routineId, routines, sources, swaps) = inputs
             if (routines.firstOrNull { it.id == routineId }?.programId == com.lsing.timego.data.RIR_PROGRAM_ID) {
                 val base = com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS
                 val nameOf = { id: Long -> allExercises.firstOrNull { it.id == id }?.name }
@@ -273,10 +280,25 @@ class LogViewModel(
                         toName to source
                     }
                 com.lsing.timego.domain.prescriptionsWithAliases(base, aliases)
+            } else if (routineId != null) {
+                // Every other routine gets its numbers from the training profile (see prescribeRoutine). A workout's swapped-in
+                // exercises are worked out as part of the routine; the replaced ones keep theirs while still on screen.
+                val routineExercises = exercisesByRoutine[routineId].orEmpty()
+                val byId = allExercises.associateBy { it.id }
+                val swapped = routineExercises.map { exercise -> swaps.lastOrNull { it.first == exercise.id }?.let { byId[it.second] } ?: exercise }
+                val others = routines.filter { it.id != routineId && it.daysOfWeek.isNotEmpty() }.map { exercisesByRoutine[it.id].orEmpty() }
+                com.lsing.timego.domain.prescribeRoutine(routineExercises, profile, others) + com.lsing.timego.domain.prescribeRoutine(swapped, profile, others)
             } else {
                 emptyMap()
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private data class PrescriptionInputs(
+        val routineId: Long?,
+        val routines: List<com.lsing.timego.data.Routine>,
+        val sources: List<com.lsing.timego.domain.PrescriptionSource>,
+        val swaps: List<Pair<Long, Long>>,
+    )
 
     /** This workout's swaps (replaced id to new id), so the new exercise keeps the replaced one's sets and reps. */
     fun recordSwap(fromId: Long, toId: Long) { _sessionSwaps.value = _sessionSwaps.value + (fromId to toId) }
