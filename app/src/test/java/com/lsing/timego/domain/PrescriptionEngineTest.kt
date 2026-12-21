@@ -1,6 +1,7 @@
 package com.lsing.timego.domain
 
 import com.lsing.timego.data.Exercise
+import com.lsing.timego.data.Prescription
 import com.lsing.timego.data.TrainingLean
 import com.lsing.timego.profile.ExperienceLevel
 import com.lsing.timego.profile.MovementLimitation
@@ -144,5 +145,22 @@ class PrescriptionEngineTest {
         assertTrue(rx.values.all { it.sets in 2..5 })
         assertTrue(rx.getValue("Barbell Bench Press").sets >= 3)
         assertTrue(rx.getValue("Overhead Press").note!!.contains("Shoulders"))
+    }
+
+    @Test
+    fun anExerciseOutsideAnyRoutineStillGetsNumbersFromAnAssumedTypicalSession() {
+        val declineFly = exercise("Decline Cable Fly", listOf("CHEST", "FRONT_DELTS"), mapOf("FRONT_DELTS" to 25))
+        val rx = prescribeStandalone(declineFly, profile())!!
+        assertEquals(10, rx.repMin); assertEquals(15, rx.repMax)
+        assertTrue(rx.sets in 2..4)
+        assertTrue(rx.reasons.any { it.contains("typical session", ignoreCase = true) })
+        assertNull(prescribeStandalone(plank, profile()))
+    }
+
+    @Test
+    fun ownPrescriptionsAlwaysWinOverTheStartingRules() {
+        val own = Prescription(2, 8, 12, 120, 180, 7, 9, "controlled")
+        val rules = prescribeRoutine(listOf(legExtension), profile())
+        assertEquals(own, withOwnPrescriptions(rules, mapOf("Leg Extension" to own)).getValue("Leg Extension"))
     }
 }

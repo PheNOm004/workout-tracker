@@ -201,6 +201,7 @@ fun prescribeRoutine(
     exercises: List<Exercise>,
     profile: TrainingProfile,
     otherScheduledRoutines: List<List<Exercise>> = emptyList(),
+    typicalSession: Boolean = false,
 ): Map<String, Prescription> {
     val goal = profile.goal ?: return emptyMap()
     val experience = profile.experience ?: return emptyMap()
@@ -208,8 +209,10 @@ fun prescribeRoutine(
     if (kinds.isEmpty()) return emptyMap()
 
     val weeklyTarget = weeklySetsFor(experience) * goalFactor(goal)
-    fun frequency(muscle: String) = 1 + otherScheduledRoutines.count { routine -> routine.any { it.muscleGroups.firstOrNull() == muscle } }
-    val sharing = kinds.groupingBy { it.first.muscleGroups.first() }.eachCount()
+    // Outside a scheduled routine nothing says how often the muscle is trained or what it shares a session with, so assume a
+    // typical week: trained twice, shared by two exercises.
+    fun frequency(muscle: String) = maxOf(if (typicalSession) 2 else 1, 1 + otherScheduledRoutines.count { routine -> routine.any { it.muscleGroups.firstOrNull() == muscle } })
+    val sharing = kinds.groupingBy { it.first.muscleGroups.first() }.eachCount().mapValues { if (typicalSession) maxOf(it.value, 2) else it.value }
 
     val sets = kinds.associate { (exercise, kind) ->
         val muscle = exercise.muscleGroups.first()
@@ -264,6 +267,7 @@ fun prescribeRoutine(
             }
             reasons += "You avoid $area: reps go up for lighter loads and effort is capped at $rpeHigh."
         }
+        if (typicalSession) reasons += "This exercise is not in a scheduled routine, so a typical session is assumed: the muscle trained twice a week, shared by two exercises."
         reasons += "These are starting rules from your profile, not tuned to your logs yet. The adaptive coach will adjust them once it is switched on."
         exercise.name to Prescription(
             sets = setCount, repMin = repMin, repMax = repMax, restMinSec = base.restMin, restMaxSec = base.restMax,
@@ -271,3 +275,10 @@ fun prescribeRoutine(
         )
     }
 }
+
+/** Starting numbers for one exercise that is not part of a routine (a freestyle workout, or something added on the day). */
+fun prescribeStandalone(exercise: Exercise, profile: TrainingProfile): Prescription? =
+    prescribeRoutine(listOf(exercise), profile, typicalSession = true)[exercise.name]
+
+/** [rules] with hand-set prescriptions on top: where a program sets its own numbers, those win. */
+fun withOwnPrescriptions(rules: Map<String, Prescription>, own: Map<String, Prescription>): Map<String, Prescription> = rules + own

@@ -191,6 +191,8 @@ private val LocalSideModes = androidx.compose.runtime.compositionLocalOf {
  *  (session list and picker) gets the info button without threading a callback through each row. */
 private val LocalRpeEntryMode = androidx.compose.runtime.compositionLocalOf { com.lsing.timego.data.RpeEntryMode.AFTER_SET }
 /** Exercise name to its picker subtitle (see [exerciseSubtitle]); empty outside the picker. */
+/** Exercise name to its "3 x 10-15" plan, shown under the name on the active-session list. */
+private val LocalPlanLabels = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
 private val LocalExerciseSubtitles = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
 private val LocalShowExerciseDetails = androidx.compose.runtime.compositionLocalOf<(String) -> Unit> { {} }
 
@@ -1146,7 +1148,8 @@ private fun LoggingContent(
     val holdDelaySeconds by viewModel.holdDelaySeconds.collectAsStateWithLifecycle()
     val setLoggedPulse by viewModel.setLoggedPulse.collectAsStateWithLifecycle()
     val activeSessionSetsByExercise by viewModel.activeSessionSetsByExercise.collectAsStateWithLifecycle()
-    val prescriptions by viewModel.activePrescriptions.collectAsStateWithLifecycle()
+    val routinePrescriptions by viewModel.activePrescriptions.collectAsStateWithLifecycle()
+    val planProfile by viewModel.trainingProfile.collectAsStateWithLifecycle()
     val restTimer by viewModel.restTimer.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -1171,6 +1174,13 @@ private fun LoggingContent(
         (com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys) + activeSessionSetsByExercise.keys)
             .distinct().mapNotNull { exercisesById[it] }
     }
+    // Every exercise on screen shows its sets and reps: the routine's numbers first, then starting rules for anything outside a
+    // routine (a freestyle workout, or an exercise added on the day).
+    val prescriptions = remember(routinePrescriptions, selectedExercises, planProfile) {
+        routinePrescriptions + selectedExercises.filter { it.name !in routinePrescriptions }
+            .mapNotNull { exercise -> com.lsing.timego.domain.prescribeStandalone(exercise, planProfile)?.let { exercise.name to it } }
+    }
+    val planLabels = remember(prescriptions) { prescriptions.mapValues { (_, rx) -> com.lsing.timego.domain.prescriptionLabel(rx) } }
     val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
     val allRoutines by viewModel.routines.collectAsStateWithLifecycle()
     val routineExercisesByRoutine by viewModel.routineExercisesById.collectAsStateWithLifecycle()
@@ -1267,6 +1277,7 @@ private fun LoggingContent(
     androidx.compose.runtime.CompositionLocalProvider(
         LocalAutoScrollExpandedCard provides false,
         LocalSwappableNames provides swappableNames,
+        LocalPlanLabels provides planLabels,
         LocalSwapExercise provides { name -> swapTargetId = selectedExercises.firstOrNull { it.name == name }?.id },
     ) {
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
@@ -1809,6 +1820,9 @@ private fun ExerciseRowHeader(
                 }
             } else {
                 Text(exerciseName, style = MaterialTheme.typography.titleSmall)
+            }
+            if (!LocalKeepCardHeaderVisible.current) LocalPlanLabels.current[exerciseName]?.let { plan ->
+                Text("Plan $plan reps", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // Picker rows only (LocalKeepCardHeaderVisible is provided there): look-alike names need telling apart before a tap.
             if (LocalKeepCardHeaderVisible.current) LocalExerciseSubtitles.current[exerciseName]?.let { subtitle ->

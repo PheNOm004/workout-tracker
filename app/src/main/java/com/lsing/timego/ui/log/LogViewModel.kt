@@ -271,6 +271,15 @@ class LogViewModel(
             _routineExercisesById,
         ) { inputs, profile, exercisesByRoutine ->
             val (routineId, routines, sources, swaps) = inputs
+            if (routineId == null) return@combine emptyMap<String, com.lsing.timego.data.Prescription>()
+            // The starting rules from the training profile cover every exercise of the routine (see prescribeRoutine). A
+            // workout's swapped-in exercises are worked out as part of the routine; the replaced ones keep theirs while still
+            // on screen.
+            val routineExercises = exercisesByRoutine[routineId].orEmpty()
+            val byId = allExercises.associateBy { it.id }
+            val swapped = routineExercises.map { exercise -> swaps.lastOrNull { it.first == exercise.id }?.let { byId[it.second] } ?: exercise }
+            val others = routines.filter { it.id != routineId && it.daysOfWeek.isNotEmpty() }.map { exercisesByRoutine[it.id].orEmpty() }
+            val rules = com.lsing.timego.domain.prescribeRoutine(routineExercises, profile, others) + com.lsing.timego.domain.prescribeRoutine(swapped, profile, others)
             if (routines.firstOrNull { it.id == routineId }?.programId == com.lsing.timego.data.RIR_PROGRAM_ID) {
                 val base = com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS
                 val nameOf = { id: Long -> allExercises.firstOrNull { it.id == id }?.name }
@@ -283,17 +292,10 @@ class LogViewModel(
                         val source = routineSources.firstOrNull { it.exerciseId == fromId }?.sourceName ?: nameOf(fromId) ?: return@mapNotNull null
                         toName to source
                     }
-                com.lsing.timego.domain.prescriptionsWithAliases(base, aliases)
-            } else if (routineId != null) {
-                // Every other routine gets its numbers from the training profile (see prescribeRoutine). A workout's swapped-in
-                // exercises are worked out as part of the routine; the replaced ones keep theirs while still on screen.
-                val routineExercises = exercisesByRoutine[routineId].orEmpty()
-                val byId = allExercises.associateBy { it.id }
-                val swapped = routineExercises.map { exercise -> swaps.lastOrNull { it.first == exercise.id }?.let { byId[it.second] } ?: exercise }
-                val others = routines.filter { it.id != routineId && it.daysOfWeek.isNotEmpty() }.map { exercisesByRoutine[it.id].orEmpty() }
-                com.lsing.timego.domain.prescribeRoutine(routineExercises, profile, others) + com.lsing.timego.domain.prescribeRoutine(swapped, profile, others)
+                // The program's own hand-set numbers win; the starting rules only fill in exercises it does not cover.
+                com.lsing.timego.domain.withOwnPrescriptions(rules, com.lsing.timego.domain.prescriptionsWithAliases(base, aliases))
             } else {
-                emptyMap()
+                rules
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
