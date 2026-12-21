@@ -1926,6 +1926,7 @@ private fun ExerciseRowHeader(
         label = "starScale",
     )
 
+    Column(modifier = Modifier.fillMaxWidth()) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1979,7 +1980,6 @@ private fun ExerciseRowHeader(
                     )
                 }
             }
-            if (expanded) variantBar?.invoke()
         }
         val showDetails = LocalShowExerciseDetails.current
         if (!expanded && isFavorite) {
@@ -2019,6 +2019,16 @@ private fun ExerciseRowHeader(
             }
         }
         com.lsing.timego.ui.common.ExpandChevron(expanded)
+    }
+    if (expanded && variantBar != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.Medium, end = Spacing.Medium, bottom = Spacing.Small),
+        ) {
+            variantBar()
+        }
+    }
     }
 }
 
@@ -2251,7 +2261,11 @@ private fun StrengthLogRow(
             expanded,
             isFavorite,
             onToggleFavorite,
-            onToggle = onToggle,
+            onToggle = {
+                val (nextPicker, shouldCollapse) = dismissPickerOrCollapseCard(activeVariantPicker)
+                activeVariantPicker = nextPicker
+                if (shouldCollapse) onToggle()
+            },
             todaySummary = todayHint,
             todaySetCount = workingToday.size,
             hideBadgeWhenExpanded = true,
@@ -2293,6 +2307,7 @@ private fun StrengthLogRow(
                                         if (label != selectedEquipment) onSelectEquipment(label)
                                     },
                                     usageCounts = variantUsageCounts,
+                                    onDismiss = { activeVariantPicker = VariantPicker.NONE },
                                     modifier = Modifier.padding(horizontal = Spacing.Medium).padding(top = Spacing.Small),
                                 )
                             }
@@ -2306,6 +2321,7 @@ private fun StrengthLogRow(
                                         if (label != selectedGrip) onSelectGrip(label)
                                     },
                                     usageCounts = variantUsageCounts,
+                                    onDismiss = { activeVariantPicker = VariantPicker.NONE },
                                     modifier = Modifier.padding(horizontal = Spacing.Medium).padding(top = Spacing.Small),
                                 )
                             }

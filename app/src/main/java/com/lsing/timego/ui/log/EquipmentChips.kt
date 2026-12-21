@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,6 +48,11 @@ internal val LocalDisplayNames = compositionLocalOf<Map<String, String>> { empty
 
 /** Which inline variant picker tray is currently open inside an expanded exercise card. */
 internal enum class VariantPicker { NONE, EQUIPMENT, GRIP }
+
+/** Minimising while a variant picker is open closes only the picker; only when no picker is open
+ *  does toggling the header collapse the exercise card. */
+internal fun dismissPickerOrCollapseCard(activePicker: VariantPicker): Pair<VariantPicker, Boolean> =
+    if (activePicker != VariantPicker.NONE) VariantPicker.NONE to false else VariantPicker.NONE to true
 
 /** Compact inline pills under the exercise title ("Barbell ▾", "Neutral grip ▾"). Each pill opens its own
  *  wrapping tray independently and softens the other pill while open so ownership is unmistakable. */
@@ -133,7 +139,7 @@ private fun VariantTogglePill(
             .background(bgColor)
             .border(1.dp, edgeColor, pillShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -185,6 +191,7 @@ internal fun VariantPickerTray(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     usageCounts: Map<Long, Int> = emptyMap(),
+    onDismiss: (() -> Unit)? = null,
 ) {
     val trayShape = RoundedCornerShape(12.dp)
     val chipShape = RoundedCornerShape(10.dp)
@@ -199,7 +206,23 @@ internal fun VariantPickerTray(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(eyebrow, style = EyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (onDismiss != null) Modifier.clickable(onClick = onDismiss) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(eyebrow, style = EyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (onDismiss != null) {
+                Icon(
+                    Icons.Filled.KeyboardArrowUp,
+                    contentDescription = "Hide ${eyebrow.lowercase()} options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
