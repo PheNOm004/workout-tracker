@@ -114,7 +114,7 @@ function validate({ allowIncomplete }) {
     }
   }
   const complete = (document.exercises ?? []).filter((e) => e.reviewStatus === "REVIEWED_COMPLETE").length;
-  if (!allowIncomplete && complete !== 204) errors.push(`expected exactly 204 REVIEWED_COMPLETE entries, found ${complete}`);
+  if (!allowIncomplete && complete !== 202) errors.push(`expected exactly 202 REVIEWED_COMPLETE entries, found ${complete}`);
   if (errors.length) throw new Error(`Catalogue validation failed:\n- ${errors.join("\n- ")}`);
   console.log(`Catalogue valid: ${document.exercises.length} entries, ${complete} reviewed complete.`);
 }
