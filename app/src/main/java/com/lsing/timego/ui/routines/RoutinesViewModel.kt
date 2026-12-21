@@ -207,9 +207,24 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** A permanent swap inside a saved routine, used by the end-of-block rotation. */
-    fun replaceRoutineExercise(routineId: Long, fromId: Long, toId: Long) {
-        viewModelScope.launch { repository.replaceRoutineExercise(routineId, fromId, toId) }
+    val lastRotation: StateFlow<List<com.lsing.timego.domain.RotationSwap>> = settingsRepository.lastRotation
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
+
+    /** Applies a reviewed rotation in one go and remembers it so it can be undone. */
+    fun applyRotation(swaps: List<com.lsing.timego.domain.RotationSwap>) {
+        if (swaps.isEmpty()) return
+        viewModelScope.launch {
+            swaps.forEach { repository.replaceRoutineExercise(it.routineId, it.fromId, it.toId) }
+            settingsRepository.saveLastRotation(swaps)
+        }
+    }
+
+    /** Puts the previous accessories back and forgets the record. */
+    fun restoreLastRotation() {
+        viewModelScope.launch {
+            lastRotation.value.forEach { swap -> swap.reversed().let { repository.replaceRoutineExercise(it.routineId, it.fromId, it.toId) } }
+            settingsRepository.saveLastRotation(emptyList())
+        }
     }
 
     fun setRestTimerSeconds(seconds: Int) {

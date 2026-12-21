@@ -127,6 +127,12 @@ fun SettingsBottomSheet(
                     minusDescription = "Shorten training block",
                     plusDescription = "Lengthen training block",
                 )
+                Text(
+                    "A block is how long your routines stay the same before you swap accessories. Main lifts never change. Details are on the Programs screen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Spacing.ExtraSmall),
+                )
                 SettingStepper(
                     label = "Rest timer between sets",
                     value = if (restTimerSeconds == 0) "Off" else "${restTimerSeconds}s",

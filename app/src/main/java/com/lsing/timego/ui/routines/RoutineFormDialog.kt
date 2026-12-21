@@ -198,6 +198,14 @@ fun RoutineFormDialog(
             )
             if (selectedExerciseIds.value.isNotEmpty()) {
                 val namesById = remember(exercises) { exercises.associate { it.id to it.name } }
+                if (selectedExerciseIds.value.any { id -> exercisesById[id]?.let { com.lsing.timego.domain.alternativesFor(it, exercises).isNotEmpty() } == true }) {
+                    Text(
+                        "Tap the swap icon to replace an exercise with a similar one. Nothing is saved until you save the routine.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = Spacing.ExtraSmall),
+                    )
+                }
                 RoutineExerciseOrder(
                     ids = selectedExerciseIds.value,
                     nameOf = { namesById[it].orEmpty() },

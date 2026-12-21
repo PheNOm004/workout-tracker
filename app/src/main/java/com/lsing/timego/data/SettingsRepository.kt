@@ -182,6 +182,17 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { prefs -> prefs[BLOCK_WEEKS_KEY] = weeks.coerceIn(MIN_BLOCK_WEEKS, MAX_BLOCK_WEEKS) }
     }
 
+    /** The swaps the last rotation applied, kept so they can be undone from the block card until the next rotation. */
+    val lastRotation: Flow<List<com.lsing.timego.domain.RotationSwap>> = context.settingsDataStore.data.map { prefs ->
+        com.lsing.timego.domain.decodeRotation(prefs[LAST_ROTATION_KEY].orEmpty())
+    }
+
+    suspend fun saveLastRotation(swaps: List<com.lsing.timego.domain.RotationSwap>) {
+        context.settingsDataStore.edit { prefs ->
+            if (swaps.isEmpty()) prefs.remove(LAST_ROTATION_KEY) else prefs[LAST_ROTATION_KEY] = com.lsing.timego.domain.encodeRotation(swaps)
+        }
+    }
+
     suspend fun markBlockNotified(startEpochDay: Long) {
         context.settingsDataStore.edit { prefs -> prefs[BLOCK_NOTIFIED_KEY] = startEpochDay }
     }
@@ -198,6 +209,7 @@ class SettingsRepository(private val context: Context) {
         const val MAX_BLOCK_WEEKS = 8
         private val BLOCK_START_KEY = longPreferencesKey("block_start_epoch_day")
         private val BLOCK_WEEKS_KEY = intPreferencesKey("block_length_weeks")
+        private val LAST_ROTATION_KEY = stringSetPreferencesKey("last_rotation_swaps")
         private val BLOCK_NOTIFIED_KEY = longPreferencesKey("block_notified_for_start")
         private val HOLD_DELAY_SECONDS_KEY = intPreferencesKey("hold_delay_seconds")
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")

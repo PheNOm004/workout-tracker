@@ -97,6 +97,7 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
     val blockStartEpochDay by viewModel.blockStartEpochDay.collectAsStateWithLifecycle()
     val blockLengthWeeks by viewModel.blockLengthWeeks.collectAsStateWithLifecycle()
     var showRotation by rememberSaveable { mutableStateOf(false) }
+    val lastRotation by viewModel.lastRotation.collectAsStateWithLifecycle()
     val activeProgramId by viewModel.activeProgramId.collectAsStateWithLifecycle()
     val untrainedGroups by viewModel.untrainedGroups.collectAsStateWithLifecycle()
     val holdDelaySeconds by viewModel.holdDelaySeconds.collectAsStateWithLifecycle()
@@ -248,7 +249,8 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             routineExercisesById = routineExercisesById,
             exercises = exercises,
             guidanceByKey = guidanceByKey,
-            onReplace = viewModel::replaceRoutineExercise,
+            lengthWeeks = blockLengthWeeks,
+            onApply = viewModel::applyRotation,
             onStartNewBlock = viewModel::startNewBlock,
             onDismiss = { showRotation = false },
         )
@@ -371,7 +373,18 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
                 )
                 blockStartEpochDay?.let { start ->
                     val status = com.lsing.timego.domain.blockStatus(start, blockLengthWeeks, LocalDate.now().toEpochDay())
-                    if (!onPreinstalledPage) BlockCard(com.lsing.timego.domain.blockCountdownText(status), status.due) { showRotation = true }
+                    if (!onPreinstalledPage) {
+                        BlockCard(
+                            countdown = com.lsing.timego.domain.blockCountdownText(status),
+                            due = status.due,
+                            lengthWeeks = blockLengthWeeks,
+                            canRestore = lastRotation.isNotEmpty(),
+                            onSetLengthWeeks = viewModel::setBlockLengthWeeks,
+                            onReview = { showRotation = true },
+                            onRestore = viewModel::restoreLastRotation,
+                            onRestartCountdown = viewModel::startNewBlock,
+                        )
+                    }
                 }
                 if (onPreinstalledPage) {
                     Row(
