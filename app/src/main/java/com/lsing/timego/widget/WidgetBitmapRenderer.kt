@@ -193,7 +193,7 @@ object WidgetBitmapRenderer {
         maskPaint.shader = LinearGradient(
             0f, 0f, widthPx.toFloat(), 0f,
             intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.BLACK, Color.BLACK),
-            floatArrayOf(0f, 0.16f, 0.50f, 1f),
+            floatArrayOf(0f, 0.26f, 0.58f, 1f),
             Shader.TileMode.CLAMP,
         )
         canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), maskPaint)
