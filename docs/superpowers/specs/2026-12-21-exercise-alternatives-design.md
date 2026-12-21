@@ -1,6 +1,6 @@
 # Exercise alternatives (program-level swaps)
 
-Date: 2026-12-21. Status: draft, awaiting approval. Builds on the 2026-12-18 "Similar exercise swaps" decision in the vault (`Projects/TimeGo/20 Backlog and Ideas.md`).
+Date: 2026-12-21. Status: built on `feat/exercise-alternatives` (user approved building from this doc on 2026-12-21). Deviations: alternatives ship as a generated static map (`BundledAlternatives.kt`), not a Room column, so there is no migration and the catalogue version stays 5; the stall nudge reuses the existing `plateauStatus` (PLATEAUING or REGRESSING); the "user taps skip" trigger is not built because the app has no per-exercise skip action (the rest bar Skip only ends rest). Builds on the 2026-12-18 "Similar exercise swaps" decision in the vault (`Projects/TimeGo/20 Backlog and Ideas.md`).
 
 ## Intent
 
