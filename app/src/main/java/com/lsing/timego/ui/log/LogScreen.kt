@@ -2184,8 +2184,12 @@ private fun StrengthLogRow(
     val reps = repsText.toPositiveIntOrNull()
     val rpe = rpeText.toIntOrNull()?.takeIf { it in 1..10 }
     val validRpe = rpeText.isBlank() || rpe != null
+    // Resolve each field independently: adjusting one box keeps the other box's ghost target live.
+    val targetKg = suggestion?.let {
+        if (isBodyweight) com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg) else displayKg(it.weightKg)
+    }
     val enteredWeight = if (isBodyweight) {
-        if (weightText.isBlank()) 0.0 else weightText.toFiniteDoubleOrNull()
+        if (weightText.isBlank()) (targetKg ?: 0.0) else weightText.toFiniteDoubleOrNull()
     } else {
         weightText.toPositiveFiniteDoubleOrNull()
     }
@@ -2194,10 +2198,6 @@ private fun StrengthLogRow(
         (bodyWeight + enteredWeight).takeIf { it.isFinite() && it > 0.0 }
     } else {
         null
-    }
-    // Resolve each field independently: adjusting one box keeps the other box's ghost target live.
-    val targetKg = suggestion?.let {
-        if (isBodyweight) com.lsing.timego.domain.targetAddedKg(it.weightKg, latestBodyWeightKg) else displayKg(it.weightKg)
     }
     val effectiveWeight = if (isBodyweight) enteredWeight else (enteredWeight ?: targetKg)
     val effectiveReps = reps ?: suggestion?.reps ?: prescription?.repMin
@@ -2432,7 +2432,7 @@ private fun StrengthLogRow(
                     weightUnit = if (isBodyweight) "added kg" else if (combined) "kg (both)" else "kg",
                     weightText = weightText,
                     onWeightChange = { weightText = it },
-                    weightPlaceholder = if (isBodyweight) "0" else targetKg?.let(::formatKg) ?: "\u2013",
+                    weightPlaceholder = if (isBodyweight) targetKg?.takeIf { it > 0.0 }?.let(::formatKg) ?: "0" else targetKg?.let(::formatKg) ?: "\u2013",
                     weightError = weightText.isNotBlank() && (enteredWeight == null || (isBodyweight && totalBodyweightLoad == null)),
                     repsText = repsText,
                     onRepsChange = { repsText = it },

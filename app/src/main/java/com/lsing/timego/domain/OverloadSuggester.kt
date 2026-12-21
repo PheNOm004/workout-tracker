@@ -1,6 +1,12 @@
 package com.lsing.timego.domain
 
-data class SetPerformance(val weightKg: Double, val reps: Int, val targetReps: Int, val rpe: Int? = null)
+data class SetPerformance(
+    val weightKg: Double,
+    val reps: Int,
+    val targetReps: Int,
+    val rpe: Int? = null,
+    val addedWeightKg: Double? = null,
+)
 
 data class OverloadSuggestion(val weightKg: Double, val reps: Int, val note: String, val plateauStatus: PlateauStatus)
 
@@ -76,15 +82,23 @@ class RuleBasedOverloadSuggester : OverloadSuggester {
                 } else {
                     addOneRep(last, status)
                 }
-                last.reps < repRange.ceiling -> addOneRep(last, status)
+                last.reps < repRange.ceiling -> OverloadSuggestion(
+                    weightKg = last.weightKg,
+                    reps = maxOf(last.reps + 1, repRange.floor),
+                    note = "Same weight, aim for one more rep",
+                    plateauStatus = status,
+                )
                 else -> when (escalationTierForRpe(last.rpe)) {
-                    EscalationTier.FULL -> fullEscalation(
-                        last,
-                        weightIncrementKg,
-                        status,
-                        "Ceiling hit with reps in reserve, increasing weight.",
-                        if (weightIncrementKg == null) repRange.ceiling + 1 else repRange.floor,
-                    )
+                    EscalationTier.FULL -> {
+                        val isPureBodyweight = weightIncrementKg == null && (last.addedWeightKg ?: 0.0) <= 0.0
+                        fullEscalation(
+                            last,
+                            weightIncrementKg,
+                            status,
+                            "Ceiling hit with reps in reserve, increasing weight.",
+                            if (isPureBodyweight) repRange.ceiling + 1 else repRange.floor,
+                        )
+                    }
                     EscalationTier.PARTIAL -> partialEscalation(last, weightIncrementKg, status, repRange)
                     EscalationTier.HOLD -> holdAtCeiling(last, status, repRange)
                 }

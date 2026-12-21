@@ -752,8 +752,18 @@ class LogViewModel(
                     val strengthHistory = sessionTopSetHistory(exerciseSets, sessionStartById)
                     val repRange = repRangeFor(exerciseSets, strengthHistory)
                         ?: goalRepRange(currentTrainingProfile.goal)?.takeIf { exercise.category != ExerciseCategory.CALISTHENICS.name }
-                    val historyPerf = strengthHistory.map { SetPerformance(it.weightKg, it.reps, it.targetReps, it.rpe) }
-                    val currentPerf = currentSessionWorkingSets.map { SetPerformance(it.weightKg, it.reps, it.targetReps, it.rpe) }
+                    val isCalisthenics = exercise.category == ExerciseCategory.CALISTHENICS.name
+                    val bodyWeightKg = _latestBodyWeightKg.value
+                    fun perfFor(set: SetLog): SetPerformance {
+                        val effectiveWeight = if (isCalisthenics) {
+                            com.lsing.timego.domain.effectiveTotalLoadKg(set.weightKg, set.addedWeightKg, bodyWeightKg)
+                        } else {
+                            set.weightKg
+                        }
+                        return SetPerformance(effectiveWeight, set.reps, set.targetReps, set.rpe, set.addedWeightKg)
+                    }
+                    val historyPerf = strengthHistory.map(::perfFor)
+                    val currentPerf = currentSessionWorkingSets.map(::perfFor)
                     val baseSuggestion = suggester.suggestNext(historyPerf, currentPerf, weightIncrementFor(exercise), repRange)
                     if (baseSuggestion != null) {
                         val finalNote = if (baseSuggestion.plateauStatus == com.lsing.timego.domain.PlateauStatus.PLATEAUING || baseSuggestion.plateauStatus == com.lsing.timego.domain.PlateauStatus.REGRESSING) {
