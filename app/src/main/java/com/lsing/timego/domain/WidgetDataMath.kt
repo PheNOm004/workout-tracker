@@ -6,6 +6,7 @@ import com.lsing.timego.data.SetLog
 import com.lsing.timego.data.WorkoutSession
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 
 /** Plate-colour region buckets used by home-screen widgets. */
@@ -133,6 +134,24 @@ fun buildRegionLegendRows(regionDaysSince: Map<WidgetPlateRegion, Int?>): List<R
     WidgetPlateRegion.entries.map { region ->
         RegionLegendRow(region = region, daysSince = regionDaysSince[region])
     }
+
+/** Whole days since each plate region was genuinely trained (primary movers only, weight >= 70).
+ *  Synergists/stabilizers (e.g. Forearms on a deadlift or Triceps on bench) do not mark a region 0d. */
+fun regionDaysSinceTrained(
+    setLogs: List<SetLog>,
+    exercisesById: Map<Long, Exercise>,
+    sessionDateById: Map<Long, LocalDate>,
+    today: LocalDate,
+): Map<WidgetPlateRegion, Int?> {
+    val lastTrained = lastTrainedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById)
+    return WidgetPlateRegion.entries.associateWith { region ->
+        lastTrained
+            .filterKeys { plateRegionForMuscleGroup(it) == region }
+            .values
+            .maxOrNull()
+            ?.let { date -> ChronoUnit.DAYS.between(date, today).toInt().coerceAtLeast(0) }
+    }
+}
 
 data class NeglectedMuscleWidgetRow(
     val muscleGroup: String,

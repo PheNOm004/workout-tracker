@@ -20,6 +20,7 @@ import com.lsing.timego.domain.muscleTrainingRhythms
 import com.lsing.timego.domain.nextFlexibleRoutineByRecovery
 import com.lsing.timego.domain.plateRegionForMuscleGroup
 import com.lsing.timego.domain.primaryMuscleGroups
+import com.lsing.timego.domain.regionDaysSinceTrained
 import com.lsing.timego.domain.routineLastCompletedDates
 import com.lsing.timego.domain.routinesForActiveProgram
 import com.lsing.timego.domain.routinesForToday
@@ -132,9 +133,7 @@ object WidgetSnapshotLoader {
         }
 
         fun daysSince(date: LocalDate): Int = ChronoUnit.DAYS.between(date, today).toInt().coerceAtLeast(0)
-        val regionDaysSince = WidgetPlateRegion.entries.associateWith { region ->
-            lastWorked.filterKeys { plateRegionForMuscleGroup(it) == region }.values.maxOrNull()?.let(::daysSince)
-        }
+        val regionDaysSince = regionDaysSinceTrained(sets, exercisesById, sessionDateById, today)
         val nextRoutineDaysSince = nextRoutine?.let { routineLastDone[it.id] }?.let(::daysSince)
         val allGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }.map { it.name }
         val staleGroups = untrainedMuscleGroups(allGroups, lastWorked, today)

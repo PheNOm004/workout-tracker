@@ -106,6 +106,44 @@ class WidgetDataMathTest {
     }
 
     @Test
+    fun `regionDaysSinceTrained ignores synergists so lower-body day does not mark Arms 0d`() {
+        val today = LocalDate.of(2026, 12, 22)
+        val threeDaysAgo = today.minusDays(3)
+        val deadlift = Exercise(
+            id = 3L,
+            name = "Suitcase Deadlift",
+            muscleGroups = listOf("GLUTES", "QUADS", "LOWER_BACK", "FOREARMS"),
+            isCustom = false,
+            muscleWeights = mapOf("GLUTES" to 100, "QUADS" to 60, "LOWER_BACK" to 45, "FOREARMS" to 40),
+            category = ExerciseCategory.STRENGTH.name,
+            loggingType = LoggingType.WEIGHT_REPS.name,
+        )
+        val curl = Exercise(
+            id = 4L,
+            name = "Barbell Curl",
+            muscleGroups = listOf("BICEPS", "FOREARMS"),
+            isCustom = false,
+            muscleWeights = mapOf("BICEPS" to 100, "FOREARMS" to 40),
+            category = ExerciseCategory.STRENGTH.name,
+            loggingType = LoggingType.WEIGHT_REPS.name,
+        )
+        val sets = listOf(
+            SetLog(id = 1L, sessionId = 10L, exerciseId = 4L, weightKg = 30.0, reps = 10, targetReps = 10, loggedAtEpochMillis = 1L),
+            SetLog(id = 2L, sessionId = 11L, exerciseId = 3L, weightKg = 80.0, reps = 6, targetReps = 6, loggedAtEpochMillis = 2L),
+            // Warmup curl today must also not mark Arms 0d
+            SetLog(id = 3L, sessionId = 11L, exerciseId = 4L, weightKg = 10.0, reps = 10, targetReps = 10, isWarmup = true, loggedAtEpochMillis = 3L),
+        )
+        val sessionDates = mapOf(10L to threeDaysAgo, 11L to today)
+        val exercisesById = mapOf(3L to deadlift, 4L to curl)
+
+        val days = regionDaysSinceTrained(sets, exercisesById, sessionDates, today)
+
+        assertEquals(0, days[WidgetPlateRegion.LEGS])
+        assertEquals(3, days[WidgetPlateRegion.ARMS])
+        assertEquals(null, days[WidgetPlateRegion.BACK])
+    }
+
+    @Test
     fun `buildNeglectedMusclesWidgetSummary orders never first then longest gap and truncates`() {
         val twelveWeeks = List(12) { 0 }
         val rhythms = listOf(
