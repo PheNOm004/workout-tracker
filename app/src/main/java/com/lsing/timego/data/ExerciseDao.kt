@@ -33,4 +33,7 @@ interface ExerciseDao {
 
     @Update
     suspend fun updateAll(exercises: List<Exercise>)
+
+    @Query("DELETE FROM exercises WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

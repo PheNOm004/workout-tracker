@@ -18,6 +18,8 @@ import com.lsing.timego.data.adaptive.ShadowSourceFingerprint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import com.lsing.timego.domain.ExerciseMergePlan
+import com.lsing.timego.domain.planExerciseMerges
 import com.lsing.timego.sync.SyncRepository
 
 class WorkoutRepository(private val db: TimeGoDatabase) {
@@ -73,6 +75,36 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
             if (missing.isNotEmpty()) db.exerciseDao().insertAll(missing)
             if (corrections.isNotEmpty()) db.exerciseDao().updateAll(corrections)
         }
+    }
+
+    /** Applies [planExerciseMerges] once, in one transaction, so every launch after the first is a no-op. Returns the
+     *  favourite-id repoints the caller applies to settings (the repository has no DataStore access). */
+    suspend fun mergeDuplicateExercises(merges: Map<String, String> = EXERCISE_MERGES): Map<Long, Long> {
+        val plan = planExerciseMerges(db.exerciseDao().allForShadowSnapshot(), db.routineDao().allRoutineExercisesOnce(), merges)
+        if (plan == ExerciseMergePlan()) return emptyMap()
+        val movedSetIds = mutableListOf<Long>()
+        val touchedRoutineIds = mutableSetOf<Long>()
+        db.withTransaction {
+            plan.setLogRepoints.forEach { (from, to) ->
+                movedSetIds += db.setLogDao().idsForExercise(from)
+                db.setLogDao().repointExercise(from, to)
+            }
+            plan.routineLinkRepoints.forEach { (linkId, to) ->
+                db.routineDao().routineIdForLink(linkId)?.let(touchedRoutineIds::add)
+                db.routineDao().repointLink(linkId, to)
+            }
+            plan.routineLinkDeletes.forEach { linkId ->
+                db.routineDao().routineIdForLink(linkId)?.let(touchedRoutineIds::add)
+                db.routineDao().deleteLink(linkId)
+            }
+            val byId = db.exerciseDao().allForShadowSnapshot().associateBy { it.id }
+            plan.exerciseRenames.forEach { (id, name) -> byId[id]?.let { db.exerciseDao().update(it.copy(name = name)) } }
+            plan.exerciseDeletes.forEach { db.exerciseDao().deleteById(it) }
+            movedSetIds.forEach { syncRepository.markPending("set_log", it) }
+            touchedRoutineIds.forEach { syncRepository.markPending("routine", it) }
+            plan.exerciseDeletes.forEach { syncRepository.markDeleted("exercise", it) }
+        }
+        return plan.favouriteRepoints
     }
 
     suspend fun addCustomExercise(name: String, muscleGroups: List<String>, category: String): Long {

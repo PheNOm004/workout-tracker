@@ -45,6 +45,15 @@ interface RoutineDao {
     @Query("DELETE FROM routines WHERE id = :routineId")
     suspend fun deleteRoutine(routineId: Long)
 
+    @Query("UPDATE routine_exercises SET exerciseId = :toExerciseId WHERE id = :linkId")
+    suspend fun repointLink(linkId: Long, toExerciseId: Long)
+
+    @Query("DELETE FROM routine_exercises WHERE id = :linkId")
+    suspend fun deleteLink(linkId: Long)
+
+    @Query("SELECT routineId FROM routine_exercises WHERE id = :linkId")
+    suspend fun routineIdForLink(linkId: Long): Long?
+
     @Query("DELETE FROM routine_exercises WHERE routineId = :routineId")
     suspend fun deleteRoutineExercises(routineId: Long)
 }

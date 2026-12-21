@@ -386,6 +386,7 @@ class LogViewModel(
         }
         viewModelScope.launch {
             repository.seedMissingExercises(SEED_EXERCISES)
+            settingsRepository.repointFavouriteExercises(repository.mergeDuplicateExercises())
             catalogueRepository.ensureBundledImported()
             repository.seedMissingRoutines(ALL_SEED_ROUTINES)
             repository.mergeDuplicateSessions()

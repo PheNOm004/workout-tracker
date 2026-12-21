@@ -135,6 +135,14 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { prefs -> prefs[TRAINING_LEAN_KEY] = lean.name }
     }
 
+    suspend fun repointFavouriteExercises(repoints: Map<Long, Long>) {
+        if (repoints.isEmpty()) return
+        context.settingsDataStore.edit { prefs ->
+            val saved = prefs[FAVORITE_EXERCISE_IDS_KEY].orEmpty()
+            prefs[FAVORITE_EXERCISE_IDS_KEY] = saved.map { id -> id.toLongOrNull()?.let { repoints[it] }?.toString() ?: id }.toSet()
+        }
+    }
+
     suspend fun toggleFavoriteExercise(exerciseId: Long) {
         context.settingsDataStore.edit { prefs ->
             val savedIds = prefs[FAVORITE_EXERCISE_IDS_KEY].orEmpty()
