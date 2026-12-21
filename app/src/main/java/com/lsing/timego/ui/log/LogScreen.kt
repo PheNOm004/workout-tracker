@@ -1538,22 +1538,10 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                 }
             }
             item(key = "quickAdd") {
-                if (quickAddState.cards.isNotEmpty()) {
-                    SectionHeader("Quick add", topPadding = Spacing.Small)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.Small),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                    ) {
-                        quickAddState.cards.forEach { card ->
-                            AnimatedAssistChip(
-                                onClick = {
-                                    onSelectExercise(card.exercise.id)
-                                },
-                                label = { Text(card.displayName) },
-                            )
-                        }
-                    }
-                }
+                QuickAddCardsSection(
+                    state = quickAddState,
+                    onAddExercise = onSelectExercise,
+                )
             }
             item(key = "logExerciseAction") {
                 Button(
