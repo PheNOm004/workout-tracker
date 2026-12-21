@@ -9,10 +9,10 @@ import org.junit.Test
 class CatalogueRepositoryTest {
     @Test
     fun bundledSnapshotIsCompleteAndVersioned() {
-        assertEquals(837, BUNDLED_EXERCISE_GUIDANCE.size)
-        assertEquals(837, BUNDLED_EXERCISE_GUIDANCE.map(ExerciseGuidance::catalogueKey).toSet().size)
+        assertEquals(827, BUNDLED_EXERCISE_GUIDANCE.size)
+        assertEquals(827, BUNDLED_EXERCISE_GUIDANCE.map(ExerciseGuidance::catalogueKey).toSet().size)
         assertTrue(BUNDLED_EXERCISE_GUIDANCE.all { it.catalogueVersion == BUNDLED_CATALOGUE_VERSION })
-        assertEquals(204, BUNDLED_EXERCISE_GUIDANCE.count(ExerciseGuidance::isReviewedComplete))
+        assertEquals(202, BUNDLED_EXERCISE_GUIDANCE.count(ExerciseGuidance::isReviewedComplete))
     }
 
     @Test

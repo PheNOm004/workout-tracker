@@ -9,7 +9,11 @@
         "Smith Machine Bench Press": "Smith machine",
         "Cable Bench Press": "Cable",
         "Machine Chest Press": "Machine",
-        "Banded Bench Press": "Band"
+        "Banded Bench Press": "Band",
+        "Wide-Grip Barbell Bench Press": "Barbell|Wide",
+        "Reverse-Grip Bench Press": "Barbell|Reverse",
+        "Neutral-Grip Dumbbell Press": "Dumbbell|Neutral",
+        "Close-Grip Dumbbell Press": "Dumbbell|Close"
       }
     },
     {
@@ -18,7 +22,8 @@
         "Incline Barbell Bench Press": "Barbell",
         "Incline Dumbbell Press": "Dumbbell",
         "Incline Machine Press": "Machine",
-        "Smith Machine Incline Press": "Smith machine"
+        "Smith Machine Incline Press": "Smith machine",
+        "Neutral-Grip Incline Dumbbell Press": "Dumbbell|Neutral"
       }
     },
     {
@@ -47,7 +52,7 @@
       "name": "Chest Fly",
       "members": {
         "Dumbbell Fly": "Dumbbell",
-        "Standing Mid Cable Fly": "Cable",
+        "Cable Crossover": "Cable",
         "Pec Deck Machine": "Machine"
       }
     },
@@ -79,7 +84,9 @@
         "Barbell Row": "Barbell",
         "Machine Row": "Machine",
         "Seated Cable Row": "Cable",
-        "Landmine Row": "Landmine"
+        "Landmine Row": "Landmine",
+        "Underhand Barbell Row": "Barbell|Underhand",
+        "Wide-Grip Cable Row": "Cable|Wide"
       }
     },
     {
@@ -88,14 +95,6 @@
         "Single-Arm Dumbbell Row": "Dumbbell",
         "Single-Arm Cable Row": "Cable",
         "Landmine Single-Arm Row": "Landmine"
-      }
-    },
-    {
-      "name": "Lat Pulldown",
-      "members": {
-        "Lat Pulldown": "Cable",
-        "Machine Lat Pulldown": "Machine",
-        "Machine Lat Pulldown (Plate-Loaded)": "Plate-loaded"
       }
     },
     {
@@ -121,10 +120,11 @@
       }
     },
     {
-      "name": "Overhead Press",
+      "name": "Shoulder Press",
       "members": {
         "Overhead Press": "Barbell",
-        "Seated Dumbbell Shoulder Press": "Dumbbell",
+        "Seated Dumbbell Shoulder Press": "Dumbbell|Overhand",
+        "Neutral-Grip Shoulder Press": "Dumbbell|Neutral",
         "Machine Shoulder Press": "Machine",
         "Smith Machine Overhead Press": "Smith machine",
         "Cable Overhead Press": "Cable",
@@ -158,20 +158,12 @@
       }
     },
     {
-      "name": "Biceps Curl",
-      "members": {
-        "Dumbbell Bicep Curl": "Dumbbell",
-        "Barbell Curl": "Barbell",
-        "Cable Curl": "Cable",
-        "EZ-Bar Curl": "EZ-bar"
-      }
-    },
-    {
       "name": "Preacher Curl",
       "members": {
         "Preacher Curl": "Dumbbell",
         "Machine Preacher Curl": "Machine",
-        "EZ-Bar Preacher Curl": "EZ-bar"
+        "EZ-Bar Preacher Curl": "EZ-bar",
+        "Preacher Hammer Curl": "Dumbbell|Neutral"
       }
     },
     {
@@ -186,14 +178,6 @@
       "members": {
         "Spider Curl": "EZ-bar",
         "Spider Dumbbell Curl": "Dumbbell"
-      }
-    },
-    {
-      "name": "Reverse Curl",
-      "members": {
-        "Reverse Barbell Curl": "Barbell",
-        "Reverse EZ-Bar Curl": "EZ-bar",
-        "Cable Reverse Curl": "Cable"
       }
     },
     {
@@ -292,13 +276,6 @@
       "members": {
         "Push-Up": "Floor",
         "Ring Push-Up": "Rings"
-      }
-    },
-    {
-      "name": "Pull-Up",
-      "members": {
-        "Pull-Up": "Bar",
-        "Ring Pull-Up": "Rings"
       }
     },
     {
@@ -422,6 +399,68 @@
         "Hefesto (Bar)": "Bar",
         "Hefesto (Rings)": "Rings"
       }
+    },
+    {
+      "name": "Lat Pulldown",
+      "members": {
+        "Lat Pulldown": "Cable",
+        "Wide-Grip Lat Pulldown": "Cable|Wide",
+        "Close-Grip Lat Pulldown": "Cable|Close",
+        "Reverse-Grip Lat Pulldown": "Cable|Reverse",
+        "Neutral-Grip Lat Pulldown": "Cable|Neutral",
+        "V-Bar Lat Pulldown": "Cable|V-bar",
+        "Machine Lat Pulldown": "Machine",
+        "Machine Lat Pulldown (Plate-Loaded)": "Plate-loaded"
+      },
+      "closed": true
+    },
+    {
+      "name": "Pull-Up",
+      "members": {
+        "Pull-Up": "Bar|Overhand",
+        "Chin-Up": "Bar|Underhand",
+        "Neutral-Grip Pull-Up": "Bar|Neutral",
+        "Wide-Grip Pull-Up": "Bar|Wide",
+        "Close-Grip Pull-Up": "Bar|Close",
+        "Mixed-Grip Pull-Up": "Bar|Mixed",
+        "Towel Pull-Up": "Bar|Towel",
+        "Ring Pull-Up": "Rings"
+      },
+      "closed": true
+    },
+    {
+      "name": "Biceps Curl",
+      "members": {
+        "Dumbbell Bicep Curl": "Dumbbell|Palms up",
+        "Hammer Curl": "Dumbbell|Neutral",
+        "Barbell Curl": "Barbell",
+        "Reverse Barbell Curl": "Barbell|Reverse",
+        "Cable Curl": "Cable|Bar",
+        "Rope Hammer Curl": "Cable|Rope",
+        "Cable Reverse Curl": "Cable|Reverse",
+        "EZ-Bar Curl": "EZ-bar",
+        "Wide-Grip EZ-Bar Curl": "EZ-bar|Wide",
+        "Close-Grip EZ-Bar Curl": "EZ-bar|Close",
+        "Reverse EZ-Bar Curl": "EZ-bar|Reverse"
+      }
+    },
+    {
+      "name": "Tricep Pushdown",
+      "members": {
+        "Tricep Pushdown": "Cable|Bar",
+        "Rope Pushdown": "Cable|Rope",
+        "V-Bar Tricep Pushdown": "Cable|V-bar",
+        "Reverse-Grip Tricep Pushdown": "Cable|Reverse"
+      },
+      "closed": true
+    },
+    {
+      "name": "Straight-Arm Pulldown",
+      "members": {
+        "Cable Straight-Arm Pulldown": "Cable|Bar",
+        "Straight-Arm Pulldown (Rope)": "Cable|Rope"
+      },
+      "closed": true
     }
   ]
 }

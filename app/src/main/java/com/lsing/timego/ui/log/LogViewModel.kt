@@ -225,6 +225,12 @@ class LogViewModel(
         }
     }
 
+    /** Switches [exercise] to the same exercise with a different grip (an existing version, never created on the fly). */
+    fun chooseGrip(exercise: Exercise, label: String, onReady: (Long) -> Unit) {
+        val id = variantIndex.value.gripChoicesFor(exercise).firstOrNull { it.label == label }?.exerciseId ?: return
+        onReady(id)
+    }
+
     private val _quickAddExercises = MutableStateFlow<List<Exercise>>(emptyList())
     val quickAddExercises: StateFlow<List<Exercise>> = _quickAddExercises.asStateFlow()
 

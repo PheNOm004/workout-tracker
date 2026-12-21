@@ -24,7 +24,6 @@ private fun alternativesChunk0() = mapOf(
     "timego.seed.v1.single-arm-cable-crossover" to listOf("timego.seed.v1.cable-crossover", "timego.seed.v1.dumbbell-fly", "timego.seed.v1.pec-deck-machine", "timego.seed.v1.cable-fly-standing-high-to-low"),
     "timego.seed.v1.guillotine-press" to listOf("timego.seed.v1.barbell-bench-press", "timego.seed.v1.incline-machine-press", "timego.seed.v1.incline-dumbbell-press", "timego.seed.v1.neutral-grip-incline-dumbbell-press"),
     "timego.seed.v1.hex-press" to listOf("timego.seed.v1.cable-bench-press", "timego.seed.v1.machine-chest-press", "timego.seed.v1.standing-cable-chest-press", "timego.seed.v1.wide-grip-barbell-bench-press"),
-    "timego.seed.v1.standing-mid-cable-fly" to listOf("timego.seed.v1.dumbbell-fly", "timego.seed.v1.decline-cable-fly", "timego.seed.v1.pec-deck-machine", "timego.seed.v1.cable-crossover"),
     "timego.seed.v1.cable-fly-standing-high-to-low" to listOf("timego.seed.v1.dumbbell-fly", "timego.seed.v1.pec-deck-machine", "timego.seed.v1.cable-crossover", "timego.seed.v1.decline-cable-fly"),
     "timego.seed.v1.neutral-grip-dumbbell-press" to listOf("timego.seed.v1.smith-machine-bench-press", "timego.seed.v1.barbell-bench-press", "timego.seed.v1.cable-bench-press", "timego.seed.v1.machine-chest-press"),
     "timego.seed.v1.reverse-grip-bench-press" to listOf("timego.seed.v1.close-grip-dumbbell-press", "timego.seed.v1.machine-chest-press", "timego.seed.v1.standing-cable-chest-press", "timego.seed.v1.incline-machine-press"),
@@ -62,10 +61,10 @@ private fun alternativesChunk0() = mapOf(
     "timego.seed.v1.chest-supported-row" to listOf("timego.seed.v1.machine-row", "timego.seed.v1.cable-kneeling-row", "timego.seed.v1.barbell-inverted-row", "timego.seed.v1.seated-cable-row"),
     "timego.seed.v1.kroc-row" to listOf("timego.seed.v1.t-bar-row", "timego.seed.v1.barbell-row", "timego.seed.v1.single-arm-dumbbell-row", "timego.seed.v1.barbell-inverted-row"),
     "timego.seed.v1.cable-straight-arm-pulldown" to listOf("timego.seed.v1.dumbbell-pullover", "timego.seed.v1.lat-pulldown", "timego.seed.v1.machine-lat-pulldown", "timego.seed.v1.cross-body-lat-pulldown"),
+    "timego.seed.v1.wide-grip-lat-pulldown" to listOf("timego.seed.v1.lat-pulldown", "timego.seed.v1.machine-lat-pulldown", "timego.seed.v1.neutral-grip-lat-pulldown", "timego.seed.v1.close-grip-lat-pulldown"),
 )
 
 private fun alternativesChunk1() = mapOf(
-    "timego.seed.v1.wide-grip-lat-pulldown" to listOf("timego.seed.v1.lat-pulldown", "timego.seed.v1.machine-lat-pulldown", "timego.seed.v1.neutral-grip-lat-pulldown", "timego.seed.v1.close-grip-lat-pulldown"),
     "timego.seed.v1.close-grip-lat-pulldown" to listOf("timego.seed.v1.lat-pulldown", "timego.seed.v1.machine-lat-pulldown", "timego.seed.v1.neutral-grip-lat-pulldown", "timego.seed.v1.wide-grip-lat-pulldown"),
     "timego.seed.v1.reverse-grip-lat-pulldown" to listOf("timego.seed.v1.lat-pulldown", "timego.seed.v1.machine-lat-pulldown", "timego.seed.v1.neutral-grip-lat-pulldown", "timego.seed.v1.wide-grip-lat-pulldown"),
     "timego.seed.v1.rack-pull" to listOf("timego.seed.v1.conventional-deadlift", "timego.seed.v1.block-pull", "timego.seed.v1.barbell-row", "timego.seed.v1.barbell-shrug"),
@@ -107,7 +106,7 @@ private fun alternativesChunk1() = mapOf(
     "timego.seed.v1.machine-lat-pulldown-plate-loaded" to listOf("timego.seed.v1.lat-pulldown", "timego.seed.v1.machine-lat-pulldown", "timego.seed.v1.neutral-grip-lat-pulldown", "timego.seed.v1.wide-grip-lat-pulldown"),
     "timego.seed.v1.cross-body-lat-pulldown" to listOf("timego.seed.v1.lat-pulldown", "timego.seed.v1.machine-lat-pulldown", "timego.seed.v1.neutral-grip-lat-pulldown", "timego.seed.v1.wide-grip-lat-pulldown"),
     "timego.seed.v1.superman-row" to listOf("timego.seed.v1.barbell-row", "timego.seed.v1.t-bar-row", "timego.seed.v1.smith-machine-bent-over-row", "timego.seed.v1.meadows-row"),
-    "timego.seed.v1.prone-trap-raise" to listOf("timego.seed.v1.prone-trap-3-raise", "timego.seed.v1.dumbbell-y-raise", "timego.seed.v1.reverse-pec-deck", "timego.seed.v1.face-pull"),
+    "timego.seed.v1.prone-trap-raise" to listOf("timego.seed.v1.prone-trap-3-raise", "timego.seed.v1.dumbbell-y-raise", "timego.seed.v1.machine-rear-delt-fly", "timego.seed.v1.face-pull"),
     "timego.seed.v1.serratus-wall-slide" to listOf("timego.seed.v1.wide-grip-cable-row", "timego.seed.v1.batwing-row", "timego.seed.v1.press-to-handstand", "timego.seed.v1.log-press"),
     "timego.seed.v1.behind-the-back-barbell-shrug" to listOf("timego.seed.v1.dumbbell-shrug", "timego.seed.v1.shrugs", "timego.seed.v1.smith-machine-shrug", "timego.seed.v1.barbell-shrug"),
     "timego.seed.v1.dumbbell-shrug" to listOf("timego.seed.v1.behind-the-back-barbell-shrug", "timego.seed.v1.shrugs", "timego.seed.v1.smith-machine-shrug", "timego.seed.v1.barbell-shrug"),
@@ -116,8 +115,8 @@ private fun alternativesChunk1() = mapOf(
     "timego.seed.v1.arnold-press" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.overhead-press"),
     "timego.seed.v1.lateral-raise" to listOf("timego.seed.v1.cable-lateral-raise", "timego.seed.v1.machine-lateral-raise", "timego.seed.v1.lu-raise", "timego.seed.v1.cable-y-press"),
     "timego.seed.v1.front-raise" to listOf("timego.seed.v1.cable-front-raise", "timego.seed.v1.plate-front-raise", "timego.seed.v1.single-arm-cable-front-raise", "timego.seed.v1.landmine-press"),
-    "timego.seed.v1.rear-delt-fly" to listOf("timego.seed.v1.reverse-pec-deck", "timego.seed.v1.cable-rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.powell-raise"),
-    "timego.seed.v1.face-pull" to listOf("timego.seed.v1.reverse-pec-deck", "timego.seed.v1.rear-delt-fly", "timego.seed.v1.reverse-cable-crossover", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise"),
+    "timego.seed.v1.rear-delt-fly" to listOf("timego.seed.v1.cable-rear-delt-fly", "timego.seed.v1.machine-rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.powell-raise"),
+    "timego.seed.v1.face-pull" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.reverse-cable-crossover", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.cable-rear-delt-fly"),
     "timego.seed.v1.machine-shoulder-press" to listOf("timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.overhead-press", "timego.seed.v1.push-press"),
     "timego.seed.v1.cable-lateral-raise" to listOf("timego.seed.v1.lateral-raise", "timego.seed.v1.machine-lateral-raise", "timego.seed.v1.dual-cable-y-raise", "timego.seed.v1.lu-raise"),
     "timego.seed.v1.behind-the-neck-press" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.arnold-press"),
@@ -125,16 +124,16 @@ private fun alternativesChunk1() = mapOf(
     "timego.seed.v1.cuban-press" to listOf("timego.seed.v1.chest-supported-incline-y-raise", "timego.seed.v1.dumbbell-y-raise", "timego.seed.v1.cable-lateral-raise", "timego.seed.v1.lateral-raise"),
     "timego.seed.v1.cable-front-raise" to listOf("timego.seed.v1.front-raise", "timego.seed.v1.plate-front-raise", "timego.seed.v1.single-arm-cable-front-raise", "timego.seed.v1.landmine-press"),
     "timego.seed.v1.plate-front-raise" to listOf("timego.seed.v1.front-raise", "timego.seed.v1.cable-front-raise", "timego.seed.v1.single-arm-cable-front-raise", "timego.seed.v1.landmine-press"),
+    "timego.seed.v1.bent-over-dumbbell-rear-delt-raise" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.cable-rear-delt-fly", "timego.seed.v1.machine-rear-delt-fly", "timego.seed.v1.snow-angel-raise"),
 )
 
 private fun alternativesChunk2() = mapOf(
-    "timego.seed.v1.bent-over-dumbbell-rear-delt-raise" to listOf("timego.seed.v1.reverse-pec-deck", "timego.seed.v1.rear-delt-fly", "timego.seed.v1.cable-rear-delt-fly", "timego.seed.v1.machine-rear-delt-fly"),
-    "timego.seed.v1.cable-rear-delt-fly" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.reverse-pec-deck", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.powell-raise"),
-    "timego.seed.v1.machine-rear-delt-fly" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.cable-rear-delt-fly", "timego.seed.v1.reverse-pec-deck", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise"),
+    "timego.seed.v1.cable-rear-delt-fly" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.machine-rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.powell-raise"),
+    "timego.seed.v1.machine-rear-delt-fly" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.cable-rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.reverse-cable-crossover"),
     "timego.seed.v1.upright-row" to listOf("timego.seed.v1.cable-lateral-raise", "timego.seed.v1.lateral-raise", "timego.seed.v1.face-pull", "timego.seed.v1.dumbbell-shrug"),
     "timego.seed.v1.single-arm-landmine-press" to listOf("timego.seed.v1.half-kneeling-landmine-press", "timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press"),
     "timego.seed.v1.egyptian-lateral-raise" to listOf("timego.seed.v1.cable-lateral-raise", "timego.seed.v1.machine-lateral-raise", "timego.seed.v1.seated-lateral-raise", "timego.seed.v1.cable-lateral-raise-behind-the-back"),
-    "timego.seed.v1.w-raise" to listOf("timego.seed.v1.external-shoulder-rotation-90-degrees", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.reverse-pec-deck", "timego.seed.v1.cable-rear-delt-fly"),
+    "timego.seed.v1.w-raise" to listOf("timego.seed.v1.external-shoulder-rotation-90-degrees", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.cable-rear-delt-fly", "timego.seed.v1.machine-rear-delt-fly"),
     "timego.seed.v1.bus-driver" to listOf("timego.seed.v1.arnold-press", "timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press"),
     "timego.seed.v1.bradford-press" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.push-press"),
     "timego.seed.v1.viking-press" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.overhead-press"),
@@ -148,13 +147,12 @@ private fun alternativesChunk2() = mapOf(
     "timego.seed.v1.plate-loaded-shoulder-press-machine" to listOf("timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.overhead-press", "timego.seed.v1.push-press"),
     "timego.seed.v1.kettlebell-shoulder-press" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.overhead-press"),
     "timego.seed.v1.half-kneeling-landmine-press" to listOf("timego.seed.v1.single-arm-landmine-press", "timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press"),
-    "timego.seed.v1.reverse-pec-deck" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.reverse-cable-crossover", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.cable-rear-delt-fly"),
-    "timego.seed.v1.incline-y-raise" to listOf("timego.seed.v1.w-raise", "timego.seed.v1.reverse-pec-deck", "timego.seed.v1.reverse-cable-crossover", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise"),
+    "timego.seed.v1.incline-y-raise" to listOf("timego.seed.v1.w-raise", "timego.seed.v1.reverse-cable-crossover", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.cable-rear-delt-fly"),
     "timego.seed.v1.standing-military-press-dumbbell" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.overhead-press"),
     "timego.seed.v1.seated-barbell-overhead-press" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.overhead-press"),
     "timego.seed.v1.cable-overhead-press" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.overhead-press"),
-    "timego.seed.v1.snow-angel-raise" to listOf("timego.seed.v1.reverse-pec-deck", "timego.seed.v1.rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.reverse-cable-crossover"),
-    "timego.seed.v1.reverse-cable-crossover" to listOf("timego.seed.v1.reverse-pec-deck", "timego.seed.v1.rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.machine-rear-delt-fly"),
+    "timego.seed.v1.snow-angel-raise" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.reverse-cable-crossover", "timego.seed.v1.cable-rear-delt-fly"),
+    "timego.seed.v1.reverse-cable-crossover" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.machine-rear-delt-fly", "timego.seed.v1.snow-angel-raise"),
     "timego.seed.v1.around-the-world-raise" to listOf("timego.seed.v1.lu-raise", "timego.seed.v1.cable-lateral-raise", "timego.seed.v1.dumbbell-6-way-shoulder-raise", "timego.seed.v1.cuban-press"),
     "timego.seed.v1.lu-raise" to listOf("timego.seed.v1.cable-lateral-raise", "timego.seed.v1.lateral-raise", "timego.seed.v1.dumbbell-6-way-shoulder-raise", "timego.seed.v1.around-the-world-raise"),
     "timego.seed.v1.partial-lateral-raise" to listOf("timego.seed.v1.cable-lateral-raise", "timego.seed.v1.egyptian-lateral-raise", "timego.seed.v1.machine-lateral-raise", "timego.seed.v1.seated-lateral-raise"),
@@ -169,48 +167,46 @@ private fun alternativesChunk2() = mapOf(
     "timego.seed.v1.preacher-curl" to listOf("timego.seed.v1.machine-preacher-curl", "timego.seed.v1.ez-bar-preacher-curl", "timego.seed.v1.spider-curl", "timego.seed.v1.incline-dumbbell-curl"),
     "timego.seed.v1.concentration-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.ez-bar-curl"),
     "timego.seed.v1.cable-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.ez-bar-curl"),
-    "timego.seed.v1.tricep-pushdown" to listOf("timego.seed.v1.rope-pushdown", "timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.skull-crusher", "timego.seed.v1.close-grip-bench-press"),
-    "timego.seed.v1.overhead-tricep-extension" to listOf("timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.cable-overhead-tricep-extension", "timego.seed.v1.skull-crusher", "timego.seed.v1.rope-pushdown"),
-    "timego.seed.v1.skull-crusher" to listOf("timego.seed.v1.ez-bar-skull-crusher", "timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.tricep-pushdown", "timego.seed.v1.close-grip-bench-press"),
+    "timego.seed.v1.tricep-pushdown" to listOf("timego.seed.v1.rope-pushdown", "timego.seed.v1.cable-overhead-tricep-extension", "timego.seed.v1.skull-crusher", "timego.seed.v1.close-grip-bench-press"),
+    "timego.seed.v1.skull-crusher" to listOf("timego.seed.v1.ez-bar-skull-crusher", "timego.seed.v1.cable-overhead-tricep-extension", "timego.seed.v1.tricep-pushdown", "timego.seed.v1.close-grip-bench-press"),
     "timego.seed.v1.close-grip-bench-press" to listOf("timego.seed.v1.diamond-bench-press", "timego.seed.v1.smith-machine-close-grip-bench-press", "timego.seed.v1.assisted-dip-machine", "timego.seed.v1.tricep-dip-machine"),
-    "timego.seed.v1.cable-kickback" to listOf("timego.seed.v1.dumbbell-tricep-kickback", "timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.ez-bar-skull-crusher", "timego.seed.v1.machine-tricep-extension"),
+    "timego.seed.v1.cable-kickback" to listOf("timego.seed.v1.dumbbell-tricep-kickback", "timego.seed.v1.rope-pushdown", "timego.seed.v1.ez-bar-skull-crusher", "timego.seed.v1.machine-tricep-extension"),
     "timego.seed.v1.ez-bar-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.drag-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.spider-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.incline-dumbbell-curl" to listOf("timego.seed.v1.spider-curl", "timego.seed.v1.bayesian-cable-curl", "timego.seed.v1.preacher-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.cross-body-hammer-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.21s-bicep-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
-    "timego.seed.v1.cable-overhead-tricep-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension"),
-    "timego.seed.v1.dumbbell-overhead-tricep-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.machine-tricep-extension", "timego.seed.v1.rope-pushdown"),
-    "timego.seed.v1.jm-press" to listOf("timego.seed.v1.california-press", "timego.seed.v1.close-grip-bench-press", "timego.seed.v1.cable-kickback", "timego.seed.v1.overhead-tricep-extension"),
+    "timego.seed.v1.cable-overhead-tricep-extension" to listOf("timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.skull-crusher", "timego.seed.v1.rope-pushdown", "timego.seed.v1.incline-overhead-cable-tricep-extension"),
+    "timego.seed.v1.dumbbell-overhead-tricep-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.machine-tricep-extension", "timego.seed.v1.rope-pushdown", "timego.seed.v1.skull-crusher"),
+    "timego.seed.v1.jm-press" to listOf("timego.seed.v1.california-press", "timego.seed.v1.close-grip-bench-press", "timego.seed.v1.cable-kickback", "timego.seed.v1.rope-pushdown"),
     "timego.seed.v1.tricep-dip-machine" to listOf("timego.seed.v1.close-grip-bench-press", "timego.seed.v1.assisted-dip-machine", "timego.seed.v1.smith-machine-close-grip-bench-press", "timego.seed.v1.cable-kickback"),
     "timego.seed.v1.single-arm-tricep-pushdown" to listOf("timego.seed.v1.rope-pushdown", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
     "timego.seed.v1.diamond-bench-press" to listOf("timego.seed.v1.close-grip-bench-press", "timego.seed.v1.smith-machine-close-grip-bench-press", "timego.seed.v1.assisted-dip-machine", "timego.seed.v1.tricep-dip-machine"),
     "timego.seed.v1.rope-pushdown" to listOf("timego.seed.v1.tricep-pushdown", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
     "timego.seed.v1.bench-dip" to listOf("timego.seed.v1.dip", "timego.seed.v1.ring-dip", "timego.seed.v1.straight-bar-dip", "timego.seed.v1.korean-dip"),
+    "timego.seed.v1.concentration-tricep-kickback" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.rope-pushdown", "timego.seed.v1.dumbbell-tricep-kickback", "timego.seed.v1.cable-overhead-tricep-extension"),
+    "timego.seed.v1.preacher-hammer-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
+    "timego.seed.v1.bayesian-cable-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.ez-bar-curl"),
 )
 
 private fun alternativesChunk3() = mapOf(
-    "timego.seed.v1.concentration-tricep-kickback" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback", "timego.seed.v1.cable-overhead-tricep-extension"),
-    "timego.seed.v1.preacher-hammer-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
-    "timego.seed.v1.bayesian-cable-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.ez-bar-curl"),
     "timego.seed.v1.waiter-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.zottman-preacher-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.machine-preacher-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.concentration-curl"),
     "timego.seed.v1.incline-cable-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.ez-bar-curl"),
     "timego.seed.v1.behind-the-back-cable-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl"),
     "timego.seed.v1.alternating-dumbbell-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
-    "timego.seed.v1.cross-body-cable-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl"),
-    "timego.seed.v1.single-arm-overhead-dumbbell-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.machine-tricep-extension", "timego.seed.v1.rope-pushdown"),
+    "timego.seed.v1.single-arm-overhead-dumbbell-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.machine-tricep-extension", "timego.seed.v1.rope-pushdown", "timego.seed.v1.skull-crusher"),
     "timego.seed.v1.tate-press" to listOf("timego.seed.v1.california-press", "timego.seed.v1.cable-kickback", "timego.seed.v1.close-grip-bench-press", "timego.seed.v1.french-press"),
-    "timego.seed.v1.california-press" to listOf("timego.seed.v1.jm-press", "timego.seed.v1.close-grip-bench-press", "timego.seed.v1.cable-kickback", "timego.seed.v1.overhead-tricep-extension"),
-    "timego.seed.v1.cable-tricep-kickback-two-arm" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
+    "timego.seed.v1.california-press" to listOf("timego.seed.v1.jm-press", "timego.seed.v1.close-grip-bench-press", "timego.seed.v1.cable-kickback", "timego.seed.v1.rope-pushdown"),
+    "timego.seed.v1.cable-tricep-kickback-two-arm" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.rope-pushdown", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
     "timego.seed.v1.reverse-grip-tricep-pushdown" to listOf("timego.seed.v1.rope-pushdown", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
     "timego.seed.v1.v-bar-tricep-pushdown" to listOf("timego.seed.v1.rope-pushdown", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
-    "timego.seed.v1.lying-cable-tricep-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension"),
-    "timego.seed.v1.machine-tricep-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.incline-overhead-cable-tricep-extension"),
-    "timego.seed.v1.overhead-rope-extension-single-arm" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
-    "timego.seed.v1.french-press" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
+    "timego.seed.v1.lying-cable-tricep-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension", "timego.seed.v1.rope-pushdown"),
+    "timego.seed.v1.machine-tricep-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.rope-pushdown", "timego.seed.v1.single-arm-overhead-dumbbell-extension"),
+    "timego.seed.v1.overhead-rope-extension-single-arm" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.rope-pushdown", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
+    "timego.seed.v1.french-press" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.rope-pushdown", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.dumbbell-tricep-kickback"),
     "timego.seed.v1.kneeling-cable-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.ez-bar-curl"),
     "timego.seed.v1.wide-grip-ez-bar-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.close-grip-ez-bar-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
@@ -248,17 +244,16 @@ private fun alternativesChunk3() = mapOf(
     "timego.seed.v1.sumo-squat" to listOf("timego.seed.v1.hack-squat", "timego.seed.v1.bulgarian-split-squat", "timego.seed.v1.goblet-squat", "timego.seed.v1.leg-press"),
     "timego.seed.v1.box-squat" to listOf("timego.seed.v1.barbell-back-squat", "timego.seed.v1.bulgarian-split-squat", "timego.seed.v1.hack-squat", "timego.seed.v1.goblet-squat"),
     "timego.seed.v1.pause-squat" to listOf("timego.seed.v1.hack-squat", "timego.seed.v1.sumo-squat", "timego.seed.v1.barbell-back-squat", "timego.seed.v1.barbell-front-squat"),
-    "timego.seed.v1.standing-single-leg-calf-raise" to listOf("timego.seed.v1.seated-calf-raise", "timego.seed.v1.leg-press-calf-raise", "timego.seed.v1.tibialis-anterior-barbell-raise", "timego.seed.v1.tibialis-anterior-machine-raise"),
     "timego.seed.v1.donkey-calf-raise" to listOf("timego.seed.v1.seated-calf-raise", "timego.seed.v1.leg-press-calf-raise", "timego.seed.v1.tibialis-anterior-barbell-raise", "timego.seed.v1.tibialis-anterior-machine-raise"),
-    "timego.seed.v1.leg-press-calf-raise" to listOf("timego.seed.v1.seated-calf-raise", "timego.seed.v1.tibialis-anterior-barbell-raise", "timego.seed.v1.smith-machine-calf-raise", "timego.seed.v1.standing-single-leg-calf-raise"),
+    "timego.seed.v1.leg-press-calf-raise" to listOf("timego.seed.v1.seated-calf-raise", "timego.seed.v1.tibialis-anterior-barbell-raise", "timego.seed.v1.smith-machine-calf-raise", "timego.seed.v1.tibialis-anterior-machine-raise"),
+    "timego.seed.v1.tibialis-raise" to listOf("timego.seed.v1.seated-calf-raise", "timego.seed.v1.leg-press-calf-raise", "timego.seed.v1.tibialis-anterior-barbell-raise", "timego.seed.v1.tibialis-anterior-machine-raise"),
+    "timego.seed.v1.hip-adductor-machine" to listOf("timego.seed.v1.cable-hip-adduction", "timego.seed.v1.copenhagen-adductor-raise", "timego.seed.v1.adductor-squeeze-ball"),
+    "timego.seed.v1.hip-abductor-machine" to listOf("timego.seed.v1.cable-glute-kickback", "timego.seed.v1.standing-glute-kickback-machine", "timego.seed.v1.hip-thrust", "timego.seed.v1.b-stance-hip-thrust"),
+    "timego.seed.v1.zercher-deadlift" to listOf("timego.seed.v1.conventional-deadlift", "timego.seed.v1.zercher-squat", "timego.seed.v1.trap-bar-deadlift", "timego.seed.v1.barbell-front-squat"),
+    "timego.seed.v1.anderson-squat" to listOf("timego.seed.v1.hack-squat", "timego.seed.v1.sumo-squat", "timego.seed.v1.goblet-squat", "timego.seed.v1.leg-press"),
 )
 
 private fun alternativesChunk4() = mapOf(
-    "timego.seed.v1.tibialis-raise" to listOf("timego.seed.v1.seated-calf-raise", "timego.seed.v1.leg-press-calf-raise", "timego.seed.v1.tibialis-anterior-barbell-raise", "timego.seed.v1.tibialis-anterior-machine-raise"),
-    "timego.seed.v1.hip-adductor-machine" to listOf("timego.seed.v1.cable-hip-adduction", "timego.seed.v1.copenhagen-adductor-raise", "timego.seed.v1.standing-adductor-cable-raise", "timego.seed.v1.adductor-squeeze-ball"),
-    "timego.seed.v1.hip-abductor-machine" to listOf("timego.seed.v1.cable-glute-kickback", "timego.seed.v1.seated-hip-abduction-machine", "timego.seed.v1.hip-thrust", "timego.seed.v1.machine-glute-drive"),
-    "timego.seed.v1.zercher-deadlift" to listOf("timego.seed.v1.conventional-deadlift", "timego.seed.v1.zercher-squat", "timego.seed.v1.trap-bar-deadlift", "timego.seed.v1.barbell-front-squat"),
-    "timego.seed.v1.anderson-squat" to listOf("timego.seed.v1.hack-squat", "timego.seed.v1.sumo-squat", "timego.seed.v1.goblet-squat", "timego.seed.v1.leg-press"),
     "timego.seed.v1.front-foot-elevated-split-squat" to listOf("timego.seed.v1.bulgarian-split-squat", "timego.seed.v1.hack-squat", "timego.seed.v1.barbell-front-squat", "timego.seed.v1.goblet-squat"),
     "timego.seed.v1.single-leg-press" to listOf("timego.seed.v1.hack-squat", "timego.seed.v1.goblet-squat", "timego.seed.v1.sumo-squat", "timego.seed.v1.reverse-lunge"),
     "timego.seed.v1.v-squat-machine" to listOf("timego.seed.v1.leg-press", "timego.seed.v1.goblet-squat", "timego.seed.v1.sumo-squat", "timego.seed.v1.lateral-lunge"),
@@ -279,23 +274,20 @@ private fun alternativesChunk4() = mapOf(
     "timego.seed.v1.landmine-hip-thrust" to listOf("timego.seed.v1.hip-thrust", "timego.seed.v1.machine-hip-thrust", "timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-abductor-machine"),
     "timego.seed.v1.machine-hip-thrust" to listOf("timego.seed.v1.hip-thrust", "timego.seed.v1.barbell-hip-extension", "timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-abductor-machine"),
     "timego.seed.v1.b-stance-hip-thrust" to listOf("timego.seed.v1.hip-thrust", "timego.seed.v1.machine-hip-thrust", "timego.seed.v1.barbell-hip-extension", "timego.seed.v1.cable-glute-kickback"),
-    "timego.seed.v1.adductor-squeeze-ball" to listOf("timego.seed.v1.cable-hip-adduction", "timego.seed.v1.hip-adductor-machine", "timego.seed.v1.copenhagen-adductor-raise", "timego.seed.v1.standing-adductor-cable-raise"),
-    "timego.seed.v1.copenhagen-adductor-raise" to listOf("timego.seed.v1.hip-adductor-machine", "timego.seed.v1.standing-adductor-cable-raise", "timego.seed.v1.adductor-squeeze-ball", "timego.seed.v1.cable-hip-adduction"),
-    "timego.seed.v1.cable-hip-adduction" to listOf("timego.seed.v1.hip-adductor-machine", "timego.seed.v1.standing-adductor-cable-raise", "timego.seed.v1.copenhagen-adductor-raise", "timego.seed.v1.adductor-squeeze-ball"),
+    "timego.seed.v1.adductor-squeeze-ball" to listOf("timego.seed.v1.cable-hip-adduction", "timego.seed.v1.hip-adductor-machine", "timego.seed.v1.copenhagen-adductor-raise"),
+    "timego.seed.v1.copenhagen-adductor-raise" to listOf("timego.seed.v1.hip-adductor-machine", "timego.seed.v1.cable-hip-adduction", "timego.seed.v1.adductor-squeeze-ball"),
+    "timego.seed.v1.cable-hip-adduction" to listOf("timego.seed.v1.hip-adductor-machine", "timego.seed.v1.copenhagen-adductor-raise", "timego.seed.v1.adductor-squeeze-ball"),
     "timego.seed.v1.curtsy-squat" to listOf("timego.seed.v1.curtsy-lunge", "timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-abductor-machine", "timego.seed.v1.hip-thrust"),
     "timego.seed.v1.cyclist-split-squat" to listOf("timego.seed.v1.bulgarian-split-squat", "timego.seed.v1.hack-squat", "timego.seed.v1.barbell-front-squat", "timego.seed.v1.goblet-squat"),
     "timego.seed.v1.deficit-reverse-lunge" to listOf("timego.seed.v1.walking-lunge", "timego.seed.v1.leg-press", "timego.seed.v1.dumbbell-goblet-reverse-lunge", "timego.seed.v1.barbell-front-squat"),
     "timego.seed.v1.sled-leg-press" to listOf("timego.seed.v1.hack-squat", "timego.seed.v1.goblet-squat", "timego.seed.v1.sumo-squat", "timego.seed.v1.single-leg-press"),
-    "timego.seed.v1.smith-machine-calf-raise" to listOf("timego.seed.v1.seated-calf-raise", "timego.seed.v1.tibialis-anterior-barbell-raise", "timego.seed.v1.leg-press-calf-raise", "timego.seed.v1.standing-single-leg-calf-raise"),
-    "timego.seed.v1.calf-press-on-leg-press" to listOf("timego.seed.v1.seated-calf-raise", "timego.seed.v1.tibialis-anterior-barbell-raise", "timego.seed.v1.smith-machine-calf-raise", "timego.seed.v1.standing-single-leg-calf-raise"),
+    "timego.seed.v1.smith-machine-calf-raise" to listOf("timego.seed.v1.seated-calf-raise", "timego.seed.v1.tibialis-anterior-barbell-raise", "timego.seed.v1.leg-press-calf-raise", "timego.seed.v1.tibialis-anterior-machine-raise"),
     "timego.seed.v1.trap-bar-jump-squat" to listOf("timego.seed.v1.bulgarian-split-squat", "timego.seed.v1.hack-squat", "timego.seed.v1.barbell-front-squat", "timego.seed.v1.goblet-squat"),
     "timego.seed.v1.reverse-nordic-curl" to listOf("timego.seed.v1.sissy-squat", "timego.seed.v1.leg-extension", "timego.seed.v1.spanish-squat", "timego.seed.v1.single-leg-leg-extension"),
-    "timego.seed.v1.standing-adductor-cable-raise" to listOf("timego.seed.v1.hip-adductor-machine", "timego.seed.v1.cable-hip-adduction", "timego.seed.v1.copenhagen-adductor-raise", "timego.seed.v1.adductor-squeeze-ball"),
     "timego.seed.v1.lateral-step-up" to listOf("timego.seed.v1.lateral-lunge", "timego.seed.v1.leg-press", "timego.seed.v1.dumbbell-step-up", "timego.seed.v1.barbell-front-squat"),
     "timego.seed.v1.dumbbell-goblet-reverse-lunge" to listOf("timego.seed.v1.lateral-lunge", "timego.seed.v1.barbell-front-squat", "timego.seed.v1.goblet-squat", "timego.seed.v1.leg-press"),
     "timego.seed.v1.barbell-hip-extension" to listOf("timego.seed.v1.hip-thrust", "timego.seed.v1.machine-hip-thrust", "timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-abductor-machine"),
-    "timego.seed.v1.standing-glute-kickback-machine" to listOf("timego.seed.v1.hip-abductor-machine", "timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-thrust", "timego.seed.v1.machine-glute-drive"),
-    "timego.seed.v1.seated-hip-abduction-machine" to listOf("timego.seed.v1.hip-abductor-machine", "timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-thrust", "timego.seed.v1.machine-glute-drive"),
+    "timego.seed.v1.standing-glute-kickback-machine" to listOf("timego.seed.v1.hip-abductor-machine", "timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-thrust", "timego.seed.v1.b-stance-hip-thrust"),
     "timego.seed.v1.cable-woodchopper" to listOf("timego.seed.v1.weighted-russian-twist", "timego.seed.v1.dumbbell-side-bend", "timego.seed.v1.rotational-medicine-ball-scoop-toss", "timego.seed.v1.landmine-180"),
     "timego.seed.v1.weighted-russian-twist" to listOf("timego.seed.v1.cable-woodchopper", "timego.seed.v1.dumbbell-side-bend", "timego.seed.v1.landmine-180", "timego.seed.v1.rotational-medicine-ball-scoop-toss"),
     "timego.seed.v1.machine-ab-crunch" to listOf("timego.seed.v1.cable-kneeling-crunch", "timego.seed.v1.weighted-crunch", "timego.seed.v1.hanging-weighted-leg-raise", "timego.seed.v1.half-kneeling-pallof-press"),
@@ -314,9 +306,6 @@ private fun alternativesChunk4() = mapOf(
     "timego.seed.v1.plate-pinch-hold" to listOf("timego.seed.v1.cable-wrist-curl", "timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.fat-grip-barbell-hold", "timego.seed.v1.hex-dumbbell-hold"),
     "timego.seed.v1.behind-the-back-wrist-curl" to listOf("timego.seed.v1.cable-wrist-curl", "timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.reverse-barbell-curl", "timego.seed.v1.barbell-finger-curl"),
     "timego.seed.v1.dumbbell-wrist-curl" to listOf("timego.seed.v1.cable-wrist-curl", "timego.seed.v1.barbell-finger-curl", "timego.seed.v1.behind-the-back-wrist-curl", "timego.seed.v1.radial-deviation-curl"),
-)
-
-private fun alternativesChunk5() = mapOf(
     "timego.seed.v1.cable-wrist-curl" to listOf("timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.barbell-finger-curl", "timego.seed.v1.behind-the-back-wrist-curl", "timego.seed.v1.radial-deviation-curl"),
     "timego.seed.v1.gripper-squeeze" to listOf("timego.seed.v1.cable-wrist-curl", "timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.barbell-finger-curl", "timego.seed.v1.barbell-wrist-curl-seated"),
     "timego.seed.v1.suitcase-carry" to listOf("timego.seed.v1.farmer-s-carry", "timego.seed.v1.trap-bar-farmer-s-carry", "timego.seed.v1.one-arm-farmer-s-carry", "timego.seed.v1.yoke-walk"),
@@ -325,6 +314,9 @@ private fun alternativesChunk5() = mapOf(
     "timego.seed.v1.thick-bar-deadlift-hold" to listOf("timego.seed.v1.cable-wrist-curl", "timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.fat-grip-barbell-hold", "timego.seed.v1.hex-dumbbell-hold"),
     "timego.seed.v1.barbell-wrist-curl-seated" to listOf("timego.seed.v1.cable-wrist-curl", "timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.barbell-finger-curl", "timego.seed.v1.behind-the-back-wrist-curl"),
     "timego.seed.v1.standing-wrist-curl" to listOf("timego.seed.v1.cable-wrist-curl", "timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.barbell-finger-curl", "timego.seed.v1.behind-the-back-wrist-curl"),
+)
+
+private fun alternativesChunk5() = mapOf(
     "timego.seed.v1.trap-bar-farmer-s-carry" to listOf("timego.seed.v1.farmer-s-carry", "timego.seed.v1.suitcase-carry", "timego.seed.v1.one-arm-farmer-s-carry", "timego.seed.v1.yoke-walk"),
     "timego.seed.v1.fat-grip-barbell-hold" to listOf("timego.seed.v1.cable-wrist-curl", "timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.plate-pinch-hold", "timego.seed.v1.barbell-finger-curl"),
     "timego.seed.v1.rice-bucket-training" to listOf("timego.seed.v1.cable-wrist-curl", "timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.barbell-finger-curl", "timego.seed.v1.barbell-wrist-curl-seated"),
@@ -377,9 +369,6 @@ private fun alternativesChunk5() = mapOf(
     "timego.seed.v1.hollow-rock" to listOf("timego.seed.v1.dead-bug", "timego.seed.v1.decline-sit-up", "timego.seed.v1.hanging-knee-raise", "timego.seed.v1.hanging-leg-raise"),
     "timego.seed.v1.copenhagen-plank" to listOf("timego.seed.v1.side-plank", "timego.seed.v1.star-plank"),
     "timego.seed.v1.skin-the-cat" to listOf("timego.seed.v1.muscle-up", "timego.seed.v1.bar-muscle-up", "timego.seed.v1.ring-muscle-up", "timego.seed.v1.slow-negative-muscle-up"),
-)
-
-private fun alternativesChunk6() = mapOf(
     "timego.seed.v1.pike-walk" to listOf("timego.seed.v1.wall-walk", "timego.seed.v1.ring-handstand-push-up", "timego.seed.v1.handstand-walk", "timego.seed.v1.press-to-handstand"),
     "timego.seed.v1.bear-crawl" to listOf("timego.seed.v1.burpee", "timego.seed.v1.burpee-box-jump-over", "timego.seed.v1.burpee-pull-up", "timego.seed.v1.star-jump"),
     "timego.seed.v1.crab-walk" to listOf("timego.seed.v1.bear-crawl", "timego.seed.v1.crocodile-walk", "timego.seed.v1.duck-walk", "timego.seed.v1.inchworm-to-push-up"),
@@ -388,6 +377,9 @@ private fun alternativesChunk6() = mapOf(
     "timego.seed.v1.front-lever-hold" to listOf("timego.seed.v1.back-lever-hold", "timego.seed.v1.victorian-cross-on-rings", "timego.seed.v1.victorian-cross-hold", "timego.seed.v1.inverted-hang-hold"),
     "timego.seed.v1.back-lever-hold" to listOf("timego.seed.v1.front-lever-hold", "timego.seed.v1.victorian-cross-on-rings", "timego.seed.v1.victorian-cross-hold", "timego.seed.v1.inverted-hang-hold"),
     "timego.seed.v1.human-flag-hold" to listOf("timego.seed.v1.side-plank", "timego.seed.v1.star-plank", "timego.seed.v1.human-flag-straddle", "timego.seed.v1.human-flag-tuck"),
+)
+
+private fun alternativesChunk6() = mapOf(
     "timego.seed.v1.dragon-flag" to listOf("timego.seed.v1.mountain-climber", "timego.seed.v1.decline-sit-up", "timego.seed.v1.hanging-knee-raise", "timego.seed.v1.hanging-leg-raise"),
     "timego.seed.v1.v-up" to listOf("timego.seed.v1.dead-bug", "timego.seed.v1.decline-sit-up", "timego.seed.v1.hanging-knee-raise", "timego.seed.v1.hanging-leg-raise"),
     "timego.seed.v1.toes-to-bar" to listOf("timego.seed.v1.hanging-knee-raise", "timego.seed.v1.captain-s-chair-leg-raise", "timego.seed.v1.ab-wheel-rollout", "timego.seed.v1.kneeling-ab-wheel-rollout"),
@@ -440,9 +432,6 @@ private fun alternativesChunk6() = mapOf(
     "timego.seed.v1.ring-pull-up" to listOf("timego.seed.v1.pull-up", "timego.seed.v1.chin-up", "timego.seed.v1.neutral-grip-pull-up", "timego.seed.v1.wide-grip-pull-up"),
     "timego.seed.v1.towel-pull-up" to listOf("timego.seed.v1.pull-up", "timego.seed.v1.chin-up", "timego.seed.v1.neutral-grip-pull-up", "timego.seed.v1.wide-grip-pull-up"),
     "timego.seed.v1.behind-the-neck-pull-up" to listOf("timego.seed.v1.pull-up", "timego.seed.v1.chin-up", "timego.seed.v1.neutral-grip-pull-up", "timego.seed.v1.wide-grip-pull-up"),
-)
-
-private fun alternativesChunk7() = mapOf(
     "timego.seed.v1.gironda-pull-up" to listOf("timego.seed.v1.pull-up", "timego.seed.v1.chin-up", "timego.seed.v1.neutral-grip-pull-up", "timego.seed.v1.wide-grip-pull-up"),
     "timego.seed.v1.mixed-grip-pull-up" to listOf("timego.seed.v1.pull-up", "timego.seed.v1.chin-up", "timego.seed.v1.neutral-grip-pull-up", "timego.seed.v1.wide-grip-pull-up"),
     "timego.seed.v1.explosive-pull-up" to listOf("timego.seed.v1.pull-up", "timego.seed.v1.chin-up", "timego.seed.v1.neutral-grip-pull-up", "timego.seed.v1.wide-grip-pull-up"),
@@ -451,7 +440,10 @@ private fun alternativesChunk7() = mapOf(
     "timego.seed.v1.single-arm-inverted-row" to listOf("timego.seed.v1.inverted-row", "timego.seed.v1.ring-row", "timego.seed.v1.feet-elevated-inverted-row", "timego.seed.v1.pull-up"),
     "timego.seed.v1.single-arm-ring-row" to listOf("timego.seed.v1.inverted-row", "timego.seed.v1.ring-row", "timego.seed.v1.feet-elevated-inverted-row", "timego.seed.v1.single-arm-inverted-row"),
     "timego.seed.v1.alternating-ring-row" to listOf("timego.seed.v1.inverted-row", "timego.seed.v1.ring-row", "timego.seed.v1.feet-elevated-inverted-row", "timego.seed.v1.single-arm-inverted-row"),
-    "timego.seed.v1.ring-face-pull" to listOf("timego.seed.v1.face-pull", "timego.seed.v1.reverse-pec-deck", "timego.seed.v1.reverse-snow-angel", "timego.seed.v1.prone-y-t-w-raise"),
+)
+
+private fun alternativesChunk7() = mapOf(
+    "timego.seed.v1.ring-face-pull" to listOf("timego.seed.v1.face-pull", "timego.seed.v1.reverse-snow-angel", "timego.seed.v1.reverse-cable-crossover", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise"),
     "timego.seed.v1.tuck-front-lever" to listOf("timego.seed.v1.tuck-back-lever", "timego.seed.v1.victorian-cross-on-rings", "timego.seed.v1.front-lever-hold", "timego.seed.v1.back-lever-hold"),
     "timego.seed.v1.advanced-tuck-front-lever" to listOf("timego.seed.v1.tuck-back-lever", "timego.seed.v1.victorian-cross-on-rings", "timego.seed.v1.front-lever-hold", "timego.seed.v1.back-lever-hold"),
     "timego.seed.v1.straddle-front-lever" to listOf("timego.seed.v1.straddle-back-lever", "timego.seed.v1.victorian-cross-on-rings", "timego.seed.v1.front-lever-hold", "timego.seed.v1.back-lever-hold"),
@@ -499,13 +491,10 @@ private fun alternativesChunk7() = mapOf(
     "timego.seed.v1.frog-jump" to listOf("timego.seed.v1.skater-jump", "timego.seed.v1.step-up", "timego.seed.v1.step-down", "timego.seed.v1.lateral-bound"),
     "timego.seed.v1.nordic-curl-negative" to listOf("timego.seed.v1.nordic-hamstring-curl", "timego.seed.v1.ghd-back-extension", "timego.seed.v1.single-leg-nordic-curl-assisted"),
     "timego.seed.v1.single-leg-nordic-curl-assisted" to listOf("timego.seed.v1.nordic-curl-negative", "timego.seed.v1.ghd-back-extension", "timego.seed.v1.nordic-hamstring-curl"),
-    "timego.seed.v1.copenhagen-plank-raise" to listOf("timego.seed.v1.copenhagen-adductor-raise", "timego.seed.v1.standing-adductor-cable-raise", "timego.seed.v1.hip-adductor-machine", "timego.seed.v1.adductor-squeeze-ball"),
+    "timego.seed.v1.copenhagen-plank-raise" to listOf("timego.seed.v1.copenhagen-adductor-raise", "timego.seed.v1.cable-hip-adduction", "timego.seed.v1.hip-adductor-machine", "timego.seed.v1.adductor-squeeze-ball"),
     "timego.seed.v1.elevated-glute-bridge" to listOf("timego.seed.v1.single-leg-glute-bridge", "timego.seed.v1.reverse-hyperextension", "timego.seed.v1.donkey-kick", "timego.seed.v1.glute-march"),
     "timego.seed.v1.single-leg-elevated-glute-bridge" to listOf("timego.seed.v1.glute-bridge", "timego.seed.v1.reverse-hyperextension", "timego.seed.v1.donkey-kick", "timego.seed.v1.glute-march"),
     "timego.seed.v1.squat-thrust" to listOf("timego.seed.v1.bodyweight-squat", "timego.seed.v1.step-up", "timego.seed.v1.step-down", "timego.seed.v1.assisted-pistol-squat"),
-)
-
-private fun alternativesChunk8() = mapOf(
     "timego.seed.v1.human-flag-tuck" to listOf("timego.seed.v1.human-flag-hold", "timego.seed.v1.human-flag-straddle", "timego.seed.v1.side-plank", "timego.seed.v1.star-plank"),
     "timego.seed.v1.human-flag-straddle" to listOf("timego.seed.v1.human-flag-hold", "timego.seed.v1.human-flag-tuck", "timego.seed.v1.side-plank", "timego.seed.v1.star-plank"),
     "timego.seed.v1.flag-raise-progression" to listOf("timego.seed.v1.roman-chair-side-crunch", "timego.seed.v1.hanging-windshield-wiper", "timego.seed.v1.standing-oblique-crunch", "timego.seed.v1.windshield-wiper"),
@@ -514,6 +503,9 @@ private fun alternativesChunk8() = mapOf(
     "timego.seed.v1.burpee-broad-jump" to listOf("timego.seed.v1.broad-jump-to-sprint", "timego.seed.v1.burpee-box-jump-over", "timego.seed.v1.burpee-pull-up", "timego.seed.v1.bear-crawl"),
     "timego.seed.v1.bear-crawl-hold" to listOf("timego.seed.v1.animal-flow-beast-hold"),
     "timego.seed.v1.crab-walk-reach" to listOf("timego.seed.v1.crab-walk", "timego.seed.v1.bear-crawl", "timego.seed.v1.crocodile-walk", "timego.seed.v1.duck-walk"),
+)
+
+private fun alternativesChunk8() = mapOf(
     "timego.seed.v1.inchworm-to-push-up" to listOf("timego.seed.v1.plyo-push-up-to-sprawl", "timego.seed.v1.burpee-pull-up", "timego.seed.v1.burpee-box-jump-over", "timego.seed.v1.crocodile-walk"),
     "timego.seed.v1.turkish-get-up-bodyweight" to listOf("timego.seed.v1.bear-crawl", "timego.seed.v1.inchworm-to-push-up", "timego.seed.v1.crocodile-walk", "timego.seed.v1.burpee"),
     "timego.seed.v1.animal-flow-beast-hold" to listOf("timego.seed.v1.bear-crawl-hold", "timego.seed.v1.plank", "timego.seed.v1.hollow-body-hold"),
@@ -525,8 +517,8 @@ private fun alternativesChunk8() = mapOf(
     "timego.seed.v1.plank-jack" to listOf("timego.seed.v1.mountain-climber", "timego.seed.v1.plank-shoulder-tap", "timego.seed.v1.bear-plank-reach", "timego.seed.v1.burpee"),
     "timego.seed.v1.renegade-row-push-up" to listOf("timego.seed.v1.push-up", "timego.seed.v1.wide-push-up", "timego.seed.v1.diamond-push-up", "timego.seed.v1.decline-push-up"),
     "timego.seed.v1.bear-plank-reach" to listOf("timego.seed.v1.plank-shoulder-tap", "timego.seed.v1.mountain-climber", "timego.seed.v1.dead-bug", "timego.seed.v1.plank-jack"),
-    "timego.seed.v1.reverse-snow-angel" to listOf("timego.seed.v1.reverse-pec-deck", "timego.seed.v1.prone-y-t-w-raise", "timego.seed.v1.rear-delt-fly", "timego.seed.v1.reverse-cable-crossover"),
-    "timego.seed.v1.prone-y-t-w-raise" to listOf("timego.seed.v1.reverse-pec-deck", "timego.seed.v1.reverse-snow-angel", "timego.seed.v1.snow-angel-raise", "timego.seed.v1.powell-raise"),
+    "timego.seed.v1.reverse-snow-angel" to listOf("timego.seed.v1.prone-y-t-w-raise", "timego.seed.v1.rear-delt-fly", "timego.seed.v1.reverse-cable-crossover", "timego.seed.v1.snow-angel-raise"),
+    "timego.seed.v1.prone-y-t-w-raise" to listOf("timego.seed.v1.reverse-snow-angel", "timego.seed.v1.snow-angel-raise", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.rear-delt-fly"),
     "timego.seed.v1.arm-circles" to listOf("timego.seed.v1.shoulder-dislocates", "timego.seed.v1.band-shoulder-rotation", "timego.seed.v1.shoulder-cars"),
     "timego.seed.v1.leg-swings" to listOf("timego.seed.v1.track-b-skips", "timego.seed.v1.frankenstein-walk", "timego.seed.v1.standing-hamstring-stretch", "timego.seed.v1.butt-kicks"),
     "timego.seed.v1.jumping-jacks" to listOf("timego.seed.v1.inchworm", "timego.seed.v1.world-s-greatest-stretch", "timego.seed.v1.neck-cars", "timego.seed.v1.neck-rolls"),
@@ -566,9 +558,6 @@ private fun alternativesChunk8() = mapOf(
     "timego.seed.v1.standing-toe-touch" to listOf("timego.seed.v1.elephant-walk-hamstring-stretch", "timego.seed.v1.frankenstein-walk", "timego.seed.v1.standing-hamstring-stretch", "timego.seed.v1.butt-kicks"),
     "timego.seed.v1.windmill-stretch" to listOf("timego.seed.v1.torso-twists", "timego.seed.v1.standing-hamstring-stretch", "timego.seed.v1.frankenstein-walk", "timego.seed.v1.butt-kicks"),
     "timego.seed.v1.prone-cobra" to listOf("timego.seed.v1.spine-cars", "timego.seed.v1.child-s-pose", "timego.seed.v1.cat-cow-stretch"),
-)
-
-private fun alternativesChunk9() = mapOf(
     "timego.seed.v1.frankenstein-walk" to listOf("timego.seed.v1.standing-hamstring-stretch", "timego.seed.v1.butt-kicks", "timego.seed.v1.leg-swings", "timego.seed.v1.elephant-walk-hamstring-stretch"),
     "timego.seed.v1.lateral-lunge-stretch" to listOf("timego.seed.v1.couch-stretch", "timego.seed.v1.deep-squat-hold-warmup", "timego.seed.v1.deep-squat-pry", "timego.seed.v1.walking-lunge-with-reach"),
     "timego.seed.v1.running" to listOf("timego.seed.v1.treadmill-running", "timego.seed.v1.battle-ropes", "timego.seed.v1.shadow-boxing", "timego.seed.v1.stair-climber"),
@@ -577,6 +566,9 @@ private fun alternativesChunk9() = mapOf(
     "timego.seed.v1.cycling" to listOf("timego.seed.v1.stationary-bike", "timego.seed.v1.backwards-walking", "timego.seed.v1.bike-sprints", "timego.seed.v1.recumbent-bike"),
     "timego.seed.v1.stationary-bike" to listOf("timego.seed.v1.cycling", "timego.seed.v1.recumbent-bike", "timego.seed.v1.backwards-walking", "timego.seed.v1.cone-shuttle-runs"),
     "timego.seed.v1.rowing-machine" to listOf("timego.seed.v1.ski-erg", "timego.seed.v1.swimming-backstroke", "timego.seed.v1.medicine-ball-slams", "timego.seed.v1.swimming-freestyle"),
+)
+
+private fun alternativesChunk9() = mapOf(
     "timego.seed.v1.jump-rope" to listOf("timego.seed.v1.boxer-skip-jump-rope", "timego.seed.v1.jump-rope-double-unders", "timego.seed.v1.double-under-crossovers"),
     "timego.seed.v1.stair-climbing" to listOf("timego.seed.v1.stair-master", "timego.seed.v1.sled-push", "timego.seed.v1.box-step-up-cardio-intervals", "timego.seed.v1.jacob-s-ladder"),
     "timego.seed.v1.swimming" to listOf("timego.seed.v1.assault-bike", "timego.seed.v1.battle-ropes", "timego.seed.v1.shadow-boxing", "timego.seed.v1.stair-climber"),
@@ -629,9 +621,6 @@ private fun alternativesChunk9() = mapOf(
     "timego.seed.v1.sandbag-clean" to listOf("timego.seed.v1.sandbag-clean-over-shoulder", "timego.seed.v1.hang-clean", "timego.seed.v1.kettlebell-clean", "timego.seed.v1.power-clean"),
     "timego.seed.v1.sandbag-bear-hug-carry" to listOf("timego.seed.v1.farmer-s-carry", "timego.seed.v1.trap-bar-farmer-s-carry", "timego.seed.v1.suitcase-carry", "timego.seed.v1.one-arm-farmer-s-carry"),
     "timego.seed.v1.yoke-walk" to listOf("timego.seed.v1.farmer-s-carry", "timego.seed.v1.trap-bar-farmer-s-carry", "timego.seed.v1.suitcase-carry", "timego.seed.v1.one-arm-farmer-s-carry"),
-)
-
-private fun alternativesChunk10() = mapOf(
     "timego.seed.v1.tire-flip" to listOf("timego.seed.v1.conventional-deadlift", "timego.seed.v1.trap-bar-deadlift", "timego.seed.v1.sandbag-clean", "timego.seed.v1.kettlebell-swing"),
     "timego.seed.v1.circus-dumbbell-press" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.arnold-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press"),
     "timego.seed.v1.hand-over-hand-sled-pull" to listOf("timego.seed.v1.lat-pulldown", "timego.seed.v1.assisted-pull-up-machine", "timego.seed.v1.barbell-inverted-row", "timego.seed.v1.seated-cable-row"),
@@ -640,6 +629,9 @@ private fun alternativesChunk10() = mapOf(
     "timego.seed.v1.kettlebell-windmill" to listOf("timego.seed.v1.dumbbell-side-bend", "timego.seed.v1.cable-woodchopper", "timego.seed.v1.weighted-russian-twist", "timego.seed.v1.rotational-medicine-ball-scoop-toss"),
     "timego.seed.v1.kettlebell-halo" to listOf("timego.seed.v1.lateral-raise", "timego.seed.v1.face-pull", "timego.seed.v1.front-raise", "timego.seed.v1.dumbbell-6-way-shoulder-raise"),
     "timego.seed.v1.turkish-get-up-weighted" to listOf("timego.seed.v1.devil-s-press", "timego.seed.v1.dumbbell-snatch-alternating", "timego.seed.v1.power-snatch", "timego.seed.v1.dumbbell-clean-and-jerk"),
+)
+
+private fun alternativesChunk10() = mapOf(
     "timego.seed.v1.double-kettlebell-front-squat" to listOf("timego.seed.v1.goblet-squat", "timego.seed.v1.barbell-front-squat", "timego.seed.v1.bulgarian-split-squat", "timego.seed.v1.hack-squat"),
     "timego.seed.v1.double-kettlebell-overhead-press" to listOf("timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.overhead-press"),
     "timego.seed.v1.kettlebell-high-pull" to listOf("timego.seed.v1.kettlebell-swing", "timego.seed.v1.single-arm-kettlebell-swing", "timego.seed.v1.kettlebell-deadlift", "timego.seed.v1.kettlebell-clean"),
@@ -648,19 +640,18 @@ private fun alternativesChunk10() = mapOf(
     "timego.seed.v1.kettlebell-renegade-row" to listOf("timego.seed.v1.renegade-row", "timego.seed.v1.machine-row", "timego.seed.v1.cable-kneeling-row", "timego.seed.v1.barbell-inverted-row"),
     "timego.seed.v1.kettlebell-sots-press" to listOf("timego.seed.v1.single-arm-overhead-kettlebell-press", "timego.seed.v1.z-press", "timego.seed.v1.machine-shoulder-press", "timego.seed.v1.neutral-grip-shoulder-press"),
     "timego.seed.v1.kettlebell-deadlift" to listOf("timego.seed.v1.kettlebell-swing", "timego.seed.v1.single-arm-kettlebell-swing", "timego.seed.v1.kettlebell-clean", "timego.seed.v1.cable-pull-through"),
-    "timego.seed.v1.dual-cable-cross-body-tricep-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension"),
-    "timego.seed.v1.katana-tricep-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.incline-overhead-cable-tricep-extension"),
-    "timego.seed.v1.dual-cable-katana-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension"),
-    "timego.seed.v1.incline-overhead-cable-tricep-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension"),
-    "timego.seed.v1.bayesian-cable-curl-with-cuffs" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl"),
+    "timego.seed.v1.dual-cable-cross-body-tricep-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension", "timego.seed.v1.rope-pushdown"),
+    "timego.seed.v1.katana-tricep-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.rope-pushdown", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.incline-overhead-cable-tricep-extension"),
+    "timego.seed.v1.dual-cable-katana-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension", "timego.seed.v1.rope-pushdown"),
+    "timego.seed.v1.incline-overhead-cable-tricep-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension", "timego.seed.v1.rope-pushdown"),
     "timego.seed.v1.incline-dumbbell-curl-45-degree" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.spider-dumbbell-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
     "timego.seed.v1.seated-incline-dumbbell-bicep-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.ez-bar-curl"),
     "timego.seed.v1.cross-body-hammer-curl-cable" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl"),
     "timego.seed.v1.overhead-dual-cable-bicep-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl"),
     "timego.seed.v1.ez-bar-preacher-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.concentration-curl", "timego.seed.v1.dumbbell-bicep-curl"),
-    "timego.seed.v1.cross-body-cable-tricep-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension"),
-    "timego.seed.v1.dual-rope-tricep-extension" to listOf("timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.incline-overhead-cable-tricep-extension"),
+    "timego.seed.v1.cross-body-cable-tricep-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.machine-tricep-extension", "timego.seed.v1.rope-pushdown"),
+    "timego.seed.v1.dual-rope-tricep-extension" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.rope-pushdown", "timego.seed.v1.dumbbell-overhead-tricep-extension", "timego.seed.v1.incline-overhead-cable-tricep-extension"),
     "timego.seed.v1.incline-cable-fly-lengthened-biased" to listOf("timego.seed.v1.dumbbell-fly", "timego.seed.v1.pec-deck-machine", "timego.seed.v1.cable-crossover-low-to-high", "timego.seed.v1.cable-crossover"),
     "timego.seed.v1.flat-dumbbell-fly-deep-stretch" to listOf("timego.seed.v1.cable-crossover", "timego.seed.v1.pec-deck-machine", "timego.seed.v1.dumbbell-fly", "timego.seed.v1.cable-iron-cross-fly"),
     "timego.seed.v1.cable-crossover-from-floor-upper-chest" to listOf("timego.seed.v1.dumbbell-fly", "timego.seed.v1.pec-deck-machine", "timego.seed.v1.cable-crossover-low-to-high", "timego.seed.v1.cable-crossover"),
@@ -692,9 +683,6 @@ private fun alternativesChunk10() = mapOf(
     "timego.seed.v1.suspended-chain-good-morning" to listOf("timego.seed.v1.seated-good-morning", "timego.seed.v1.cable-romanian-deadlift", "timego.seed.v1.smith-machine-romanian-deadlift", "timego.seed.v1.b-stance-romanian-deadlift"),
     "timego.seed.v1.dimel-deadlift" to listOf("timego.seed.v1.conventional-deadlift", "timego.seed.v1.romanian-deadlift", "timego.seed.v1.trap-bar-deadlift", "timego.seed.v1.kettlebell-deadlift"),
     "timego.seed.v1.banded-box-squat" to listOf("timego.seed.v1.bulgarian-split-squat", "timego.seed.v1.hack-squat", "timego.seed.v1.barbell-front-squat", "timego.seed.v1.goblet-squat"),
-)
-
-private fun alternativesChunk11() = mapOf(
     "timego.seed.v1.chained-box-squat" to listOf("timego.seed.v1.bulgarian-split-squat", "timego.seed.v1.hack-squat", "timego.seed.v1.barbell-front-squat", "timego.seed.v1.goblet-squat"),
     "timego.seed.v1.reverse-band-bench-press" to listOf("timego.seed.v1.neutral-grip-dumbbell-press", "timego.seed.v1.machine-chest-press", "timego.seed.v1.standing-cable-chest-press", "timego.seed.v1.incline-machine-press"),
     "timego.seed.v1.reverse-band-squat" to listOf("timego.seed.v1.hack-squat", "timego.seed.v1.goblet-squat", "timego.seed.v1.sumo-squat", "timego.seed.v1.leg-press"),
@@ -704,6 +692,9 @@ private fun alternativesChunk11() = mapOf(
     "timego.seed.v1.bamboo-bar-bench-press" to listOf("timego.seed.v1.neutral-grip-dumbbell-press", "timego.seed.v1.machine-chest-press", "timego.seed.v1.standing-cable-chest-press", "timego.seed.v1.close-grip-dumbbell-press"),
     "timego.seed.v1.ultra-wide-bench-press" to listOf("timego.seed.v1.incline-machine-press", "timego.seed.v1.incline-dumbbell-press", "timego.seed.v1.standing-cable-chest-press", "timego.seed.v1.neutral-grip-dumbbell-press"),
     "timego.seed.v1.pendulum-squat" to listOf("timego.seed.v1.hack-squat", "timego.seed.v1.leg-press", "timego.seed.v1.linear-hack-squat", "timego.seed.v1.belt-squat"),
+)
+
+private fun alternativesChunk11() = mapOf(
     "timego.seed.v1.smith-machine-shrug" to listOf("timego.seed.v1.dumbbell-shrug", "timego.seed.v1.behind-the-back-barbell-shrug", "timego.seed.v1.shrugs", "timego.seed.v1.barbell-shrug"),
     "timego.seed.v1.smith-machine-bent-over-row" to listOf("timego.seed.v1.barbell-row", "timego.seed.v1.t-bar-row", "timego.seed.v1.seated-cable-row", "timego.seed.v1.single-arm-dumbbell-row"),
     "timego.seed.v1.smith-machine-overhead-press" to listOf("timego.seed.v1.neutral-grip-shoulder-press", "timego.seed.v1.seated-dumbbell-shoulder-press", "timego.seed.v1.machine-shoulder-press", "timego.seed.v1.overhead-press"),
@@ -713,7 +704,6 @@ private fun alternativesChunk11() = mapOf(
     "timego.seed.v1.smith-machine-bulgarian-split-squat" to listOf("timego.seed.v1.bulgarian-split-squat", "timego.seed.v1.barbell-front-squat", "timego.seed.v1.goblet-squat", "timego.seed.v1.reverse-lunge"),
     "timego.seed.v1.smith-machine-romanian-deadlift" to listOf("timego.seed.v1.romanian-deadlift", "timego.seed.v1.cable-romanian-deadlift", "timego.seed.v1.dumbbell-romanian-deadlift", "timego.seed.v1.seated-good-morning"),
     "timego.seed.v1.smith-machine-hip-thrust" to listOf("timego.seed.v1.hip-thrust", "timego.seed.v1.barbell-hip-extension", "timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-abductor-machine"),
-    "timego.seed.v1.machine-glute-drive" to listOf("timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-abductor-machine", "timego.seed.v1.hip-thrust", "timego.seed.v1.seated-hip-abduction-machine"),
     "timego.seed.v1.deficit-bulgarian-split-squat" to listOf("timego.seed.v1.sumo-squat", "timego.seed.v1.hack-squat", "timego.seed.v1.barbell-front-squat", "timego.seed.v1.barbell-back-squat"),
     "timego.seed.v1.ghd-back-extension" to listOf("timego.seed.v1.hyperextension", "timego.seed.v1.reverse-hyperextension", "timego.seed.v1.good-morning", "timego.seed.v1.ghd-hip-extension"),
     "timego.seed.v1.ghd-sit-up" to listOf("timego.seed.v1.dead-bug", "timego.seed.v1.decline-sit-up", "timego.seed.v1.captain-s-chair-leg-raise", "timego.seed.v1.hanging-knee-raise"),
@@ -729,9 +719,9 @@ private fun alternativesChunk11() = mapOf(
     "timego.seed.v1.cossack-squat-with-kettlebell" to listOf("timego.seed.v1.hack-squat", "timego.seed.v1.sumo-squat", "timego.seed.v1.goblet-squat", "timego.seed.v1.lateral-lunge"),
     "timego.seed.v1.jefferson-curl-barbell" to listOf("timego.seed.v1.seated-good-morning", "timego.seed.v1.jefferson-curl-dumbbell", "timego.seed.v1.cable-romanian-deadlift", "timego.seed.v1.smith-machine-romanian-deadlift"),
     "timego.seed.v1.jefferson-curl-dumbbell" to listOf("timego.seed.v1.seated-good-morning", "timego.seed.v1.jefferson-curl-barbell", "timego.seed.v1.cable-romanian-deadlift", "timego.seed.v1.smith-machine-romanian-deadlift"),
-    "timego.seed.v1.prone-trap-3-raise" to listOf("timego.seed.v1.prone-trap-raise", "timego.seed.v1.face-pull", "timego.seed.v1.reverse-pec-deck", "timego.seed.v1.dumbbell-y-raise"),
-    "timego.seed.v1.powell-raise" to listOf("timego.seed.v1.reverse-pec-deck", "timego.seed.v1.rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.reverse-cable-crossover"),
-    "timego.seed.v1.external-shoulder-rotation-90-degrees" to listOf("timego.seed.v1.w-raise", "timego.seed.v1.reverse-pec-deck", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.cable-rear-delt-fly"),
+    "timego.seed.v1.prone-trap-3-raise" to listOf("timego.seed.v1.prone-trap-raise", "timego.seed.v1.face-pull", "timego.seed.v1.machine-rear-delt-fly", "timego.seed.v1.dumbbell-y-raise"),
+    "timego.seed.v1.powell-raise" to listOf("timego.seed.v1.rear-delt-fly", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.reverse-cable-crossover", "timego.seed.v1.cable-rear-delt-fly"),
+    "timego.seed.v1.external-shoulder-rotation-90-degrees" to listOf("timego.seed.v1.w-raise", "timego.seed.v1.bent-over-dumbbell-rear-delt-raise", "timego.seed.v1.cable-rear-delt-fly", "timego.seed.v1.machine-rear-delt-fly"),
     "timego.seed.v1.side-lying-clamshell-banded" to listOf("timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-abductor-machine", "timego.seed.v1.side-lying-hip-abduction-banded", "timego.seed.v1.cable-standing-hip-abduction"),
     "timego.seed.v1.side-lying-hip-abduction-banded" to listOf("timego.seed.v1.cable-glute-kickback", "timego.seed.v1.hip-abductor-machine", "timego.seed.v1.side-lying-clamshell-banded", "timego.seed.v1.cable-standing-hip-abduction"),
     "timego.seed.v1.wall-walk" to listOf("timego.seed.v1.pike-walk", "timego.seed.v1.ring-handstand-push-up", "timego.seed.v1.pike-push-up", "timego.seed.v1.handstand-walk"),
@@ -755,9 +745,6 @@ private fun alternativesChunk11() = mapOf(
     "timego.seed.v1.wrestler-s-back-bridge" to listOf("timego.seed.v1.glute-bridge", "timego.seed.v1.hyperextension", "timego.seed.v1.reverse-hyperextension", "timego.seed.v1.ghd-back-extension"),
     "timego.seed.v1.wrestler-s-front-bridge" to listOf("timego.seed.v1.bear-plank-reach", "timego.seed.v1.plank-shoulder-tap", "timego.seed.v1.dead-bug", "timego.seed.v1.mountain-climber"),
     "timego.seed.v1.sprawl" to listOf("timego.seed.v1.burpee-broad-jump", "timego.seed.v1.burpee-box-jump-over", "timego.seed.v1.burpee-pull-up", "timego.seed.v1.broad-jump-to-sprint"),
-)
-
-private fun alternativesChunk12() = mapOf(
     "timego.seed.v1.sledgehammer-tire-slams" to listOf("timego.seed.v1.cable-straight-arm-pulldown", "timego.seed.v1.dumbbell-pullover", "timego.seed.v1.machine-lat-pulldown-plate-loaded", "timego.seed.v1.neutral-grip-lat-pulldown"),
     "timego.seed.v1.landmine-rotational-punch" to listOf("timego.seed.v1.landmine-180", "timego.seed.v1.cable-woodchopper", "timego.seed.v1.weighted-russian-twist", "timego.seed.v1.rotational-medicine-ball-scoop-toss"),
     "timego.seed.v1.pinch-block-deadlift" to listOf("timego.seed.v1.thick-bar-deadlift-hold", "timego.seed.v1.cable-wrist-curl", "timego.seed.v1.dumbbell-wrist-curl", "timego.seed.v1.barbell-finger-curl"),
@@ -768,6 +755,9 @@ private fun alternativesChunk12() = mapOf(
     "timego.seed.v1.half-kneeling-pallof-press" to listOf("timego.seed.v1.pallof-press", "timego.seed.v1.hanging-weighted-leg-raise", "timego.seed.v1.cable-kneeling-crunch", "timego.seed.v1.machine-ab-crunch"),
     "timego.seed.v1.landmine-180" to listOf("timego.seed.v1.cable-woodchopper", "timego.seed.v1.weighted-russian-twist", "timego.seed.v1.dumbbell-side-bend", "timego.seed.v1.rotational-medicine-ball-scoop-toss"),
     "timego.seed.v1.ring-bulgarian-dip" to listOf("timego.seed.v1.dip", "timego.seed.v1.ring-dip", "timego.seed.v1.bench-dip", "timego.seed.v1.straight-bar-dip"),
+)
+
+private fun alternativesChunk12() = mapOf(
     "timego.seed.v1.ring-archer-push-up" to listOf("timego.seed.v1.push-up", "timego.seed.v1.wide-push-up", "timego.seed.v1.diamond-push-up", "timego.seed.v1.decline-push-up"),
     "timego.seed.v1.ring-pelican-push-up" to listOf("timego.seed.v1.push-up", "timego.seed.v1.wide-push-up", "timego.seed.v1.diamond-push-up", "timego.seed.v1.decline-push-up"),
     "timego.seed.v1.ring-bicep-curl" to listOf("timego.seed.v1.barbell-curl", "timego.seed.v1.cable-curl", "timego.seed.v1.dumbbell-bicep-curl", "timego.seed.v1.concentration-curl"),
@@ -818,9 +808,6 @@ private fun alternativesChunk12() = mapOf(
     "timego.seed.v1.scorpion-stretch" to listOf("timego.seed.v1.dynamic-chest-stretch", "timego.seed.v1.child-s-pose", "timego.seed.v1.doorway-chest-stretch", "timego.seed.v1.cat-cow-stretch"),
     "timego.seed.v1.overhead-band-distraction" to listOf("timego.seed.v1.arm-circles", "timego.seed.v1.band-shoulder-rotation", "timego.seed.v1.shoulder-dislocates", "timego.seed.v1.shoulder-cars"),
     "timego.seed.v1.wrist-extension-stretch" to listOf("timego.seed.v1.wrist-circles", "timego.seed.v1.wrist-flexion-stretch"),
-)
-
-private fun alternativesChunk13() = mapOf(
     "timego.seed.v1.wrist-flexion-stretch" to listOf("timego.seed.v1.wrist-circles", "timego.seed.v1.wrist-extension-stretch"),
     "timego.seed.v1.shoulder-cars" to listOf("timego.seed.v1.arm-circles", "timego.seed.v1.band-shoulder-rotation", "timego.seed.v1.shoulder-dislocates"),
     "timego.seed.v1.hip-cars" to listOf("timego.seed.v1.90-90-hip-stretch", "timego.seed.v1.hip-airplane", "timego.seed.v1.90-90-hip-switch", "timego.seed.v1.brettzel-stretch"),
@@ -831,6 +818,9 @@ private fun alternativesChunk13() = mapOf(
     "timego.seed.v1.ankle-pogo-bounces" to listOf("timego.seed.v1.track-a-skips", "timego.seed.v1.banded-ankle-mobilization", "timego.seed.v1.ankle-circles", "timego.seed.v1.ankle-dorsiflexion-stretch"),
     "timego.seed.v1.track-a-skips" to listOf("timego.seed.v1.ankle-pogo-bounces", "timego.seed.v1.ankle-bounces", "timego.seed.v1.ankle-circles", "timego.seed.v1.ankle-dorsiflexion-stretch"),
     "timego.seed.v1.track-b-skips" to listOf("timego.seed.v1.leg-swings", "timego.seed.v1.frankenstein-walk", "timego.seed.v1.standing-hamstring-stretch"),
+)
+
+private fun alternativesChunk13() = mapOf(
     "timego.seed.v1.jacob-s-ladder" to listOf("timego.seed.v1.prowler-push", "timego.seed.v1.stair-climbing", "timego.seed.v1.box-step-up-cardio-intervals", "timego.seed.v1.incline-walking"),
     "timego.seed.v1.rucking-weighted-pack-walk" to listOf("timego.seed.v1.assault-bike", "timego.seed.v1.battle-ropes", "timego.seed.v1.shadow-boxing", "timego.seed.v1.stair-climber"),
     "timego.seed.v1.heavy-bag-boxing" to listOf("timego.seed.v1.assault-bike", "timego.seed.v1.battle-ropes", "timego.seed.v1.shadow-boxing", "timego.seed.v1.stair-climber"),
@@ -867,7 +857,7 @@ private fun alternativesChunk13() = mapOf(
     "timego.seed.v1.lying-leg-curl" to listOf("timego.seed.v1.leg-curl", "timego.seed.v1.seated-leg-curl", "timego.seed.v1.standing-leg-curl", "timego.seed.v1.glute-ham-raise"),
     "timego.seed.v1.neutral-grip-pull-up" to listOf("timego.seed.v1.pull-up", "timego.seed.v1.chin-up", "timego.seed.v1.wide-grip-pull-up", "timego.seed.v1.close-grip-pull-up"),
     "timego.seed.v1.dumbbell-step-up" to listOf("timego.seed.v1.reverse-lunge", "timego.seed.v1.leg-press", "timego.seed.v1.lateral-step-up", "timego.seed.v1.barbell-front-squat"),
-    "timego.seed.v1.dumbbell-tricep-kickback" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.overhead-tricep-extension", "timego.seed.v1.ez-bar-skull-crusher", "timego.seed.v1.incline-overhead-cable-tricep-extension"),
+    "timego.seed.v1.dumbbell-tricep-kickback" to listOf("timego.seed.v1.cable-kickback", "timego.seed.v1.rope-pushdown", "timego.seed.v1.ez-bar-skull-crusher", "timego.seed.v1.incline-overhead-cable-tricep-extension"),
     "timego.seed.v1.barbell-shrug" to listOf("timego.seed.v1.dumbbell-shrug", "timego.seed.v1.shrugs", "timego.seed.v1.smith-machine-shrug", "timego.seed.v1.behind-the-back-barbell-shrug"),
     "timego.seed.v1.russian-twist" to listOf("timego.seed.v1.windshield-wiper", "timego.seed.v1.hanging-windshield-wiper", "timego.seed.v1.roman-chair-side-crunch", "timego.seed.v1.side-plank-hip-dip"),
     "timego.seed.v1.decline-sit-up" to listOf("timego.seed.v1.dead-bug", "timego.seed.v1.hanging-knee-raise", "timego.seed.v1.ghd-sit-up", "timego.seed.v1.captain-s-chair-leg-raise"),

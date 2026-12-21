@@ -333,7 +333,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val blockCountdown by viewModel.blockCountdown.collectAsStateWithLifecycle()
     val topVariantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
     val displayNames = remember(topVariantIndex, exerciseLibrary) {
-        exerciseLibrary.filter { topVariantIndex.choicesFor(it).isNotEmpty() }.associate { it.name to topVariantIndex.displayName(it) }
+        exerciseLibrary.filter { topVariantIndex.hasChoices(it) }.associate { it.name to topVariantIndex.displayName(it) }
     }
     val exerciseSubtitles = androidx.compose.runtime.remember(exerciseLibrary, guidanceByKey) {
         exerciseLibrary.mapNotNull { exercise -> exerciseSubtitle(guidanceByKey[baseCatalogueKey(exercise)], exercise)?.let { exercise.name to it } }.toMap()
@@ -1420,6 +1420,9 @@ private fun LoggingContent(
                             equipmentChoices = variantIndex.choicesFor(exercise),
                             selectedEquipment = variantIndex.equipmentOf(exercise),
                             onSelectEquipment = { label -> viewModel.chooseEquipment(exercise, label) { toId -> onSwapExercise(exercise.id, toId) } },
+                            gripChoices = variantIndex.gripChoicesFor(exercise),
+                            selectedGrip = variantIndex.gripOf(exercise),
+                            onSelectGrip = { label -> viewModel.chooseGrip(exercise, label) { toId -> onSwapExercise(exercise.id, toId) } },
                             isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
                             latestBodyWeightKg = latestBodyWeightKg,
                             isFavorite = exercise.id in favoriteExerciseIds,
@@ -1659,6 +1662,14 @@ private fun ExercisePickerContent(
                                 expandedExerciseId = toId
                             }
                         },
+                        gripChoices = if (expandedExerciseId == exercise.id) variantIndex.gripChoicesFor(exercise) else emptyList(),
+                        selectedGrip = variantIndex.gripOf(exercise),
+                        onSelectGrip = { label ->
+                            viewModel.chooseGrip(exercise, label) { toId ->
+                                variantIndex.infoOf(exercise)?.let { chosenByFamily = chosenByFamily + (it.familyKey to toId) }
+                                expandedExerciseId = toId
+                            }
+                        },
                         expanded = expandedExerciseId == exercise.id,
                         suggestion = suggestions[exercise.id],
                         holdSuggestion = holdSuggestions[exercise.id],
@@ -1742,6 +1753,9 @@ private fun ExercisePickerRow(
     equipmentChoices: List<com.lsing.timego.domain.EquipmentChoice>,
     selectedEquipment: String?,
     onSelectEquipment: (String) -> Unit,
+    gripChoices: List<com.lsing.timego.domain.EquipmentChoice>,
+    selectedGrip: String?,
+    onSelectGrip: (String) -> Unit,
     expanded: Boolean,
     suggestion: com.lsing.timego.domain.OverloadSuggestion?,
     holdSuggestion: HoldSuggestion?,
@@ -1808,6 +1822,9 @@ private fun ExercisePickerRow(
             equipmentChoices = equipmentChoices,
             selectedEquipment = selectedEquipment,
             onSelectEquipment = onSelectEquipment,
+            gripChoices = gripChoices,
+            selectedGrip = selectedGrip,
+            onSelectGrip = onSelectGrip,
             isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
             latestBodyWeightKg = latestBodyWeightKg,
             isFavorite = isFavorite,
@@ -2041,6 +2058,9 @@ private fun StrengthLogRow(
     equipmentChoices: List<com.lsing.timego.domain.EquipmentChoice> = emptyList(),
     selectedEquipment: String? = null,
     onSelectEquipment: ((String) -> Unit)? = null,
+    gripChoices: List<com.lsing.timego.domain.EquipmentChoice> = emptyList(),
+    selectedGrip: String? = null,
+    onSelectGrip: ((String) -> Unit)? = null,
 ) {
     // Bodyweight exercises (Pull-Up, Push-Up, Dip, ...) ask for just the added weight k (e.g. a
     // weighted vest) -- blank/0 means bodyweight-only, not "no weight logged." weightKg (the
@@ -2193,6 +2213,7 @@ private fun StrengthLogRow(
             ) {
                 val allPrescribedDone = prescription != null && workingDone >= prescription.sets
                 if (equipmentChoices.isNotEmpty() && onSelectEquipment != null) EquipmentChips(equipmentChoices, selectedEquipment, onSelectEquipment)
+                if (gripChoices.isNotEmpty() && onSelectGrip != null) EquipmentChips(gripChoices, selectedGrip, onSelectGrip, caption = "Grip")
                 SetTimeline(done = workingDone, planned = prescription?.sets)
                 if (prescription != null && !allPrescribedDone) {
                     Text(

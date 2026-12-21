@@ -84,7 +84,7 @@ val EXERCISE_DIFFERENCE_NOTES: Map<String, String> = mapOf(
     "timego.seed.v1.preacher-curl" to "Arm braced on a pad: strict, no swinging",
     "timego.seed.v1.rope-pushdown" to "Rope splits at the bottom: stronger squeeze",
     "timego.seed.v1.tricep-pushdown" to "Straight bar on a cable: heavier loading",
-    "timego.seed.v1.overhead-tricep-extension" to "Arms overhead: more stretch on the long head",
     "timego.seed.v1.skull-crusher" to "Lying: heavy and strict",
     "timego.seed.v1.hip-thrust" to "Bar on the hips: strongest glute squeeze",
+    "timego.seed.v1.cable-overhead-tricep-extension" to "Arms overhead: more stretch on the long head",
 )

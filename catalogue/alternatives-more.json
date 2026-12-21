@@ -63,11 +63,11 @@
   "timego.seed.v1.incline-cable-fly",
   "timego.seed.v1.low-to-high-cable-fly",
   "timego.seed.v1.reverse-grip-cable-fly",
-  "timego.seed.v1.standing-mid-cable-fly",
   "timego.seed.v1.cable-crossover-low-to-high",
   "timego.seed.v1.single-arm-cable-crossover",
   "timego.seed.v1.decline-dumbbell-fly",
-  "timego.seed.v1.flat-dumbbell-fly-deep-stretch"
+  "timego.seed.v1.flat-dumbbell-fly-deep-stretch",
+  "timego.seed.v1.incline-dumbbell-fly"
  ],
  "timego.seed.v1.machine-chest-press": [
   "timego.seed.v1.neutral-grip-dumbbell-press",
@@ -194,10 +194,10 @@
   "timego.seed.v1.incline-cable-fly",
   "timego.seed.v1.low-to-high-cable-fly",
   "timego.seed.v1.reverse-grip-cable-fly",
-  "timego.seed.v1.standing-mid-cable-fly",
   "timego.seed.v1.cable-crossover-low-to-high",
   "timego.seed.v1.decline-dumbbell-fly",
-  "timego.seed.v1.flat-dumbbell-fly-deep-stretch"
+  "timego.seed.v1.flat-dumbbell-fly-deep-stretch",
+  "timego.seed.v1.incline-dumbbell-fly"
  ],
  "timego.seed.v1.guillotine-press": [
   "timego.seed.v1.smith-machine-incline-press",
@@ -219,25 +219,15 @@
   "timego.seed.v1.incline-machine-press",
   "timego.seed.v1.incline-barbell-bench-press"
  ],
- "timego.seed.v1.standing-mid-cable-fly": [
-  "timego.seed.v1.cable-fly-standing-high-to-low",
-  "timego.seed.v1.decline-dumbbell-fly",
-  "timego.seed.v1.cable-crossover-low-to-high",
-  "timego.seed.v1.incline-dumbbell-fly",
-  "timego.seed.v1.cable-iron-cross-fly",
-  "timego.seed.v1.flat-dumbbell-fly-deep-stretch",
-  "timego.seed.v1.single-arm-cable-crossover",
-  "timego.seed.v1.incline-cable-fly-lengthened-biased"
- ],
  "timego.seed.v1.cable-fly-standing-high-to-low": [
   "timego.seed.v1.incline-cable-fly",
   "timego.seed.v1.reverse-grip-cable-fly",
-  "timego.seed.v1.standing-mid-cable-fly",
   "timego.seed.v1.cable-crossover-low-to-high",
   "timego.seed.v1.decline-dumbbell-fly",
   "timego.seed.v1.flat-dumbbell-fly-deep-stretch",
   "timego.seed.v1.incline-dumbbell-fly",
-  "timego.seed.v1.cable-iron-cross-fly"
+  "timego.seed.v1.cable-iron-cross-fly",
+  "timego.seed.v1.single-arm-cable-crossover"
  ],
  "timego.seed.v1.neutral-grip-dumbbell-press": [
   "timego.seed.v1.standing-cable-chest-press",
@@ -323,11 +313,11 @@
   "timego.seed.v1.decline-cable-fly",
   "timego.seed.v1.incline-cable-fly",
   "timego.seed.v1.reverse-grip-cable-fly",
-  "timego.seed.v1.standing-mid-cable-fly",
   "timego.seed.v1.incline-dumbbell-fly",
   "timego.seed.v1.decline-dumbbell-fly",
   "timego.seed.v1.flat-dumbbell-fly-deep-stretch",
-  "timego.seed.v1.cable-crossover-from-floor-upper-chest"
+  "timego.seed.v1.cable-crossover-from-floor-upper-chest",
+  "timego.seed.v1.incline-cable-fly-lengthened-biased"
  ],
  "timego.seed.v1.board-press": [
   "timego.seed.v1.neutral-grip-dumbbell-press",
@@ -944,8 +934,8 @@
   "timego.seed.v1.chain-deadlift",
   "timego.seed.v1.hip-thrust",
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine"
+  "timego.seed.v1.standing-glute-kickback-machine",
+  "timego.seed.v1.b-stance-hip-thrust"
  ],
  "timego.seed.v1.single-arm-cable-row": [
   "timego.seed.v1.cable-kneeling-row",
@@ -1095,11 +1085,9 @@
   "timego.seed.v1.face-pull",
   "timego.seed.v1.external-shoulder-rotation-90-degrees",
   "timego.seed.v1.incline-y-raise",
-  "timego.seed.v1.w-raise",
-  "timego.seed.v1.machine-rear-delt-fly"
+  "timego.seed.v1.w-raise"
  ],
  "timego.seed.v1.face-pull": [
-  "timego.seed.v1.cable-rear-delt-fly",
   "timego.seed.v1.machine-rear-delt-fly",
   "timego.seed.v1.incline-y-raise",
   "timego.seed.v1.external-shoulder-rotation-90-degrees",
@@ -1178,7 +1166,6 @@
   "timego.seed.v1.plate-loaded-shoulder-press-machine"
  ],
  "timego.seed.v1.bent-over-dumbbell-rear-delt-raise": [
-  "timego.seed.v1.snow-angel-raise",
   "timego.seed.v1.reverse-cable-crossover",
   "timego.seed.v1.face-pull",
   "timego.seed.v1.incline-y-raise",
@@ -1192,11 +1179,9 @@
   "timego.seed.v1.face-pull",
   "timego.seed.v1.external-shoulder-rotation-90-degrees",
   "timego.seed.v1.incline-y-raise",
-  "timego.seed.v1.w-raise",
-  "timego.seed.v1.machine-rear-delt-fly"
+  "timego.seed.v1.w-raise"
  ],
  "timego.seed.v1.machine-rear-delt-fly": [
-  "timego.seed.v1.reverse-cable-crossover",
   "timego.seed.v1.powell-raise",
   "timego.seed.v1.snow-angel-raise",
   "timego.seed.v1.face-pull",
@@ -1235,7 +1220,6 @@
   "timego.seed.v1.around-the-world-raise"
  ],
  "timego.seed.v1.w-raise": [
-  "timego.seed.v1.machine-rear-delt-fly",
   "timego.seed.v1.snow-angel-raise",
   "timego.seed.v1.powell-raise",
   "timego.seed.v1.reverse-cable-crossover",
@@ -1373,17 +1357,7 @@
   "timego.seed.v1.cable-overhead-press",
   "timego.seed.v1.smith-machine-overhead-press"
  ],
- "timego.seed.v1.reverse-pec-deck": [
-  "timego.seed.v1.powell-raise",
-  "timego.seed.v1.snow-angel-raise",
-  "timego.seed.v1.machine-rear-delt-fly",
-  "timego.seed.v1.face-pull",
-  "timego.seed.v1.incline-y-raise",
-  "timego.seed.v1.external-shoulder-rotation-90-degrees",
-  "timego.seed.v1.w-raise"
- ],
  "timego.seed.v1.incline-y-raise": [
-  "timego.seed.v1.cable-rear-delt-fly",
   "timego.seed.v1.machine-rear-delt-fly",
   "timego.seed.v1.face-pull",
   "timego.seed.v1.external-shoulder-rotation-90-degrees",
@@ -1422,7 +1396,6 @@
   "timego.seed.v1.bradford-press"
  ],
  "timego.seed.v1.snow-angel-raise": [
-  "timego.seed.v1.cable-rear-delt-fly",
   "timego.seed.v1.machine-rear-delt-fly",
   "timego.seed.v1.face-pull",
   "timego.seed.v1.incline-y-raise",
@@ -1431,7 +1404,6 @@
   "timego.seed.v1.powell-raise"
  ],
  "timego.seed.v1.reverse-cable-crossover": [
-  "timego.seed.v1.snow-angel-raise",
   "timego.seed.v1.powell-raise",
   "timego.seed.v1.cable-rear-delt-fly",
   "timego.seed.v1.face-pull",
@@ -1524,10 +1496,10 @@
   "timego.seed.v1.preacher-curl",
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl",
   "timego.seed.v1.incline-cable-curl",
   "timego.seed.v1.kneeling-cable-curl",
-  "timego.seed.v1.machine-preacher-curl"
+  "timego.seed.v1.machine-preacher-curl",
+  "timego.seed.v1.overhead-cable-curl"
  ],
  "timego.seed.v1.barbell-curl": [
   "timego.seed.v1.hammer-curl",
@@ -1535,9 +1507,9 @@
   "timego.seed.v1.alternating-dumbbell-curl",
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl",
   "timego.seed.v1.incline-cable-curl",
-  "timego.seed.v1.incline-dumbbell-curl"
+  "timego.seed.v1.incline-dumbbell-curl",
+  "timego.seed.v1.kneeling-cable-curl"
  ],
  "timego.seed.v1.hammer-curl": [
   "timego.seed.v1.barbell-curl",
@@ -1567,7 +1539,7 @@
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
   "timego.seed.v1.cheat-curl",
-  "timego.seed.v1.cross-body-cable-curl"
+  "timego.seed.v1.cross-body-hammer-curl"
  ],
  "timego.seed.v1.cable-curl": [
   "timego.seed.v1.hammer-curl",
@@ -1589,19 +1561,9 @@
   "timego.seed.v1.katana-tricep-extension",
   "timego.seed.v1.lying-cable-tricep-extension"
  ],
- "timego.seed.v1.overhead-tricep-extension": [
-  "timego.seed.v1.cable-kickback",
-  "timego.seed.v1.incline-overhead-cable-tricep-extension",
-  "timego.seed.v1.katana-tricep-extension",
-  "timego.seed.v1.lying-cable-tricep-extension",
-  "timego.seed.v1.machine-tricep-extension",
-  "timego.seed.v1.single-arm-overhead-dumbbell-extension",
-  "timego.seed.v1.cable-tricep-kickback-two-arm",
-  "timego.seed.v1.concentration-tricep-kickback"
- ],
  "timego.seed.v1.skull-crusher": [
   "timego.seed.v1.cable-kickback",
-  "timego.seed.v1.cable-overhead-tricep-extension",
+  "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.cable-tricep-kickback-two-arm",
   "timego.seed.v1.concentration-tricep-kickback",
   "timego.seed.v1.cross-body-cable-tricep-extension",
@@ -1614,10 +1576,10 @@
   "timego.seed.v1.jm-press",
   "timego.seed.v1.tate-press",
   "timego.seed.v1.cable-kickback",
-  "timego.seed.v1.overhead-tricep-extension",
   "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.skull-crusher",
-  "timego.seed.v1.tricep-pushdown"
+  "timego.seed.v1.tricep-pushdown",
+  "timego.seed.v1.french-press"
  ],
  "timego.seed.v1.cable-kickback": [
   "timego.seed.v1.single-arm-overhead-dumbbell-extension",
@@ -1637,7 +1599,7 @@
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
   "timego.seed.v1.cheat-curl",
-  "timego.seed.v1.cross-body-cable-curl"
+  "timego.seed.v1.cross-body-hammer-curl"
  ],
  "timego.seed.v1.drag-curl": [
   "timego.seed.v1.ez-bar-curl",
@@ -1666,8 +1628,8 @@
   "timego.seed.v1.ez-bar-curl",
   "timego.seed.v1.hammer-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl",
-  "timego.seed.v1.incline-cable-curl"
+  "timego.seed.v1.incline-cable-curl",
+  "timego.seed.v1.kneeling-cable-curl"
  ],
  "timego.seed.v1.cross-body-hammer-curl": [
   "timego.seed.v1.ez-bar-curl",
@@ -1687,12 +1649,12 @@
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
   "timego.seed.v1.cheat-curl",
-  "timego.seed.v1.cross-body-cable-curl"
+  "timego.seed.v1.cross-body-hammer-curl"
  ],
  "timego.seed.v1.cable-overhead-tricep-extension": [
-  "timego.seed.v1.rope-pushdown",
+  "timego.seed.v1.cable-kickback",
+  "timego.seed.v1.machine-tricep-extension",
   "timego.seed.v1.single-arm-overhead-dumbbell-extension",
-  "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.cross-body-cable-tricep-extension",
   "timego.seed.v1.dual-cable-cross-body-tricep-extension",
@@ -1700,34 +1662,34 @@
   "timego.seed.v1.dual-rope-tricep-extension"
  ],
  "timego.seed.v1.dumbbell-overhead-tricep-extension": [
-  "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.dual-rope-tricep-extension",
   "timego.seed.v1.katana-tricep-extension",
   "timego.seed.v1.single-arm-overhead-dumbbell-extension",
   "timego.seed.v1.cable-tricep-kickback-two-arm",
   "timego.seed.v1.ez-bar-skull-crusher",
-  "timego.seed.v1.concentration-tricep-kickback"
+  "timego.seed.v1.concentration-tricep-kickback",
+  "timego.seed.v1.dumbbell-tricep-kickback"
  ],
  "timego.seed.v1.jm-press": [
-  "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.french-press",
   "timego.seed.v1.diamond-bench-press",
   "timego.seed.v1.smith-machine-close-grip-bench-press",
   "timego.seed.v1.cable-overhead-tricep-extension",
-  "timego.seed.v1.cable-tricep-kickback-two-arm"
+  "timego.seed.v1.cable-tricep-kickback-two-arm",
+  "timego.seed.v1.concentration-tricep-kickback"
  ],
  "timego.seed.v1.tricep-dip-machine": [
   "timego.seed.v1.california-press",
   "timego.seed.v1.jm-press",
   "timego.seed.v1.tate-press",
-  "timego.seed.v1.overhead-tricep-extension",
   "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
-  "timego.seed.v1.cable-overhead-tricep-extension"
+  "timego.seed.v1.cable-overhead-tricep-extension",
+  "timego.seed.v1.cable-tricep-kickback-two-arm"
  ],
  "timego.seed.v1.single-arm-tricep-pushdown": [
   "timego.seed.v1.ez-bar-skull-crusher",
@@ -1744,10 +1706,10 @@
   "timego.seed.v1.jm-press",
   "timego.seed.v1.tate-press",
   "timego.seed.v1.cable-kickback",
-  "timego.seed.v1.overhead-tricep-extension",
   "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.skull-crusher",
-  "timego.seed.v1.tricep-pushdown"
+  "timego.seed.v1.tricep-pushdown",
+  "timego.seed.v1.french-press"
  ],
  "timego.seed.v1.rope-pushdown": [
   "timego.seed.v1.ez-bar-skull-crusher",
@@ -1786,8 +1748,8 @@
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
   "timego.seed.v1.cheat-curl",
-  "timego.seed.v1.cross-body-cable-curl",
-  "timego.seed.v1.cross-body-hammer-curl"
+  "timego.seed.v1.cross-body-hammer-curl",
+  "timego.seed.v1.drag-curl"
  ],
  "timego.seed.v1.bayesian-cable-curl": [
   "timego.seed.v1.hammer-curl",
@@ -1817,7 +1779,7 @@
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
   "timego.seed.v1.cheat-curl",
-  "timego.seed.v1.cross-body-cable-curl"
+  "timego.seed.v1.cross-body-hammer-curl"
  ],
  "timego.seed.v1.machine-preacher-curl": [
   "timego.seed.v1.ez-bar-curl",
@@ -1826,8 +1788,8 @@
   "timego.seed.v1.alternating-dumbbell-curl",
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl",
-  "timego.seed.v1.incline-cable-curl"
+  "timego.seed.v1.incline-cable-curl",
+  "timego.seed.v1.incline-dumbbell-curl"
  ],
  "timego.seed.v1.incline-cable-curl": [
   "timego.seed.v1.hammer-curl",
@@ -1855,29 +1817,19 @@
   "timego.seed.v1.preacher-curl",
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl",
   "timego.seed.v1.incline-cable-curl",
-  "timego.seed.v1.kneeling-cable-curl"
- ],
- "timego.seed.v1.cross-body-cable-curl": [
-  "timego.seed.v1.ez-bar-curl",
-  "timego.seed.v1.hammer-curl",
-  "timego.seed.v1.preacher-curl",
-  "timego.seed.v1.alternating-dumbbell-curl",
-  "timego.seed.v1.incline-dumbbell-curl",
-  "timego.seed.v1.machine-preacher-curl",
-  "timego.seed.v1.seated-incline-dumbbell-bicep-curl",
-  "timego.seed.v1.spider-dumbbell-curl"
+  "timego.seed.v1.kneeling-cable-curl",
+  "timego.seed.v1.machine-preacher-curl"
  ],
  "timego.seed.v1.single-arm-overhead-dumbbell-extension": [
-  "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.dual-rope-tricep-extension",
   "timego.seed.v1.dumbbell-overhead-tricep-extension",
   "timego.seed.v1.katana-tricep-extension",
   "timego.seed.v1.cable-tricep-kickback-two-arm",
   "timego.seed.v1.ez-bar-skull-crusher",
-  "timego.seed.v1.concentration-tricep-kickback"
+  "timego.seed.v1.concentration-tricep-kickback",
+  "timego.seed.v1.dumbbell-tricep-kickback"
  ],
  "timego.seed.v1.tate-press": [
   "timego.seed.v1.cable-overhead-tricep-extension",
@@ -1890,14 +1842,14 @@
   "timego.seed.v1.dumbbell-overhead-tricep-extension"
  ],
  "timego.seed.v1.california-press": [
-  "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.french-press",
   "timego.seed.v1.diamond-bench-press",
   "timego.seed.v1.smith-machine-close-grip-bench-press",
   "timego.seed.v1.cable-overhead-tricep-extension",
-  "timego.seed.v1.cable-tricep-kickback-two-arm"
+  "timego.seed.v1.cable-tricep-kickback-two-arm",
+  "timego.seed.v1.concentration-tricep-kickback"
  ],
  "timego.seed.v1.cable-tricep-kickback-two-arm": [
   "timego.seed.v1.ez-bar-skull-crusher",
@@ -1930,24 +1882,24 @@
   "timego.seed.v1.single-arm-overhead-dumbbell-extension"
  ],
  "timego.seed.v1.lying-cable-tricep-extension": [
-  "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.single-arm-overhead-dumbbell-extension",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.cross-body-cable-tricep-extension",
   "timego.seed.v1.dual-cable-cross-body-tricep-extension",
   "timego.seed.v1.dual-cable-katana-extension",
-  "timego.seed.v1.dual-rope-tricep-extension"
+  "timego.seed.v1.dual-rope-tricep-extension",
+  "timego.seed.v1.incline-overhead-cable-tricep-extension"
  ],
  "timego.seed.v1.machine-tricep-extension": [
-  "timego.seed.v1.lying-cable-tricep-extension",
-  "timego.seed.v1.rope-pushdown",
-  "timego.seed.v1.single-arm-overhead-dumbbell-extension",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.dual-rope-tricep-extension",
   "timego.seed.v1.katana-tricep-extension",
-  "timego.seed.v1.cable-tricep-kickback-two-arm"
+  "timego.seed.v1.cable-tricep-kickback-two-arm",
+  "timego.seed.v1.dumbbell-tricep-kickback",
+  "timego.seed.v1.ez-bar-skull-crusher",
+  "timego.seed.v1.concentration-tricep-kickback"
  ],
  "timego.seed.v1.overhead-rope-extension-single-arm": [
   "timego.seed.v1.ez-bar-skull-crusher",
@@ -1987,7 +1939,7 @@
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
   "timego.seed.v1.cheat-curl",
-  "timego.seed.v1.cross-body-cable-curl"
+  "timego.seed.v1.cross-body-hammer-curl"
  ],
  "timego.seed.v1.close-grip-ez-bar-curl": [
   "timego.seed.v1.hammer-curl",
@@ -2007,7 +1959,7 @@
   "timego.seed.v1.alternating-dumbbell-curl",
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl"
+  "timego.seed.v1.cross-body-hammer-curl"
  ],
  "timego.seed.v1.isometric-bicep-hold": [],
  "timego.seed.v1.barbell-back-squat": [
@@ -2094,11 +2046,11 @@
   "timego.seed.v1.hip-abductor-machine",
   "timego.seed.v1.high-and-wide-leg-press",
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.banded-hip-thrust",
-  "timego.seed.v1.landmine-hip-thrust"
+  "timego.seed.v1.landmine-hip-thrust",
+  "timego.seed.v1.dimel-deadlift",
+  "timego.seed.v1.curtsy-lunge"
  ],
  "timego.seed.v1.cable-pull-through": [
   "timego.seed.v1.high-and-wide-leg-press",
@@ -2107,24 +2059,20 @@
   "timego.seed.v1.hip-abductor-machine",
   "timego.seed.v1.cable-glute-kickback",
   "timego.seed.v1.kettlebell-swing",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine"
+  "timego.seed.v1.standing-glute-kickback-machine",
+  "timego.seed.v1.axle-bar-deadlift"
  ],
  "timego.seed.v1.standing-calf-raise": [
-  "timego.seed.v1.calf-press-on-leg-press",
-  "timego.seed.v1.standing-single-leg-calf-raise",
   "timego.seed.v1.tibialis-raise",
   "timego.seed.v1.donkey-calf-raise",
   "timego.seed.v1.kot-calf-raise",
   "timego.seed.v1.smith-machine-calf-raise"
  ],
  "timego.seed.v1.seated-calf-raise": [
-  "timego.seed.v1.calf-press-on-leg-press",
   "timego.seed.v1.tibialis-raise",
   "timego.seed.v1.donkey-calf-raise",
   "timego.seed.v1.kot-calf-raise",
-  "timego.seed.v1.smith-machine-calf-raise",
-  "timego.seed.v1.standing-single-leg-calf-raise"
+  "timego.seed.v1.smith-machine-calf-raise"
  ],
  "timego.seed.v1.hack-squat": [
   "timego.seed.v1.sumo-squat",
@@ -2251,21 +2199,21 @@
   "timego.seed.v1.hip-abductor-machine",
   "timego.seed.v1.high-and-wide-leg-press",
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.side-lying-clamshell-banded",
-  "timego.seed.v1.side-lying-hip-abduction-banded"
+  "timego.seed.v1.side-lying-hip-abduction-banded",
+  "timego.seed.v1.landmine-hip-thrust",
+  "timego.seed.v1.dimel-deadlift"
  ],
  "timego.seed.v1.single-leg-hip-thrust": [
   "timego.seed.v1.hip-abductor-machine",
   "timego.seed.v1.high-and-wide-leg-press",
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.banded-hip-thrust",
-  "timego.seed.v1.landmine-hip-thrust"
+  "timego.seed.v1.landmine-hip-thrust",
+  "timego.seed.v1.dimel-deadlift",
+  "timego.seed.v1.conventional-deadlift"
  ],
  "timego.seed.v1.cable-glute-kickback": [
   "timego.seed.v1.barbell-hip-extension",
@@ -2313,47 +2261,34 @@
   "timego.seed.v1.buffalo-bar-squat",
   "timego.seed.v1.smith-machine-squat"
  ],
- "timego.seed.v1.standing-single-leg-calf-raise": [
-  "timego.seed.v1.calf-press-on-leg-press",
+ "timego.seed.v1.donkey-calf-raise": [
   "timego.seed.v1.standing-calf-raise",
   "timego.seed.v1.tibialis-raise",
-  "timego.seed.v1.donkey-calf-raise",
   "timego.seed.v1.kot-calf-raise",
   "timego.seed.v1.smith-machine-calf-raise"
  ],
- "timego.seed.v1.donkey-calf-raise": [
-  "timego.seed.v1.calf-press-on-leg-press",
-  "timego.seed.v1.standing-calf-raise",
-  "timego.seed.v1.tibialis-raise",
-  "timego.seed.v1.kot-calf-raise",
-  "timego.seed.v1.smith-machine-calf-raise",
-  "timego.seed.v1.standing-single-leg-calf-raise"
- ],
  "timego.seed.v1.leg-press-calf-raise": [
-  "timego.seed.v1.tibialis-anterior-machine-raise",
   "timego.seed.v1.standing-calf-raise",
   "timego.seed.v1.tibialis-raise",
   "timego.seed.v1.donkey-calf-raise",
   "timego.seed.v1.kot-calf-raise"
  ],
  "timego.seed.v1.tibialis-raise": [
-  "timego.seed.v1.calf-press-on-leg-press",
   "timego.seed.v1.standing-calf-raise",
   "timego.seed.v1.donkey-calf-raise",
   "timego.seed.v1.kot-calf-raise",
-  "timego.seed.v1.smith-machine-calf-raise",
-  "timego.seed.v1.standing-single-leg-calf-raise"
+  "timego.seed.v1.smith-machine-calf-raise"
  ],
  "timego.seed.v1.hip-adductor-machine": [],
  "timego.seed.v1.hip-abductor-machine": [
-  "timego.seed.v1.b-stance-hip-thrust",
   "timego.seed.v1.barbell-hip-extension",
   "timego.seed.v1.single-leg-hip-thrust",
   "timego.seed.v1.machine-hip-thrust",
   "timego.seed.v1.smith-machine-hip-thrust",
   "timego.seed.v1.side-lying-clamshell-banded",
   "timego.seed.v1.side-lying-hip-abduction-banded",
-  "timego.seed.v1.curtsy-squat"
+  "timego.seed.v1.curtsy-squat",
+  "timego.seed.v1.high-and-wide-leg-press"
  ],
  "timego.seed.v1.zercher-deadlift": [
   "timego.seed.v1.sumo-deadlift",
@@ -2549,44 +2484,44 @@
   "timego.seed.v1.barbell-hip-extension",
   "timego.seed.v1.high-and-wide-leg-press",
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.banded-hip-thrust",
-  "timego.seed.v1.dimel-deadlift"
+  "timego.seed.v1.dimel-deadlift",
+  "timego.seed.v1.curtsy-lunge",
+  "timego.seed.v1.kas-glute-bridge"
  ],
  "timego.seed.v1.machine-hip-thrust": [
   "timego.seed.v1.cable-standing-hip-abduction",
   "timego.seed.v1.high-and-wide-leg-press",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.banded-hip-thrust",
   "timego.seed.v1.landmine-hip-thrust",
-  "timego.seed.v1.dimel-deadlift"
+  "timego.seed.v1.dimel-deadlift",
+  "timego.seed.v1.curtsy-lunge",
+  "timego.seed.v1.kas-glute-bridge"
  ],
  "timego.seed.v1.b-stance-hip-thrust": [
   "timego.seed.v1.hip-abductor-machine",
   "timego.seed.v1.high-and-wide-leg-press",
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.banded-hip-thrust",
-  "timego.seed.v1.landmine-hip-thrust"
+  "timego.seed.v1.landmine-hip-thrust",
+  "timego.seed.v1.dimel-deadlift",
+  "timego.seed.v1.curtsy-lunge"
  ],
  "timego.seed.v1.adductor-squeeze-ball": [],
  "timego.seed.v1.copenhagen-adductor-raise": [],
  "timego.seed.v1.cable-hip-adduction": [],
  "timego.seed.v1.curtsy-squat": [
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.monster-walk-mini-band",
   "timego.seed.v1.b-stance-hip-thrust",
   "timego.seed.v1.barbell-hip-extension",
-  "timego.seed.v1.machine-hip-thrust"
+  "timego.seed.v1.machine-hip-thrust",
+  "timego.seed.v1.smith-machine-hip-thrust",
+  "timego.seed.v1.tire-flip"
  ],
  "timego.seed.v1.cyclist-split-squat": [
   "timego.seed.v1.barbell-back-squat",
@@ -2619,15 +2554,6 @@
   "timego.seed.v1.hatfield-squat"
  ],
  "timego.seed.v1.smith-machine-calf-raise": [
-  "timego.seed.v1.tibialis-anterior-machine-raise",
-  "timego.seed.v1.calf-press-on-leg-press",
-  "timego.seed.v1.standing-calf-raise",
-  "timego.seed.v1.tibialis-raise",
-  "timego.seed.v1.donkey-calf-raise",
-  "timego.seed.v1.kot-calf-raise"
- ],
- "timego.seed.v1.calf-press-on-leg-press": [
-  "timego.seed.v1.tibialis-anterior-machine-raise",
   "timego.seed.v1.standing-calf-raise",
   "timego.seed.v1.tibialis-raise",
   "timego.seed.v1.donkey-calf-raise",
@@ -2653,7 +2579,6 @@
   "timego.seed.v1.peterson-step-up",
   "timego.seed.v1.lateral-bound"
  ],
- "timego.seed.v1.standing-adductor-cable-raise": [],
  "timego.seed.v1.lateral-step-up": [
   "timego.seed.v1.goblet-squat",
   "timego.seed.v1.barbell-back-squat",
@@ -2677,32 +2602,22 @@
  "timego.seed.v1.barbell-hip-extension": [
   "timego.seed.v1.high-and-wide-leg-press",
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.banded-hip-thrust",
   "timego.seed.v1.dimel-deadlift",
-  "timego.seed.v1.curtsy-lunge"
+  "timego.seed.v1.curtsy-lunge",
+  "timego.seed.v1.landmine-hip-thrust",
+  "timego.seed.v1.kas-glute-bridge"
  ],
  "timego.seed.v1.standing-glute-kickback-machine": [
-  "timego.seed.v1.b-stance-hip-thrust",
   "timego.seed.v1.barbell-hip-extension",
   "timego.seed.v1.single-leg-hip-thrust",
   "timego.seed.v1.machine-hip-thrust",
   "timego.seed.v1.smith-machine-hip-thrust",
   "timego.seed.v1.side-lying-clamshell-banded",
   "timego.seed.v1.side-lying-hip-abduction-banded",
-  "timego.seed.v1.curtsy-squat"
- ],
- "timego.seed.v1.seated-hip-abduction-machine": [
-  "timego.seed.v1.b-stance-hip-thrust",
-  "timego.seed.v1.barbell-hip-extension",
-  "timego.seed.v1.single-leg-hip-thrust",
-  "timego.seed.v1.machine-hip-thrust",
-  "timego.seed.v1.smith-machine-hip-thrust",
-  "timego.seed.v1.side-lying-clamshell-banded",
-  "timego.seed.v1.side-lying-hip-abduction-banded",
-  "timego.seed.v1.curtsy-squat"
+  "timego.seed.v1.curtsy-squat",
+  "timego.seed.v1.high-and-wide-leg-press"
  ],
  "timego.seed.v1.cable-woodchopper": [
   "timego.seed.v1.kettlebell-windmill"
@@ -3498,10 +3413,9 @@
   "timego.seed.v1.tibialis-anterior-machine-raise",
   "timego.seed.v1.donkey-calf-raise",
   "timego.seed.v1.kot-calf-raise",
-  "timego.seed.v1.standing-single-leg-calf-raise",
-  "timego.seed.v1.calf-press-on-leg-press",
   "timego.seed.v1.wall-sit-with-calf-raise",
-  "timego.seed.v1.standing-calf-raise"
+  "timego.seed.v1.standing-calf-raise",
+  "timego.seed.v1.tibialis-raise"
  ],
  "timego.seed.v1.glute-march": [
   "timego.seed.v1.ghd-hip-extension",
@@ -3995,14 +3909,14 @@
   "timego.seed.v1.wide-grip-pull-up"
  ],
  "timego.seed.v1.ring-face-pull": [
-  "timego.seed.v1.rear-delt-fly",
-  "timego.seed.v1.reverse-cable-crossover",
-  "timego.seed.v1.bent-over-dumbbell-rear-delt-raise",
   "timego.seed.v1.cable-rear-delt-fly",
   "timego.seed.v1.machine-rear-delt-fly",
   "timego.seed.v1.powell-raise",
   "timego.seed.v1.snow-angel-raise",
-  "timego.seed.v1.incline-y-raise"
+  "timego.seed.v1.incline-y-raise",
+  "timego.seed.v1.external-shoulder-rotation-90-degrees",
+  "timego.seed.v1.w-raise",
+  "timego.seed.v1.prone-trap-raise"
  ],
  "timego.seed.v1.tuck-front-lever": [
   "timego.seed.v1.victorian-cross-hold",
@@ -4563,24 +4477,24 @@
   "timego.seed.v1.plank-to-push-up"
  ],
  "timego.seed.v1.reverse-snow-angel": [
-  "timego.seed.v1.snow-angel-raise",
   "timego.seed.v1.bent-over-dumbbell-rear-delt-raise",
   "timego.seed.v1.cable-rear-delt-fly",
   "timego.seed.v1.machine-rear-delt-fly",
   "timego.seed.v1.powell-raise",
   "timego.seed.v1.ring-face-pull",
   "timego.seed.v1.face-pull",
-  "timego.seed.v1.incline-y-raise"
+  "timego.seed.v1.incline-y-raise",
+  "timego.seed.v1.prone-trap-raise"
  ],
  "timego.seed.v1.prone-y-t-w-raise": [
-  "timego.seed.v1.bent-over-dumbbell-rear-delt-raise",
-  "timego.seed.v1.rear-delt-fly",
   "timego.seed.v1.reverse-cable-crossover",
   "timego.seed.v1.cable-rear-delt-fly",
   "timego.seed.v1.machine-rear-delt-fly",
   "timego.seed.v1.ring-face-pull",
   "timego.seed.v1.face-pull",
-  "timego.seed.v1.prone-trap-raise"
+  "timego.seed.v1.prone-trap-raise",
+  "timego.seed.v1.incline-y-raise",
+  "timego.seed.v1.prone-trap-3-raise"
  ],
  "timego.seed.v1.arm-circles": [],
  "timego.seed.v1.leg-swings": [],
@@ -5365,14 +5279,14 @@
   "timego.seed.v1.high-and-wide-leg-press"
  ],
  "timego.seed.v1.dual-cable-cross-body-tricep-extension": [
-  "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.single-arm-overhead-dumbbell-extension",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.cable-overhead-tricep-extension",
   "timego.seed.v1.dual-cable-katana-extension",
   "timego.seed.v1.dual-rope-tricep-extension",
-  "timego.seed.v1.incline-overhead-cable-tricep-extension"
+  "timego.seed.v1.incline-overhead-cable-tricep-extension",
+  "timego.seed.v1.katana-tricep-extension"
  ],
  "timego.seed.v1.katana-tricep-extension": [
   "timego.seed.v1.lying-cable-tricep-extension",
@@ -5385,44 +5299,34 @@
   "timego.seed.v1.french-press"
  ],
  "timego.seed.v1.dual-cable-katana-extension": [
-  "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.single-arm-overhead-dumbbell-extension",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.cable-overhead-tricep-extension",
   "timego.seed.v1.cross-body-cable-tricep-extension",
   "timego.seed.v1.dual-cable-cross-body-tricep-extension",
-  "timego.seed.v1.dual-rope-tricep-extension"
+  "timego.seed.v1.dual-rope-tricep-extension",
+  "timego.seed.v1.incline-overhead-cable-tricep-extension"
  ],
  "timego.seed.v1.incline-overhead-cable-tricep-extension": [
-  "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.single-arm-overhead-dumbbell-extension",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.cross-body-cable-tricep-extension",
   "timego.seed.v1.dual-cable-cross-body-tricep-extension",
   "timego.seed.v1.dual-cable-katana-extension",
-  "timego.seed.v1.dual-rope-tricep-extension"
- ],
- "timego.seed.v1.bayesian-cable-curl-with-cuffs": [
-  "timego.seed.v1.ez-bar-curl",
-  "timego.seed.v1.hammer-curl",
-  "timego.seed.v1.preacher-curl",
-  "timego.seed.v1.alternating-dumbbell-curl",
-  "timego.seed.v1.incline-dumbbell-curl",
-  "timego.seed.v1.incline-dumbbell-curl-45-degree",
-  "timego.seed.v1.machine-preacher-curl",
-  "timego.seed.v1.seated-incline-dumbbell-bicep-curl"
+  "timego.seed.v1.dual-rope-tricep-extension",
+  "timego.seed.v1.katana-tricep-extension"
  ],
  "timego.seed.v1.incline-dumbbell-curl-45-degree": [
   "timego.seed.v1.ez-bar-curl",
   "timego.seed.v1.hammer-curl",
   "timego.seed.v1.preacher-curl",
   "timego.seed.v1.bayesian-cable-curl",
-  "timego.seed.v1.bayesian-cable-curl-with-cuffs",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl",
-  "timego.seed.v1.incline-cable-curl"
+  "timego.seed.v1.incline-cable-curl",
+  "timego.seed.v1.kneeling-cable-curl",
+  "timego.seed.v1.machine-preacher-curl"
  ],
  "timego.seed.v1.spider-dumbbell-curl": [
   "timego.seed.v1.ez-bar-curl",
@@ -5430,19 +5334,19 @@
   "timego.seed.v1.preacher-curl",
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl",
   "timego.seed.v1.incline-cable-curl",
-  "timego.seed.v1.kneeling-cable-curl"
+  "timego.seed.v1.kneeling-cable-curl",
+  "timego.seed.v1.machine-preacher-curl"
  ],
  "timego.seed.v1.seated-incline-dumbbell-bicep-curl": [
   "timego.seed.v1.hammer-curl",
   "timego.seed.v1.preacher-curl",
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl",
   "timego.seed.v1.incline-cable-curl",
   "timego.seed.v1.kneeling-cable-curl",
-  "timego.seed.v1.machine-preacher-curl"
+  "timego.seed.v1.machine-preacher-curl",
+  "timego.seed.v1.overhead-cable-curl"
  ],
  "timego.seed.v1.cross-body-hammer-curl-cable": [
   "timego.seed.v1.ez-bar-curl",
@@ -5472,17 +5376,17 @@
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
   "timego.seed.v1.cheat-curl",
-  "timego.seed.v1.cross-body-cable-curl"
+  "timego.seed.v1.cross-body-hammer-curl"
  ],
  "timego.seed.v1.cross-body-cable-tricep-extension": [
-  "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.single-arm-overhead-dumbbell-extension",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.cable-overhead-tricep-extension",
   "timego.seed.v1.dual-cable-katana-extension",
   "timego.seed.v1.dual-rope-tricep-extension",
-  "timego.seed.v1.incline-overhead-cable-tricep-extension"
+  "timego.seed.v1.incline-overhead-cable-tricep-extension",
+  "timego.seed.v1.katana-tricep-extension"
  ],
  "timego.seed.v1.dual-rope-tricep-extension": [
   "timego.seed.v1.katana-tricep-extension",
@@ -5499,10 +5403,10 @@
   "timego.seed.v1.decline-cable-fly",
   "timego.seed.v1.low-to-high-cable-fly",
   "timego.seed.v1.reverse-grip-cable-fly",
-  "timego.seed.v1.standing-mid-cable-fly",
   "timego.seed.v1.incline-dumbbell-fly",
   "timego.seed.v1.decline-dumbbell-fly",
-  "timego.seed.v1.flat-dumbbell-fly-deep-stretch"
+  "timego.seed.v1.flat-dumbbell-fly-deep-stretch",
+  "timego.seed.v1.cable-crossover-from-floor-upper-chest"
  ],
  "timego.seed.v1.flat-dumbbell-fly-deep-stretch": [
   "timego.seed.v1.single-arm-cable-crossover",
@@ -5520,9 +5424,9 @@
   "timego.seed.v1.incline-cable-fly",
   "timego.seed.v1.low-to-high-cable-fly",
   "timego.seed.v1.reverse-grip-cable-fly",
-  "timego.seed.v1.standing-mid-cable-fly",
   "timego.seed.v1.incline-dumbbell-fly",
-  "timego.seed.v1.decline-dumbbell-fly"
+  "timego.seed.v1.decline-dumbbell-fly",
+  "timego.seed.v1.flat-dumbbell-fly-deep-stretch"
  ],
  "timego.seed.v1.incline-dumbbell-fly": [
   "timego.seed.v1.incline-cable-fly-lengthened-biased",
@@ -5656,9 +5560,9 @@
   "timego.seed.v1.smith-machine-hip-thrust",
   "timego.seed.v1.single-leg-hip-thrust",
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
-  "timego.seed.v1.standing-glute-kickback-machine"
+  "timego.seed.v1.standing-glute-kickback-machine",
+  "timego.seed.v1.high-and-wide-leg-press",
+  "timego.seed.v1.dimel-deadlift"
  ],
  "timego.seed.v1.b-stance-romanian-deadlift": [
   "timego.seed.v1.seated-good-morning",
@@ -5696,9 +5600,9 @@
   "timego.seed.v1.cable-standing-hip-abduction",
   "timego.seed.v1.curtsy-lunge",
   "timego.seed.v1.dimel-deadlift",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
-  "timego.seed.v1.standing-glute-kickback-machine"
+  "timego.seed.v1.standing-glute-kickback-machine",
+  "timego.seed.v1.conventional-deadlift",
+  "timego.seed.v1.banded-hip-thrust"
  ],
  "timego.seed.v1.single-leg-seated-hamstring-curl": [
   "timego.seed.v1.cable-romanian-deadlift",
@@ -5922,12 +5826,12 @@
  "timego.seed.v1.smith-machine-close-grip-bench-press": [
   "timego.seed.v1.tate-press",
   "timego.seed.v1.cable-kickback",
-  "timego.seed.v1.overhead-tricep-extension",
   "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
   "timego.seed.v1.french-press",
-  "timego.seed.v1.cable-overhead-tricep-extension"
+  "timego.seed.v1.cable-overhead-tricep-extension",
+  "timego.seed.v1.cable-tricep-kickback-two-arm"
  ],
  "timego.seed.v1.linear-hack-squat": [
   "timego.seed.v1.pendulum-squat",
@@ -5972,22 +5876,12 @@
  "timego.seed.v1.smith-machine-hip-thrust": [
   "timego.seed.v1.cable-standing-hip-abduction",
   "timego.seed.v1.high-and-wide-leg-press",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.banded-hip-thrust",
   "timego.seed.v1.landmine-hip-thrust",
-  "timego.seed.v1.dimel-deadlift"
- ],
- "timego.seed.v1.machine-glute-drive": [
-  "timego.seed.v1.standing-glute-kickback-machine",
-  "timego.seed.v1.b-stance-hip-thrust",
-  "timego.seed.v1.barbell-hip-extension",
-  "timego.seed.v1.single-leg-hip-thrust",
-  "timego.seed.v1.machine-hip-thrust",
-  "timego.seed.v1.smith-machine-hip-thrust",
-  "timego.seed.v1.side-lying-clamshell-banded",
-  "timego.seed.v1.side-lying-hip-abduction-banded"
+  "timego.seed.v1.dimel-deadlift",
+  "timego.seed.v1.curtsy-lunge",
+  "timego.seed.v1.kas-glute-bridge"
  ],
  "timego.seed.v1.deficit-bulgarian-split-squat": [
   "timego.seed.v1.goblet-squat",
@@ -6075,24 +5969,18 @@
   "timego.seed.v1.barbell-front-squat"
  ],
  "timego.seed.v1.kot-calf-raise": [
-  "timego.seed.v1.calf-press-on-leg-press",
   "timego.seed.v1.standing-calf-raise",
   "timego.seed.v1.tibialis-raise",
   "timego.seed.v1.donkey-calf-raise",
-  "timego.seed.v1.smith-machine-calf-raise",
-  "timego.seed.v1.standing-single-leg-calf-raise"
+  "timego.seed.v1.smith-machine-calf-raise"
  ],
  "timego.seed.v1.tibialis-anterior-barbell-raise": [
   "timego.seed.v1.smith-machine-calf-raise",
   "timego.seed.v1.tibialis-anterior-machine-raise",
   "timego.seed.v1.donkey-calf-raise",
-  "timego.seed.v1.kot-calf-raise",
-  "timego.seed.v1.standing-single-leg-calf-raise",
-  "timego.seed.v1.calf-press-on-leg-press"
+  "timego.seed.v1.kot-calf-raise"
  ],
  "timego.seed.v1.tibialis-anterior-machine-raise": [
-  "timego.seed.v1.standing-single-leg-calf-raise",
-  "timego.seed.v1.calf-press-on-leg-press",
   "timego.seed.v1.standing-calf-raise",
   "timego.seed.v1.tibialis-raise",
   "timego.seed.v1.donkey-calf-raise",
@@ -6139,7 +6027,6 @@
   "timego.seed.v1.snatch-high-pull"
  ],
  "timego.seed.v1.powell-raise": [
-  "timego.seed.v1.cable-rear-delt-fly",
   "timego.seed.v1.machine-rear-delt-fly",
   "timego.seed.v1.face-pull",
   "timego.seed.v1.incline-y-raise",
@@ -6148,7 +6035,6 @@
   "timego.seed.v1.snow-angel-raise"
  ],
  "timego.seed.v1.external-shoulder-rotation-90-degrees": [
-  "timego.seed.v1.machine-rear-delt-fly",
   "timego.seed.v1.reverse-cable-crossover",
   "timego.seed.v1.snow-angel-raise",
   "timego.seed.v1.powell-raise",
@@ -6157,24 +6043,24 @@
   "timego.seed.v1.rear-delt-fly"
  ],
  "timego.seed.v1.side-lying-clamshell-banded": [
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.hip-thrust",
   "timego.seed.v1.b-stance-hip-thrust",
   "timego.seed.v1.barbell-hip-extension",
   "timego.seed.v1.machine-hip-thrust",
-  "timego.seed.v1.smith-machine-hip-thrust"
+  "timego.seed.v1.smith-machine-hip-thrust",
+  "timego.seed.v1.single-leg-hip-thrust",
+  "timego.seed.v1.banded-hip-thrust"
  ],
  "timego.seed.v1.side-lying-hip-abduction-banded": [
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.hip-thrust",
   "timego.seed.v1.b-stance-hip-thrust",
   "timego.seed.v1.barbell-hip-extension",
   "timego.seed.v1.machine-hip-thrust",
-  "timego.seed.v1.smith-machine-hip-thrust"
+  "timego.seed.v1.smith-machine-hip-thrust",
+  "timego.seed.v1.single-leg-hip-thrust",
+  "timego.seed.v1.banded-hip-thrust"
  ],
  "timego.seed.v1.wall-walk": [
   "timego.seed.v1.press-to-handstand",
@@ -6302,13 +6188,13 @@
  ],
  "timego.seed.v1.monster-walk-mini-band": [
   "timego.seed.v1.cable-standing-hip-abduction",
-  "timego.seed.v1.machine-glute-drive",
-  "timego.seed.v1.seated-hip-abduction-machine",
   "timego.seed.v1.standing-glute-kickback-machine",
   "timego.seed.v1.hip-thrust",
   "timego.seed.v1.b-stance-hip-thrust",
   "timego.seed.v1.barbell-hip-extension",
-  "timego.seed.v1.machine-hip-thrust"
+  "timego.seed.v1.machine-hip-thrust",
+  "timego.seed.v1.smith-machine-hip-thrust",
+  "timego.seed.v1.single-leg-hip-thrust"
  ],
  "timego.seed.v1.weighted-neck-extension-harness": [
   "timego.seed.v1.dumbbell-shrug",
@@ -6456,8 +6342,8 @@
   "timego.seed.v1.alternating-dumbbell-curl",
   "timego.seed.v1.bayesian-cable-curl",
   "timego.seed.v1.behind-the-back-cable-curl",
-  "timego.seed.v1.cross-body-cable-curl",
-  "timego.seed.v1.incline-cable-curl"
+  "timego.seed.v1.incline-cable-curl",
+  "timego.seed.v1.incline-dumbbell-curl"
  ],
  "timego.seed.v1.ring-tricep-extension": [
   "timego.seed.v1.ring-bulgarian-dip",
@@ -6625,8 +6511,8 @@
   "timego.seed.v1.hefesto-rings",
   "timego.seed.v1.alternating-dumbbell-curl",
   "timego.seed.v1.bayesian-cable-curl",
-  "timego.seed.v1.bayesian-cable-curl-with-cuffs",
-  "timego.seed.v1.behind-the-back-cable-curl"
+  "timego.seed.v1.behind-the-back-cable-curl",
+  "timego.seed.v1.incline-cable-curl"
  ],
  "timego.seed.v1.hefesto-rings": [
   "timego.seed.v1.concentration-curl",
@@ -6635,8 +6521,8 @@
   "timego.seed.v1.preacher-curl",
   "timego.seed.v1.alternating-dumbbell-curl",
   "timego.seed.v1.bayesian-cable-curl",
-  "timego.seed.v1.bayesian-cable-curl-with-cuffs",
-  "timego.seed.v1.behind-the-back-cable-curl"
+  "timego.seed.v1.behind-the-back-cable-curl",
+  "timego.seed.v1.incline-cable-curl"
  ],
  "timego.seed.v1.one-arm-pull-up": [
   "timego.seed.v1.inverted-row",
@@ -7003,21 +6889,20 @@
   "timego.seed.v1.jm-press",
   "timego.seed.v1.tate-press",
   "timego.seed.v1.cable-kickback",
-  "timego.seed.v1.overhead-tricep-extension",
   "timego.seed.v1.rope-pushdown",
   "timego.seed.v1.skull-crusher",
   "timego.seed.v1.tricep-pushdown",
-  "timego.seed.v1.cable-overhead-tricep-extension"
+  "timego.seed.v1.cable-overhead-tricep-extension",
+  "timego.seed.v1.cable-tricep-kickback-two-arm"
  ],
  "timego.seed.v1.single-leg-calf-raise": [
   "timego.seed.v1.tibialis-anterior-barbell-raise",
   "timego.seed.v1.tibialis-anterior-machine-raise",
   "timego.seed.v1.donkey-calf-raise",
   "timego.seed.v1.kot-calf-raise",
-  "timego.seed.v1.standing-single-leg-calf-raise",
-  "timego.seed.v1.calf-press-on-leg-press",
   "timego.seed.v1.wall-sit-with-calf-raise",
-  "timego.seed.v1.standing-calf-raise"
+  "timego.seed.v1.standing-calf-raise",
+  "timego.seed.v1.tibialis-raise"
  ],
  "timego.seed.v1.lying-leg-curl": [
   "timego.seed.v1.cable-romanian-deadlift",

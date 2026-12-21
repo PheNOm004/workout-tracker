@@ -150,4 +150,51 @@ class ExerciseVariantsTest {
         assertEquals("Dumbbell", info.equipment)
         assertTrue(equipmentChoices(lateral, { null }, listOf(lateral), members).map { it.label }.containsAll(listOf("Dumbbell", "Cable", "Machine")))
     }
+
+    private val pulldown = ex("Lat Pulldown", "k.pulldown", "LATS", "BICEPS")
+    private val widePulldown = ex("Wide-Grip Lat Pulldown", "k.wide-pulldown", "LATS", "BICEPS")
+    private val closePulldown = ex("Close-Grip Lat Pulldown", "k.close-pulldown", "LATS", "BICEPS")
+    private val machinePulldown = ex("Machine Lat Pulldown", "k.machine-pulldown", "LATS", "BICEPS")
+    private val gripMembers = mapOf(
+        "k.pulldown" to VariantMember("family.pulldown", "Lat Pulldown", "Cable", "k.pulldown", grip = null, closed = true),
+        "k.wide-pulldown" to VariantMember("family.pulldown", "Lat Pulldown", "Cable", "k.pulldown", grip = "Wide", closed = true),
+        "k.close-pulldown" to VariantMember("family.pulldown", "Lat Pulldown", "Cable", "k.pulldown", grip = "Close", closed = true),
+        "k.machine-pulldown" to VariantMember("family.pulldown", "Lat Pulldown", "Machine", "k.pulldown", grip = null, closed = true),
+    )
+    private val pulldownLibrary = listOf(pulldown, widePulldown, closePulldown, machinePulldown)
+
+    @Test
+    fun aGripRowKnowsItsEquipmentAndItsGrip() {
+        val info = variantInfo(widePulldown, { null }, gripMembers)!!
+        assertEquals("Cable", info.equipment)
+        assertEquals("Wide", info.grip)
+        assertNull(variantInfo(pulldown, { null }, gripMembers)!!.grip)
+    }
+
+    @Test
+    fun gripChoicesListTheStandardGripFirstThenTheOthersOfTheSameEquipment() {
+        val grips = gripChoices(widePulldown, { null }, pulldownLibrary, gripMembers)
+        assertEquals(listOf("Standard", "Wide", "Close"), grips.map { it.label })
+        assertEquals(closePulldown.id, grips.first { it.label == "Close" }.exerciseId)
+        assertEquals(emptyList<EquipmentChoice>(), gripChoices(machinePulldown, { null }, pulldownLibrary, gripMembers))
+    }
+
+    @Test
+    fun aClosedFamilyOffersOnlyItsOwnEquipmentAndSwitchingKeepsTheGripWhenThereIsOne() {
+        val choices = equipmentChoices(widePulldown, { null }, pulldownLibrary, gripMembers)
+        assertEquals(listOf("Machine", "Cable"), choices.map { it.label }.sortedBy { EQUIPMENT_ORDER.indexOf(it) })
+        // No Machine row has a Wide grip, so switching equipment lands on the standard grip.
+        assertEquals(machinePulldown.id, choices.first { it.label == "Machine" }.exerciseId)
+        assertEquals(widePulldown.id, choices.first { it.label == "Cable" }.exerciseId)
+    }
+
+    @Test
+    fun aGripOnlyFamilyStillCountsAsHavingChoicesAndCollapsesInThePicker() {
+        val index = buildVariantIndex(pulldownLibrary + listOf(plank), { null }, gripMembers)
+        assertTrue(index.hasChoices(widePulldown))
+        assertEquals("Lat Pulldown", index.displayName(widePulldown))
+        assertEquals(listOf("Standard", "Wide", "Close"), index.gripChoicesFor(pulldown).map { it.label })
+        val reps = pickerRepresentatives(pulldownLibrary + listOf(plank), index, lastUsed = mapOf("family.pulldown" to widePulldown.id), chosen = emptyMap())
+        assertEquals(listOf(widePulldown, plank), reps)
+    }
 }

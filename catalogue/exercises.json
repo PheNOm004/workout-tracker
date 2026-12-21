@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogueVersion": 6,
+  "catalogueVersion": 7,
   "exercises": [
     {
       "key": "timego.seed.v1.barbell-bench-press",
@@ -836,46 +836,6 @@
       "easierVariationKey": null,
       "harderVariationKeys": [],
       "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.standing-mid-cable-fly",
-      "name": "Standing Mid Cable Fly",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CHEST",
-        "FRONT_DELTS"
-      ],
-      "muscleWeights": {
-        "FRONT_DELTS": 25
-      },
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "Standing Mid Cable Fly trains chest through a controlled range of motion.",
-      "setup": [
-        "Set up the listed equipment securely and choose a manageable resistance.",
-        "Use a stable stance and begin from a comfortable joint position."
-      ],
-      "steps": [
-        "Brace gently and move into the working range without forcing it.",
-        "Complete the main action smoothly while keeping the listed muscles engaged.",
-        "Return under control and reset before the next repetition."
-      ],
-      "cues": [
-        "Move smoothly; do not chase momentum.",
-        "Stop the set when position or control breaks down."
-      ],
-      "mistakes": [
-        "Using more load or speed than can be controlled.",
-        "Forcing a painful range instead of adjusting or stopping."
-      ],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
       "key": "timego.seed.v1.cable-fly-standing-high-to-low",
@@ -4546,14 +4506,27 @@
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
+      "purpose": "Machine Rear Delt Fly trains rear delts, upper back, traps through a controlled range of motion.",
+      "setup": [
+        "Set up the listed equipment securely and choose a manageable resistance.",
+        "Use a stable stance and begin from a comfortable joint position."
+      ],
+      "steps": [
+        "Brace gently and move into the working range without forcing it.",
+        "Complete the main action smoothly while keeping the listed muscles engaged.",
+        "Return under control and reset before the next repetition."
+      ],
+      "cues": [
+        "Move smoothly; do not chase momentum.",
+        "Stop the set when position or control breaks down."
+      ],
+      "mistakes": [
+        "Using more load or speed than can be controlled.",
+        "Forcing a painful range instead of adjusting or stopping."
+      ],
       "easierVariationKey": null,
       "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
+      "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
       "key": "timego.seed.v1.upright-row",
@@ -5050,48 +5023,6 @@
       "easierVariationKey": null,
       "harderVariationKeys": [],
       "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.reverse-pec-deck",
-      "name": "Reverse Pec Deck",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "REAR_DELTS",
-        "UPPER_BACK",
-        "TRAPS"
-      ],
-      "muscleWeights": {
-        "UPPER_BACK": 40,
-        "TRAPS": 35
-      },
-      "equipment": [
-        "machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "Reverse Pec Deck trains rear delts, upper back, traps through a controlled range of motion.",
-      "setup": [
-        "Set up the listed equipment securely and choose a manageable resistance.",
-        "Use a stable stance and begin from a comfortable joint position."
-      ],
-      "steps": [
-        "Brace gently and move into the working range without forcing it.",
-        "Complete the main action smoothly while keeping the listed muscles engaged.",
-        "Return under control and reset before the next repetition."
-      ],
-      "cues": [
-        "Move smoothly; do not chase momentum.",
-        "Stop the set when position or control breaks down."
-      ],
-      "mistakes": [
-        "Using more load or speed than can be controlled.",
-        "Forcing a painful range instead of adjusting or stopping."
-      ],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
       "key": "timego.seed.v1.incline-y-raise",
@@ -5773,43 +5704,6 @@
       "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
-      "key": "timego.seed.v1.overhead-tricep-extension",
-      "name": "Overhead Tricep Extension",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "TRICEPS"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "appropriate resistance"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "Overhead Tricep Extension trains triceps through a controlled range of motion.",
-      "setup": [
-        "Set up the listed equipment securely and choose a manageable resistance.",
-        "Use a stable stance and begin from a comfortable joint position."
-      ],
-      "steps": [
-        "Brace gently and move into the working range without forcing it.",
-        "Complete the main action smoothly while keeping the listed muscles engaged.",
-        "Return under control and reset before the next repetition."
-      ],
-      "cues": [
-        "Move smoothly; do not chase momentum.",
-        "Stop the set when position or control breaks down."
-      ],
-      "mistakes": [
-        "Using more load or speed than can be controlled.",
-        "Forcing a painful range instead of adjusting or stopping."
-      ],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "REVIEWED_COMPLETE"
-    },
-    {
       "key": "timego.seed.v1.skull-crusher",
       "name": "Skull Crusher",
       "aliases": [],
@@ -6111,18 +6005,31 @@
       ],
       "muscleWeights": {},
       "equipment": [
-        "cable machine"
+        "appropriate resistance"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
+      "purpose": "Cable Overhead Tricep Extension trains triceps through a controlled range of motion.",
+      "setup": [
+        "Set up the listed equipment securely and choose a manageable resistance.",
+        "Use a stable stance and begin from a comfortable joint position."
+      ],
+      "steps": [
+        "Brace gently and move into the working range without forcing it.",
+        "Complete the main action smoothly while keeping the listed muscles engaged.",
+        "Return under control and reset before the next repetition."
+      ],
+      "cues": [
+        "Move smoothly; do not chase momentum.",
+        "Stop the set when position or control breaks down."
+      ],
+      "mistakes": [
+        "Using more load or speed than can be controlled.",
+        "Forcing a painful range instead of adjusting or stopping."
+      ],
       "easierVariationKey": null,
       "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
+      "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
       "key": "timego.seed.v1.dumbbell-overhead-tricep-extension",
@@ -6564,33 +6471,6 @@
       },
       "equipment": [
         "dumbbells"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.cross-body-cable-curl",
-      "name": "Cross-Body Cable Curl",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "BICEPS",
-        "FOREARMS"
-      ],
-      "muscleWeights": {
-        "FOREARMS": 30
-      },
-      "equipment": [
-        "cable machine"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",
@@ -8173,30 +8053,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.standing-single-leg-calf-raise",
-      "name": "Standing Single-Leg Calf Raise",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CALVES"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "appropriate resistance"
-      ],
-      "difficulty": "ADVANCED",
-      "complexity": "HIGH",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": "timego.seed.v1.standing-calf-raise",
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.donkey-calf-raise",
       "name": "Donkey Calf Raise",
       "aliases": [],
@@ -9238,30 +9094,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.calf-press-on-leg-press",
-      "name": "Calf Press on Leg Press",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "CALVES"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.trap-bar-jump-squat",
       "name": "Trap Bar Jump Squat",
       "aliases": [],
@@ -9319,43 +9151,6 @@
       "easierVariationKey": "timego.seed.v1.bodyweight-squat",
       "harderVariationKeys": [],
       "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.standing-adductor-cable-raise",
-      "name": "Standing Adductor Cable Raise",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "ADDUCTORS"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "Standing Adductor Cable Raise trains adductors through a controlled range of motion.",
-      "setup": [
-        "Set up the listed equipment securely and choose a manageable resistance.",
-        "Use a stable stance and begin from a comfortable joint position."
-      ],
-      "steps": [
-        "Brace gently and move into the working range without forcing it.",
-        "Complete the main action smoothly while keeping the listed muscles engaged.",
-        "Return under control and reset before the next repetition."
-      ],
-      "cues": [
-        "Move smoothly; do not chase momentum.",
-        "Stop the set when position or control breaks down."
-      ],
-      "mistakes": [
-        "Using more load or speed than can be controlled.",
-        "Forcing a painful range instead of adjusting or stopping."
-      ],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "REVIEWED_COMPLETE"
     },
     {
       "key": "timego.seed.v1.lateral-step-up",
@@ -9451,30 +9246,6 @@
     {
       "key": "timego.seed.v1.standing-glute-kickback-machine",
       "name": "Standing Glute Kickback Machine",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "GLUTES"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.seated-hip-abduction-machine",
-      "name": "Seated Hip Abduction Machine",
       "aliases": [],
       "category": "STRENGTH",
       "loggingType": "WEIGHT_REPS",
@@ -20068,33 +19839,6 @@
       "reviewStatus": "METADATA_ONLY"
     },
     {
-      "key": "timego.seed.v1.bayesian-cable-curl-with-cuffs",
-      "name": "Bayesian Cable Curl with Cuffs",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "BICEPS",
-        "FOREARMS"
-      ],
-      "muscleWeights": {
-        "FOREARMS": 30
-      },
-      "equipment": [
-        "cable machine"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
       "key": "timego.seed.v1.incline-dumbbell-curl-45-degree",
       "name": "Incline Dumbbell Curl (45-Degree)",
       "aliases": [],
@@ -21726,30 +21470,6 @@
       "equipment": [
         "machine",
         "bench"
-      ],
-      "difficulty": "INTERMEDIATE",
-      "complexity": "MEDIUM",
-      "purpose": "",
-      "setup": [],
-      "steps": [],
-      "cues": [],
-      "mistakes": [],
-      "easierVariationKey": null,
-      "harderVariationKeys": [],
-      "reviewStatus": "METADATA_ONLY"
-    },
-    {
-      "key": "timego.seed.v1.machine-glute-drive",
-      "name": "Machine Glute Drive",
-      "aliases": [],
-      "category": "STRENGTH",
-      "loggingType": "WEIGHT_REPS",
-      "muscleGroups": [
-        "GLUTES"
-      ],
-      "muscleWeights": {},
-      "equipment": [
-        "machine"
       ],
       "difficulty": "INTERMEDIATE",
       "complexity": "MEDIUM",

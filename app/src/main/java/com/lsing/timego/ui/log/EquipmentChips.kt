@@ -20,11 +20,13 @@ internal val LocalDisplayNames = compositionLocalOf<Map<String, String>> { empty
 /** The equipment this exercise was done on: pick it before logging so history, targets and progress stay like with like. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EquipmentChips(choices: List<EquipmentChoice>, selected: String?, onSelect: (String) -> Unit) {
+internal fun EquipmentChips(choices: List<EquipmentChoice>, selected: String?, onSelect: (String) -> Unit, caption: String? = null) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
+        caption?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         choices.forEach { choice ->
             FilterChip(
                 selected = choice.label == selected,

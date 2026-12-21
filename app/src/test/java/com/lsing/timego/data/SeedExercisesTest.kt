@@ -79,7 +79,7 @@ class SeedExercisesTest {
     fun `adductor exercises do not inflate glute volume`() {
         val adductorNames = setOf(
             "Hip Adductor Machine", "Adductor Squeeze (Ball)", "Copenhagen Adductor Raise",
-            "Cable Hip Adduction", "Standing Adductor Cable Raise", "Copenhagen Plank",
+            "Cable Hip Adduction", "Copenhagen Plank",
             "Copenhagen Plank Raise",
         )
         val adductorExercises = SEED_EXERCISES.filter { it.name in adductorNames }
