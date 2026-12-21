@@ -125,8 +125,9 @@ object RestTimerPrefs {
 object RestAlert {
     private const val LEGACY_CHANNEL_ID = "rest_timer"
     private const val LEGACY_ALERT_CHANNEL_ID = "rest_timer_alert"
+    private const val LEGACY_ALERT_V2_CHANNEL_ID = "rest_timer_alert_v2"
     private const val LEGACY_ONGOING_CHANNEL_ID = "rest_timer_ongoing"
-    private const val ALERT_CHANNEL_ID = "rest_timer_alert_v2"
+    private const val ALERT_CHANNEL_ID = "rest_timer_alert_v3"
     private const val ONGOING_CHANNEL_ID = "rest_timer_ongoing_v2"
     private const val NOTIFICATION_ID_FINISHED = 4201
     private const val NOTIFICATION_ID_ONGOING = 4202
@@ -322,11 +323,12 @@ object RestAlert {
     private fun ensureChannels(manager: NotificationManager) {
         manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
         manager.deleteNotificationChannel(LEGACY_ALERT_CHANNEL_ID)
+        manager.deleteNotificationChannel(LEGACY_ALERT_V2_CHANNEL_ID)
         manager.deleteNotificationChannel(LEGACY_ONGOING_CHANNEL_ID)
         if (manager.getNotificationChannel(ALERT_CHANNEL_ID) == null) {
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             val audioAttrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             val alertChannel = NotificationChannel(
@@ -386,7 +388,7 @@ object RestAlert {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val vm = context.getSystemService(VibratorManager::class.java) ?: return
             val attrs = VibrationAttributes.Builder()
-                .setUsage(VibrationAttributes.USAGE_ALARM)
+                .setUsage(VibrationAttributes.USAGE_NOTIFICATION)
                 .build()
             vm.defaultVibrator.vibrate(effect, attrs)
         } else {
@@ -400,7 +402,7 @@ object RestAlert {
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
             val ringtone = RingtoneManager.getRingtone(context, soundUri) ?: return
             ringtone.audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             ringtone.play()
