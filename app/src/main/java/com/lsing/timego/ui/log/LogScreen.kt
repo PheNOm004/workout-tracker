@@ -101,6 +101,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import com.lsing.timego.ui.common.TimeGoBottomSheet
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -1153,9 +1154,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     onEndSession: () -> Unit,
     onBackToLanding: () -> Unit,
 ) {
-    val exercises by viewModel.displayedExercises.collectAsStateWithLifecycle()
     val libraryExercises by viewModel.exerciseLibrary.collectAsStateWithLifecycle()
-    val quickAddState by viewModel.quickAddState.collectAsStateWithLifecycle()
     val favoriteExerciseIds by viewModel.favoriteExerciseIds.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val holdSuggestions by viewModel.holdSuggestions.collectAsStateWithLifecycle()
@@ -1166,27 +1165,31 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     val activeSessionSetsByExercise by viewModel.activeSessionSetsByExercise.collectAsStateWithLifecycle()
     val routinePrescriptions by viewModel.activePrescriptions.collectAsStateWithLifecycle()
     val planProfile by viewModel.trainingProfile.collectAsStateWithLifecycle()
-    val restTimer by viewModel.restTimer.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) {}
     var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
     // Ask once, the first time a rest timer starts, so the end-of-rest alert can reach a backgrounded app.
-    LaunchedEffect(restTimer != null) {
-        if (restTimer != null && !askedNotificationPermission &&
-            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
+    // Collecting restTimer with first {} avoids recomposing LoggingContent on timer starts/adjustments.
+    LaunchedEffect(askedNotificationPermission) {
+        if (askedNotificationPermission ||
+            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU ||
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
-            askedNotificationPermission = true
-            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            return@LaunchedEffect
         }
+        viewModel.restTimer.first { it != null }
+        askedNotificationPermission = true
+        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
     var showEndSessionConfirmation by remember { mutableStateOf(false) }
     val activeListState = rememberLazyListState(
         cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f),
     )
+    val quickAddScrollState = rememberScrollState()
+    val neglectedScrollState = rememberScrollState()
     val exercisesById = remember(libraryExercises) { libraryExercises.associateBy { it.id } }
     val selectedExercises = remember(selectedExerciseIds, swaps, activeSessionSetsByExercise, exercisesById) {
         com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys)
@@ -1202,8 +1205,6 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
             .mapNotNull { exercise -> com.lsing.timego.domain.prescribeStandalone(exercise, planProfile)?.let { exercise.name to it } }
     }
     val planLabels = remember(prescriptions) { prescriptions.mapValues { (_, rx) -> com.lsing.timego.domain.prescriptionLabel(rx) } }
-    val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
-    val allRoutines by viewModel.routines.collectAsStateWithLifecycle()
     val variantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
     val lastUsedVariants by viewModel.lastUsedVariants.collectAsStateWithLifecycle()
     val exerciseUsageCounts by viewModel.exerciseUsageCountsFlow.collectAsStateWithLifecycle()
@@ -1220,29 +1221,18 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
             if (used != null && used != id && swaps.none { it.first == id } && activeSessionSetsByExercise[id].isNullOrEmpty()) onRememberedEquipment(id, used)
         }
     }
-    val routineExercisesByRoutine by viewModel.routineExercisesById.collectAsStateWithLifecycle()
-    val selectedRoutineId by viewModel.selectedRoutineId.collectAsStateWithLifecycle()
-    val profile by viewModel.trainingProfile.collectAsStateWithLifecycle()
     var swapTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
     val swappableNames = remember(selectedExercises, libraryExercises) {
         selectedExercises.filter { com.lsing.timego.domain.alternativesFor(it, libraryExercises).isNotEmpty() }.map { it.name }.toSet()
     }
     swapTargetId?.let { id -> exercisesById[id] }?.let { target ->
-        val inSession = selectedExercises.map { it.id }.toSet()
-        val scope = com.lsing.timego.domain.programScope(allRoutines, routineExercisesByRoutine, allRoutines.firstOrNull { it.id == selectedRoutineId }, selectedExercises)
-        val options = com.lsing.timego.domain.smartAlternativesFor(target, libraryExercises, scope, emptySet(), profile).filter { it.id !in inSession }
-        val rows = options.map { alternative ->
-            AlternativeRow(
-                exercise = alternative,
-                difference = com.lsing.timego.domain.differenceNote(target, guidanceByKey[baseCatalogueKey(target)], alternative, guidanceByKey[alternative.catalogueKey]),
-                ownLast = lastWorkingSets[alternative.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
-            )
-        }
-        SwapExerciseSheet(
-            original = target,
-            mainMuscles = musclesLabel(guidanceByKey[baseCatalogueKey(target)], target, count = 3),
-            mainLast = lastWorkingSets[target.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
-            alternatives = rows,
+        SwapExerciseSheetHost(
+            target = target,
+            viewModel = viewModel,
+            libraryExercises = libraryExercises,
+            selectedExercises = selectedExercises,
+            lastWorkingSets = lastWorkingSets,
+            profile = planProfile,
             onPick = { alternative ->
                 swapTargetId = null
                 onSwapExercise(target.id, alternative.id)
@@ -1351,24 +1341,32 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
         }
     }
 
+    val latestSelectedExercises by androidx.compose.runtime.rememberUpdatedState(selectedExercises)
+    val onRequestSwap = remember {
+        { name: String -> swapTargetId = latestSelectedExercises.firstOrNull { it.name == name }?.id }
+    }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalAutoScrollExpandedCard provides false,
         LocalSwappableNames provides swappableNames,
         LocalPlanLabels provides planLabels,
-        LocalSwapExercise provides { name -> swapTargetId = selectedExercises.firstOrNull { it.name == name }?.id },
+        LocalSwapExercise provides onRequestSwap,
     ) {
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
-    val expandScrollRoom by androidx.compose.animation.core.animateDpAsState(
+    val expandScrollRoomState = androidx.compose.animation.core.animateDpAsState(
         targetValue = if (focusedExerciseId != null) 200.dp else 0.dp,
         animationSpec = TimeGoMotion.liftSpec,
         label = "expandScrollRoom",
     )
+    val baseBottomPadding = Spacing.ExtraLarge + LocalDockHeight.current + LocalRestClearance.current
+    val listContentPadding = remember(baseBottomPadding, expandScrollRoomState) {
+        DynamicBottomPaddingValues(baseBottomPadding, expandScrollRoomState)
+    }
     LazyColumn(
         state = activeListState,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = Spacing.Large),
-        contentPadding = PaddingValues(bottom = Spacing.ExtraLarge + LocalDockHeight.current + LocalRestClearance.current + expandScrollRoom),
+        contentPadding = listContentPadding,
     ) {
             item(key = "activeHeader") {
                 val readinessEnabled by viewModel.readinessEnabled.collectAsStateWithLifecycle()
@@ -1405,7 +1403,6 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
             }
             item(key = "activeSummary") {
                 // Live in-session summary of completed sets
-                val exercisesById = remember(libraryExercises) { libraryExercises.associateBy { it.id } }
                 ActiveWorkoutSection(
                     activeSetsByExercise = activeSessionSetsByExercise,
                     exercisesById = exercisesById,
@@ -1512,7 +1509,9 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                 }
             }
             item(key = "favorites") {
-                val favoriteExercises = libraryExercises.filter { it.id in favoriteExerciseIds }
+                val favoriteExercises = remember(libraryExercises, favoriteExerciseIds) {
+                    libraryExercises.filter { it.id in favoriteExerciseIds }
+                }
                 SectionHeader("Favorites", topPadding = Spacing.Small)
                 if (favoriteExercises.isNotEmpty()) {
                     FlowRow(
@@ -1538,8 +1537,10 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                 }
             }
             item(key = "quickAdd") {
-                QuickAddCardsSection(
-                    state = quickAddState,
+                QuickAddSectionItem(
+                    viewModel = viewModel,
+                    quickAddScrollState = quickAddScrollState,
+                    neglectedScrollState = neglectedScrollState,
                     onAddExercise = onSelectExercise,
                 )
             }
@@ -1558,6 +1559,70 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
         }
     }
     }
+}
+
+private class DynamicBottomPaddingValues(
+    private val baseBottom: androidx.compose.ui.unit.Dp,
+    private val extraBottomState: androidx.compose.runtime.State<androidx.compose.ui.unit.Dp>,
+) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
+    override fun calculateTopPadding() = 0.dp
+    override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
+    override fun calculateBottomPadding() = baseBottom + extraBottomState.value
+}
+
+@Composable
+private fun QuickAddSectionItem(
+    viewModel: LogViewModel,
+    quickAddScrollState: androidx.compose.foundation.ScrollState,
+    neglectedScrollState: androidx.compose.foundation.ScrollState,
+    onAddExercise: (Long) -> Unit,
+) {
+    val quickAddState by viewModel.quickAddState.collectAsStateWithLifecycle()
+    QuickAddCardsSection(
+        state = quickAddState,
+        onAddExercise = onAddExercise,
+        quickAddScrollState = quickAddScrollState,
+        neglectedScrollState = neglectedScrollState,
+    )
+}
+
+@Composable
+private fun SwapExerciseSheetHost(
+    target: com.lsing.timego.data.Exercise,
+    viewModel: LogViewModel,
+    libraryExercises: List<com.lsing.timego.data.Exercise>,
+    selectedExercises: List<com.lsing.timego.data.Exercise>,
+    lastWorkingSets: Map<Long, SetLog>,
+    profile: com.lsing.timego.profile.TrainingProfile,
+    onPick: (com.lsing.timego.data.Exercise) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
+    val allRoutines by viewModel.routines.collectAsStateWithLifecycle()
+    val routineExercisesByRoutine by viewModel.routineExercisesById.collectAsStateWithLifecycle()
+    val selectedRoutineId by viewModel.selectedRoutineId.collectAsStateWithLifecycle()
+    val rows = remember(target, libraryExercises, selectedExercises, allRoutines, routineExercisesByRoutine, selectedRoutineId, profile, guidanceByKey, lastWorkingSets) {
+        val inSession = selectedExercises.mapTo(mutableSetOf()) { it.id }
+        val scope = com.lsing.timego.domain.programScope(allRoutines, routineExercisesByRoutine, allRoutines.firstOrNull { it.id == selectedRoutineId }, selectedExercises)
+        com.lsing.timego.domain.smartAlternativesFor(target, libraryExercises, scope, emptySet(), profile)
+            .filter { it.id !in inSession }
+            .map { alternative ->
+                AlternativeRow(
+                    exercise = alternative,
+                    difference = com.lsing.timego.domain.differenceNote(target, guidanceByKey[baseCatalogueKey(target)], alternative, guidanceByKey[alternative.catalogueKey]),
+                    ownLast = lastWorkingSets[alternative.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
+                )
+            }
+    }
+    SwapExerciseSheet(
+        original = target,
+        mainMuscles = musclesLabel(guidanceByKey[baseCatalogueKey(target)], target, count = 3),
+        mainLast = lastWorkingSets[target.id]?.let { com.lsing.timego.domain.ReferenceSet(it, from = null) },
+        alternatives = rows,
+        onPick = onPick,
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable
