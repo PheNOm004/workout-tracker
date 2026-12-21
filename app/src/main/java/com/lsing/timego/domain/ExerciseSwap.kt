@@ -43,3 +43,10 @@ fun referenceSetFor(
         .mapNotNull { alternative -> lastWorkingSets[alternative.id]?.let { ReferenceSet(it, from = alternative) } }
         .maxByOrNull { it.set.loggedAtEpochMillis }
 }
+
+/** A lift counts as stalled when the overload suggester already calls it flat (several sessions without progress) or
+ *  regressing (the last two sessions both missed target). Reuses that classifier rather than a second definition. */
+fun isStalled(suggestion: OverloadSuggestion?): Boolean =
+    suggestion?.plateauStatus == PlateauStatus.PLATEAUING || suggestion?.plateauStatus == PlateauStatus.REGRESSING
+
+const val STALL_NUDGE_TEXT = "Stalled for a few sessions. A swap might help."

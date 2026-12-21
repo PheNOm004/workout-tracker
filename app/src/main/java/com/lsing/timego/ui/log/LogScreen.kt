@@ -69,6 +69,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -350,6 +351,8 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     var draftSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var activeLogPageName by rememberSaveable { mutableStateOf(ActiveLogPage.SESSION.name) }
     var selectedExerciseIds by rememberSaveable { mutableStateOf(listOf<Long>()) }
+    // This workout's swaps as "fromId:toId", in the order made. Session-only: the saved routine is never changed here.
+    var sessionSwapPairs by rememberSaveable { mutableStateOf(listOf<String>()) }
     var detailExercise by remember { mutableStateOf<com.lsing.timego.data.Exercise?>(null) }
     // Set just before starting a routine session (see onStartOrContinue below) and consumed by the
     // LaunchedEffect once the new session actually exists -- setting selectedExerciseIds directly in
@@ -375,6 +378,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
             peekingLanding = false
             activeLogPageName = ActiveLogPage.SESSION.name
             selectedExerciseIds = pendingRoutineExerciseIds ?: emptyList()
+            sessionSwapPairs = emptyList()
             pendingRoutineExerciseIds = null
         }
     }
@@ -513,6 +517,13 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                                 onSelectExercise = { exerciseId ->
                                     if (exerciseId !in selectedExerciseIds) selectedExerciseIds = selectedExerciseIds + exerciseId
                                     expandedExerciseIds = listOf(exerciseId)
+                                },
+                                swaps = sessionSwapPairs.mapNotNull { pair ->
+                                    pair.split(":").takeIf { it.size == 2 }?.let { (a, b) -> a.toLongOrNull()?.let { x -> b.toLongOrNull()?.let { y -> x to y } } }
+                                },
+                                onSwapExercise = { fromId, toId ->
+                                    sessionSwapPairs = sessionSwapPairs + "$fromId:$toId"
+                                    expandedExerciseIds = listOf(toId)
                                 },
                                 onEndSession = viewModel::endActiveSession,
                                 onBackToLanding = { peekingLanding = true },
@@ -1112,6 +1123,8 @@ private fun LoggingContent(
     selectedExerciseIds: List<Long>,
     onOpenExercisePicker: () -> Unit,
     onSelectExercise: (Long) -> Unit,
+    swaps: List<Pair<Long, Long>>,
+    onSwapExercise: (fromId: Long, toId: Long) -> Unit,
     onEndSession: () -> Unit,
     onBackToLanding: () -> Unit,
 ) {
@@ -1147,8 +1160,33 @@ private fun LoggingContent(
     var showEndSessionConfirmation by remember { mutableStateOf(false) }
     val activeListState = rememberLazyListState()
     val exercisesById = remember(libraryExercises) { libraryExercises.associateBy { it.id } }
-    val selectedExercises = remember(selectedExerciseIds, activeSessionSetsByExercise, exercisesById) {
-        (selectedExerciseIds + activeSessionSetsByExercise.keys).distinct().mapNotNull { exercisesById[it] }
+    val selectedExercises = remember(selectedExerciseIds, swaps, activeSessionSetsByExercise, exercisesById) {
+        (com.lsing.timego.domain.applySessionSwaps(selectedExerciseIds, swaps, activeSessionSetsByExercise.keys) + activeSessionSetsByExercise.keys)
+            .distinct().mapNotNull { exercisesById[it] }
+    }
+    val guidanceByKey by viewModel.guidanceByKey.collectAsStateWithLifecycle()
+    var swapTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val swappableNames = remember(selectedExercises, libraryExercises) {
+        selectedExercises.filter { com.lsing.timego.domain.alternativesFor(it, libraryExercises).isNotEmpty() }.map { it.name }.toSet()
+    }
+    swapTargetId?.let { id -> exercisesById[id] }?.let { target ->
+        val inSession = selectedExercises.map { it.id }.toSet()
+        val rows = com.lsing.timego.domain.alternativesFor(target, libraryExercises).filter { it.id !in inSession }.map { alternative ->
+            AlternativeRow(
+                exercise = alternative,
+                subtitle = exerciseSubtitle(guidanceByKey[alternative.catalogueKey], alternative),
+                reference = com.lsing.timego.domain.referenceSetFor(alternative, libraryExercises, lastWorkingSets, swappedFromId = target.id),
+            )
+        }
+        SwapExerciseSheet(
+            original = target,
+            alternatives = rows,
+            onPick = { alternative ->
+                swapTargetId = null
+                onSwapExercise(target.id, alternative.id)
+            },
+            onDismiss = { swapTargetId = null },
+        )
     }
     val focusedExerciseId = expandedExerciseIds.singleOrNull()
     val density = LocalDensity.current
@@ -1211,7 +1249,11 @@ private fun LoggingContent(
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalAutoScrollExpandedCard provides false) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalAutoScrollExpandedCard provides false,
+        LocalSwappableNames provides swappableNames,
+        LocalSwapExercise provides { name -> swapTargetId = selectedExercises.firstOrNull { it.name == name }?.id },
+    ) {
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
     LazyColumn(
         state = activeListState,
@@ -1271,6 +1313,7 @@ private fun LoggingContent(
                 }
             }
             items(selectedExercises, key = { "exercise-${it.id}" }) { exercise ->
+                Column {
                 run {
                     val currentExerciseSets = activeSessionSetsByExercise[exercise.id].orEmpty()
                     when (exercise.loggingType) {
@@ -1335,6 +1378,17 @@ private fun LoggingContent(
                             },
                         )
                     }
+                }
+                if (exercise.name in swappableNames && com.lsing.timego.domain.isStalled(suggestions[exercise.id])) {
+                    Text(
+                        com.lsing.timego.domain.STALL_NUDGE_TEXT,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clickable { swapTargetId = exercise.id }
+                            .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
+                    )
+                }
                 }
             }
             item(key = "favorites") {
@@ -1724,7 +1778,22 @@ private fun ExerciseRowHeader(
             else -> Triple(null, null, Color.Unspecified)
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(exerciseName, style = MaterialTheme.typography.titleSmall)
+            val swapExercise = LocalSwapExercise.current
+            if (swapExercise != null && !LocalKeepCardHeaderVisible.current && exerciseName in LocalSwappableNames.current) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(exerciseName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                    IconButton(onClick = { swapExercise(exerciseName) }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Outlined.SwapHoriz,
+                            contentDescription = "Swap exercise",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            } else {
+                Text(exerciseName, style = MaterialTheme.typography.titleSmall)
+            }
             // Picker rows only (LocalKeepCardHeaderVisible is provided there): look-alike names need telling apart before a tap.
             if (LocalKeepCardHeaderVisible.current) LocalExerciseSubtitles.current[exerciseName]?.let { subtitle ->
                 Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
