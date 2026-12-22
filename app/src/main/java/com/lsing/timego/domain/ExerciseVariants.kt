@@ -193,8 +193,26 @@ class VariantIndex(
     /** True when there is an equipment or a grip choice to show for this exercise. */
     fun hasChoices(exercise: Exercise): Boolean = choicesFor(exercise).isNotEmpty() || gripChoicesFor(exercise).isNotEmpty()
 
-    /** "Bench Press" for "Dumbbell Bench Press": the one name shown when equipment can be chosen; the row's own name otherwise. */
-    fun displayName(exercise: Exercise): String = infoById[exercise.id]?.takeIf { hasChoices(exercise) }?.familyName ?: exercise.name
+    /** Shared user-facing headline: distinct catalogue exercises keep their real name ("Hammer Curl",
+     *  "Cable Lateral Raise"); runtime-created equipment rows (`#` suffix, no distinct catalogue name)
+     *  show their base family name and rely on [qualifierOf] for the equipment label. */
+    fun displayName(exercise: Exercise): String {
+        val info = infoById[exercise.id]
+        if (info != null && exercise.catalogueKey?.contains(VARIANT_SEPARATOR) == true) {
+            return info.familyName
+        }
+        return exercise.name
+    }
+
+    /** Short equipment/grip qualifier for a multi-variant exercise (e.g. "Cable", "Dumbbell · Neutral grip"),
+     *  or null when the exercise has no variant choices. */
+    fun qualifierOf(exercise: Exercise): String? {
+        if (!hasChoices(exercise)) return null
+        val info = infoById[exercise.id] ?: return null
+        val equipPart = if (choicesFor(exercise).isNotEmpty()) info.equipment else null
+        val gripPart = if (gripChoicesFor(exercise).isNotEmpty()) "${info.grip ?: "Standard"} grip" else null
+        return listOfNotNull(equipPart, gripPart).joinToString(" \u00b7 ").ifEmpty { null }
+    }
 
     fun primaryKeyOf(familyKey: String): String? = primaryKeyByFamily[familyKey]
 }
@@ -214,6 +232,99 @@ fun buildVariantIndex(
         row.id to gripChoices(row, equipmentOf, rowsByFamily.getValue(info.familyKey), members)
     }
     return VariantIndex(infoById, choices, infoById.values.associate { it.familyKey to it.primaryKey }, grips)
+}
+
+/** Secondary line on a collapsed exercise card combining its equipment/grip [qualifier] and
+ *  today's set progress (e.g. "Cable · 1 of 3 sets", "Dumbbell · 1 set", "Cable").
+ *  Ensures two cards from the same variant family never look identical when collapsed. */
+fun collapsedCardMeta(qualifier: String?, loggedSets: Int, targetSets: Int?): String? {
+    val setText = when {
+        targetSets != null && targetSets > 0 -> "$loggedSets of $targetSets ${if (targetSets == 1) "set" else "sets"}"
+        loggedSets > 0 -> "$loggedSets ${if (loggedSets == 1) "set" else "sets"}"
+        else -> null
+    }
+    return listOfNotNull(qualifier?.takeIf { it.isNotBlank() }, setText)
+        .joinToString(" \u00b7 ")
+        .ifEmpty { null }
+}
+
+/** Pure re-attribution of sets logged in [sessionId] from [fromExerciseId] to [toExerciseId],
+ *  preserving set order, ids, timestamps, notes, RPE, and all other fields. */
+fun reattributeSessionSets(
+    sets: List<SetLog>,
+    sessionId: Long,
+    fromExerciseId: Long,
+    toExerciseId: Long,
+): List<SetLog> {
+    if (fromExerciseId == toExerciseId) return sets
+    return sets.map { set ->
+        if (set.sessionId == sessionId && set.exerciseId == fromExerciseId) {
+            set.copy(exerciseId = toExerciseId)
+        } else {
+            set
+        }
+    }
+}
+
+fun moveSetsPromptTitle(loggedSetCount: Int, targetLabel: String): String =
+    "Move $loggedSetCount logged ${if (loggedSetCount == 1) "set" else "sets"} to $targetLabel?"
+
+/** Updates session selection and swap history when moving sets from [fromId] to [toId] so only a
+ *  single card remains, even across round-trip moves (A -> B -> A). */
+fun applyMoveExercise(
+    selectedIds: List<Long>,
+    swaps: List<Pair<Long, Long>>,
+    fromId: Long,
+    toId: Long,
+): Pair<List<Long>, List<Pair<Long, Long>>> {
+    if (fromId == toId) return selectedIds to swaps
+    val nextSelected = selectedIds.map { if (it == fromId) toId else it }.distinct()
+    val cleanedSwaps = swaps
+        .map { (a, b) -> a to if (b == fromId) toId else b }
+        .filterNot { (a, b) -> a == b || a == toId }
+    return nextSelected to (cleanedSwaps + (fromId to toId))
+}
+
+data class SameFamilyConflict(
+    val existingExercise: Exercise,
+    val familyName: String,
+    val existingVariantLabel: String,
+    val existingSetCount: Int,
+)
+
+/** Returns a conflict if [target] belongs to a variant family that already has a different variant
+ *  in [sessionExercises] (excluding [ignoreExerciseId]), or null when safe to add without creating
+ *  a duplicate family card. */
+fun findSameFamilyConflict(
+    target: Exercise,
+    sessionExercises: List<Exercise>,
+    variantIndex: VariantIndex,
+    sessionSetCountByExercise: Map<Long, Int>,
+    ignoreExerciseId: Long? = null,
+): SameFamilyConflict? {
+    val targetInfo = variantIndex.infoOf(target) ?: return null
+    if (!variantIndex.hasChoices(target)) return null
+    val existing = sessionExercises.firstOrNull { other ->
+        other.id != target.id &&
+            other.id != ignoreExerciseId &&
+            variantIndex.infoOf(other)?.familyKey == targetInfo.familyKey
+    } ?: return null
+    val variantLabel = variantIndex.qualifierOf(existing) ?: existing.name
+    return SameFamilyConflict(
+        existingExercise = existing,
+        familyName = targetInfo.familyName,
+        existingVariantLabel = variantLabel,
+        existingSetCount = sessionSetCountByExercise[existing.id] ?: 0,
+    )
+}
+
+fun duplicateFamilyPromptMessage(conflict: SameFamilyConflict): String {
+    val setPart = when (conflict.existingSetCount) {
+        0 -> "no sets yet"
+        1 -> "1 set"
+        else -> "${conflict.existingSetCount} sets"
+    }
+    return "${conflict.familyName} is already in this session on ${conflict.existingVariantLabel} ($setPart). Move or add separately?"
 }
 
 /** The library as the collapsed exercise picker lists it: one row per equipment family. The row shown is the one picked on screen,

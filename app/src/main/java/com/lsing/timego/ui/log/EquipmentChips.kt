@@ -43,8 +43,11 @@ import com.lsing.timego.ui.theme.Spacing
 import com.lsing.timego.ui.theme.TimeGoMotion
 import kotlin.math.ln
 
-/** Row name to the one name shown for its equipment family ("Dumbbell Bench Press" shows as "Bench Press"). */
+/** Exercise row name to its shared user-facing headline from [com.lsing.timego.domain.VariantIndex.displayName]. */
 internal val LocalDisplayNames = compositionLocalOf<Map<String, String>> { emptyMap() }
+
+/** Exercise row name to its short equipment/grip qualifier from [com.lsing.timego.domain.VariantIndex.qualifierOf]. */
+internal val LocalVariantQualifiers = compositionLocalOf<Map<String, String>> { emptyMap() }
 
 /** Which inline variant picker tray is currently open inside an expanded exercise card. */
 internal enum class VariantPicker { NONE, EQUIPMENT, GRIP }

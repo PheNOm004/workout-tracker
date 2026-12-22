@@ -110,15 +110,19 @@ class ExerciseVariantsTest {
     }
 
     @Test
-    fun theIndexGivesEachExerciseItsChoicesAndAUnifiedDisplayName() {
+    fun theIndexGivesEachExerciseItsChoicesAndSharedDisplayName() {
         val machine = ex("Neutral-Grip Shoulder Press (Machine)", "k.neutral-press#machine", "FRONT_DELTS")
         val library = listOf(barbellBench, dumbbellBench, neutralPress, machine, plank)
         val index = buildVariantIndex(library, equipmentOf, members)
-        assertEquals("Bench Press", index.displayName(dumbbellBench))
+        assertEquals("Dumbbell Bench Press", index.displayName(dumbbellBench))
+        assertEquals("Barbell Bench Press", index.displayName(barbellBench))
         assertEquals("Neutral-Grip Shoulder Press", index.displayName(machine))
         assertEquals("Machine", index.equipmentOf(machine))
+        assertEquals("Dumbbell", index.qualifierOf(dumbbellBench))
+        assertEquals("Machine", index.qualifierOf(machine))
         assertEquals(index.choicesFor(neutralPress), index.choicesFor(machine))
         assertEquals("Plank", index.displayName(plank))
+        assertNull(index.qualifierOf(plank))
         assertEquals(emptyList<EquipmentChoice>(), index.choicesFor(plank))
     }
 
@@ -192,9 +196,166 @@ class ExerciseVariantsTest {
     fun aGripOnlyFamilyStillCountsAsHavingChoicesAndCollapsesInThePicker() {
         val index = buildVariantIndex(pulldownLibrary + listOf(plank), { null }, gripMembers)
         assertTrue(index.hasChoices(widePulldown))
-        assertEquals("Lat Pulldown", index.displayName(widePulldown))
+        assertEquals("Wide-Grip Lat Pulldown", index.displayName(widePulldown))
+        assertEquals("Lat Pulldown", index.displayName(pulldown))
+        assertEquals("Cable \u00b7 Wide grip", index.qualifierOf(widePulldown))
+        assertEquals("Cable \u00b7 Standard grip", index.qualifierOf(pulldown))
         assertEquals(listOf("Standard", "Wide", "Close"), index.gripChoicesFor(pulldown).map { it.label })
         val reps = pickerRepresentatives(pulldownLibrary + listOf(plank), index, lastUsed = mapOf("family.pulldown" to widePulldown.id), chosen = emptyMap())
         assertEquals(listOf(widePulldown, plank), reps)
+    }
+
+    @Test
+    fun headlineResolutionCoversCurlGripAndLateralRaiseEquipmentFamilies() {
+        val dbCurl = ex("Dumbbell Bicep Curl", "k.db-curl", "BICEPS")
+        val hammerCurl = ex("Hammer Curl", "k.hammer-curl", "BICEPS")
+        val ropeHammer = ex("Rope Hammer Curl", "k.rope-hammer", "BICEPS")
+        val dbLat = ex("Lateral Raise", "k.lat-raise", "SIDE_DELTS")
+        val cableLat = ex("Cable Lateral Raise", "k.cable-lat", "SIDE_DELTS")
+        val bandLat = ex("Lateral Raise (Band)", "k.lat-raise#band", "SIDE_DELTS")
+        val custom = ex("My Custom Curl", null, "BICEPS")
+        val familyMembers = mapOf(
+            "k.db-curl" to VariantMember("family.biceps-curl", "Biceps Curl", "Dumbbell", "k.db-curl", grip = "Palms up"),
+            "k.hammer-curl" to VariantMember("family.biceps-curl", "Biceps Curl", "Dumbbell", "k.db-curl", grip = "Neutral"),
+            "k.rope-hammer" to VariantMember("family.biceps-curl", "Biceps Curl", "Cable", "k.db-curl", grip = "Rope"),
+            "k.lat-raise" to VariantMember("family.lateral-raise", "Lateral Raise", "Dumbbell", "k.lat-raise"),
+            "k.cable-lat" to VariantMember("family.lateral-raise", "Lateral Raise", "Cable", "k.lat-raise"),
+        )
+        val index = buildVariantIndex(
+            listOf(dbCurl, hammerCurl, ropeHammer, dbLat, cableLat, bandLat, custom),
+            equipmentOf = { null },
+            members = familyMembers,
+        )
+        assertEquals("Hammer Curl", index.displayName(hammerCurl))
+        assertEquals("Dumbbell \u00b7 Neutral grip", index.qualifierOf(hammerCurl))
+        assertEquals("Dumbbell Bicep Curl", index.displayName(dbCurl))
+        assertEquals("Dumbbell \u00b7 Palms up grip", index.qualifierOf(dbCurl))
+        assertEquals("Rope Hammer Curl", index.displayName(ropeHammer))
+        assertEquals("Cable", index.qualifierOf(ropeHammer))
+        assertEquals("Lateral Raise", index.displayName(dbLat))
+        assertEquals("Dumbbell", index.qualifierOf(dbLat))
+        assertEquals("Cable Lateral Raise", index.displayName(cableLat))
+        assertEquals("Cable", index.qualifierOf(cableLat))
+        assertEquals("Lateral Raise", index.displayName(bandLat))
+        assertEquals("Band", index.qualifierOf(bandLat))
+        assertEquals("My Custom Curl", index.displayName(custom))
+        assertNull(index.qualifierOf(custom))
+    }
+
+    @Test
+    fun gripOnlyClosedFamilyShowsOnlyGripQualifier() {
+        val barPushdown = ex("Tricep Pushdown", "k.pushdown", "TRICEPS")
+        val ropePushdown = ex("Rope Pushdown", "k.rope-pushdown", "TRICEPS")
+        val closedGripMembers = mapOf(
+            "k.pushdown" to VariantMember("family.pushdown", "Tricep Pushdown", "Cable", "k.pushdown", grip = "Bar", closed = true),
+            "k.rope-pushdown" to VariantMember("family.pushdown", "Tricep Pushdown", "Cable", "k.pushdown", grip = "Rope", closed = true),
+        )
+        val index = buildVariantIndex(listOf(barPushdown, ropePushdown), equipmentOf = { null }, members = closedGripMembers)
+        assertEquals("Rope Pushdown", index.displayName(ropePushdown))
+        assertEquals("Rope grip", index.qualifierOf(ropePushdown))
+        assertEquals("Tricep Pushdown", index.displayName(barPushdown))
+        assertEquals("Bar grip", index.qualifierOf(barPushdown))
+    }
+
+    @Test
+    fun collapsedCardMetaDistinguishesSameFamilyVariantsAndShowsSetProgress() {
+        val dbLat = ex("Lateral Raise", "k.lat-raise", "SIDE_DELTS")
+        val cableLat = ex("Cable Lateral Raise", "k.cable-lat", "SIDE_DELTS")
+        val bandLat = ex("Lateral Raise (Band)", "k.lat-raise#band", "SIDE_DELTS")
+        val familyMembers = mapOf(
+            "k.lat-raise" to VariantMember("family.lateral-raise", "Lateral Raise", "Dumbbell", "k.lat-raise"),
+            "k.cable-lat" to VariantMember("family.lateral-raise", "Lateral Raise", "Cable", "k.lat-raise"),
+        )
+        val index = buildVariantIndex(listOf(dbLat, cableLat, bandLat), equipmentOf = { null }, members = familyMembers)
+
+        val dbMeta = collapsedCardMeta(index.qualifierOf(dbLat), loggedSets = 1, targetSets = 3)
+        val cableMeta = collapsedCardMeta(index.qualifierOf(cableLat), loggedSets = 1, targetSets = 3)
+        val bandMeta = collapsedCardMeta(index.qualifierOf(bandLat), loggedSets = 1, targetSets = 3)
+
+        assertEquals("Dumbbell \u00b7 1 of 3 sets", dbMeta)
+        assertEquals("Cable \u00b7 1 of 3 sets", cableMeta)
+        assertEquals("Band \u00b7 1 of 3 sets", bandMeta)
+        assertEquals(3, setOf(dbMeta, cableMeta, bandMeta).size)
+
+        assertEquals("Cable \u00b7 2 sets", collapsedCardMeta("Cable", loggedSets = 2, targetSets = null))
+        assertEquals("Cable \u00b7 1 set", collapsedCardMeta("Cable", loggedSets = 1, targetSets = null))
+        assertEquals("Cable", collapsedCardMeta("Cable", loggedSets = 0, targetSets = null))
+        assertEquals("1 of 3 sets", collapsedCardMeta(null, loggedSets = 1, targetSets = 3))
+        assertNull(collapsedCardMeta(null, loggedSets = 0, targetSets = null))
+    }
+
+    @Test
+    fun reattributeSessionSetsMovesOnlyMatchingSessionAndPreservesAllFields() {
+        val set1 = SetLog(id = 10, sessionId = 43, exerciseId = 111, weightKg = 10.0, reps = 15, targetReps = 10, loggedAtEpochMillis = 1000L, rpe = 8, note = "strict form")
+        val set2 = SetLog(id = 11, sessionId = 43, exerciseId = 111, weightKg = 10.0, reps = 12, targetReps = 10, loggedAtEpochMillis = 2000L, isWarmup = true)
+        val otherSession = SetLog(id = 12, sessionId = 42, exerciseId = 111, weightKg = 8.0, reps = 12, targetReps = 10, loggedAtEpochMillis = 500L)
+        val otherExercise = SetLog(id = 13, sessionId = 43, exerciseId = 159, weightKg = 15.0, reps = 10, targetReps = 15, loggedAtEpochMillis = 1500L)
+
+        val moved = reattributeSessionSets(listOf(set1, set2, otherSession, otherExercise), sessionId = 43, fromExerciseId = 111, toExerciseId = 116)
+
+        assertEquals(set1.copy(exerciseId = 116), moved[0])
+        assertEquals(set2.copy(exerciseId = 116), moved[1])
+        assertEquals(otherSession, moved[2])
+        assertEquals(otherExercise, moved[3])
+        assertEquals(listOf(10L, 11L, 12L, 13L), moved.map { it.id })
+        assertEquals(1000L, moved[0].loggedAtEpochMillis)
+        assertEquals("strict form", moved[0].note)
+        assertEquals(8, moved[0].rpe)
+        assertTrue(moved[1].isWarmup)
+    }
+
+    @Test
+    fun moveSetsPromptTitleHandlesSingularAndPlural() {
+        assertEquals("Move 1 logged set to Cable?", moveSetsPromptTitle(1, "Cable"))
+        assertEquals("Move 3 logged sets to Neutral?", moveSetsPromptTitle(3, "Neutral"))
+    }
+
+    @Test
+    fun applyMoveExerciseKeepsSingleCardEvenOnRoundTrip() {
+        val (sel1, swaps1) = applyMoveExercise(selectedIds = listOf(111L), swaps = emptyList(), fromId = 111L, toId = 116L)
+        assertEquals(listOf(116L), applySessionSwaps(sel1, swaps1, loggedIds = setOf(116L)))
+
+        val (sel2, swaps2) = applyMoveExercise(selectedIds = sel1, swaps = swaps1, fromId = 116L, toId = 111L)
+        assertEquals(listOf(111L), applySessionSwaps(sel2, swaps2, loggedIds = setOf(111L)))
+    }
+
+    @Test
+    fun findSameFamilyConflictDetectsExistingDifferentVariantAndFormatsWarning() {
+        val dbLat = ex("Lateral Raise", "k.lat-raise", "SIDE_DELTS")
+        val cableLat = ex("Cable Lateral Raise", "k.cable-lat", "SIDE_DELTS")
+        val familyMembers = mapOf(
+            "k.lat-raise" to VariantMember("family.lateral-raise", "Lateral Raise", "Dumbbell", "k.lat-raise"),
+            "k.cable-lat" to VariantMember("family.lateral-raise", "Lateral Raise", "Cable", "k.lat-raise"),
+        )
+        val index = buildVariantIndex(listOf(dbLat, cableLat, plank), equipmentOf = { null }, members = familyMembers)
+
+        val conflict = findSameFamilyConflict(
+            target = cableLat,
+            sessionExercises = listOf(dbLat, plank),
+            variantIndex = index,
+            sessionSetCountByExercise = mapOf(dbLat.id to 1),
+        )!!
+        assertEquals(dbLat, conflict.existingExercise)
+        assertEquals("Lateral Raise", conflict.familyName)
+        assertEquals("Dumbbell", conflict.existingVariantLabel)
+        assertEquals(1, conflict.existingSetCount)
+        assertEquals(
+            "Lateral Raise is already in this session on Dumbbell (1 set). Move or add separately?",
+            duplicateFamilyPromptMessage(conflict),
+        )
+
+        // Same variant already in session is not a duplicate conflict
+        assertNull(findSameFamilyConflict(dbLat, listOf(dbLat), index, mapOf(dbLat.id to 1)))
+        // Non-variant exercise has no conflict
+        assertNull(findSameFamilyConflict(plank, listOf(dbLat, plank), index, emptyMap()))
+        // Zero sets and plural sets wording
+        assertEquals(
+            "Lateral Raise is already in this session on Dumbbell (no sets yet). Move or add separately?",
+            duplicateFamilyPromptMessage(conflict.copy(existingSetCount = 0)),
+        )
+        assertEquals(
+            "Lateral Raise is already in this session on Dumbbell (2 sets). Move or add separately?",
+            duplicateFamilyPromptMessage(conflict.copy(existingSetCount = 2)),
+        )
     }
 }
