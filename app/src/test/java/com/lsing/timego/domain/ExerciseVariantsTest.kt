@@ -110,15 +110,19 @@ class ExerciseVariantsTest {
     }
 
     @Test
-    fun theIndexGivesEachExerciseItsChoicesAndAUnifiedDisplayName() {
+    fun theIndexGivesEachExerciseItsChoicesAndSharedDisplayName() {
         val machine = ex("Neutral-Grip Shoulder Press (Machine)", "k.neutral-press#machine", "FRONT_DELTS")
         val library = listOf(barbellBench, dumbbellBench, neutralPress, machine, plank)
         val index = buildVariantIndex(library, equipmentOf, members)
-        assertEquals("Bench Press", index.displayName(dumbbellBench))
+        assertEquals("Dumbbell Bench Press", index.displayName(dumbbellBench))
+        assertEquals("Barbell Bench Press", index.displayName(barbellBench))
         assertEquals("Neutral-Grip Shoulder Press", index.displayName(machine))
         assertEquals("Machine", index.equipmentOf(machine))
+        assertEquals("Dumbbell", index.qualifierOf(dumbbellBench))
+        assertEquals("Machine", index.qualifierOf(machine))
         assertEquals(index.choicesFor(neutralPress), index.choicesFor(machine))
         assertEquals("Plank", index.displayName(plank))
+        assertNull(index.qualifierOf(plank))
         assertEquals(emptyList<EquipmentChoice>(), index.choicesFor(plank))
     }
 
@@ -192,9 +196,64 @@ class ExerciseVariantsTest {
     fun aGripOnlyFamilyStillCountsAsHavingChoicesAndCollapsesInThePicker() {
         val index = buildVariantIndex(pulldownLibrary + listOf(plank), { null }, gripMembers)
         assertTrue(index.hasChoices(widePulldown))
-        assertEquals("Lat Pulldown", index.displayName(widePulldown))
+        assertEquals("Wide-Grip Lat Pulldown", index.displayName(widePulldown))
+        assertEquals("Lat Pulldown", index.displayName(pulldown))
+        assertEquals("Cable \u00b7 Wide grip", index.qualifierOf(widePulldown))
+        assertEquals("Cable \u00b7 Standard grip", index.qualifierOf(pulldown))
         assertEquals(listOf("Standard", "Wide", "Close"), index.gripChoicesFor(pulldown).map { it.label })
         val reps = pickerRepresentatives(pulldownLibrary + listOf(plank), index, lastUsed = mapOf("family.pulldown" to widePulldown.id), chosen = emptyMap())
         assertEquals(listOf(widePulldown, plank), reps)
+    }
+
+    @Test
+    fun headlineResolutionCoversCurlGripAndLateralRaiseEquipmentFamilies() {
+        val dbCurl = ex("Dumbbell Bicep Curl", "k.db-curl", "BICEPS")
+        val hammerCurl = ex("Hammer Curl", "k.hammer-curl", "BICEPS")
+        val ropeHammer = ex("Rope Hammer Curl", "k.rope-hammer", "BICEPS")
+        val dbLat = ex("Lateral Raise", "k.lat-raise", "SIDE_DELTS")
+        val cableLat = ex("Cable Lateral Raise", "k.cable-lat", "SIDE_DELTS")
+        val bandLat = ex("Lateral Raise (Band)", "k.lat-raise#band", "SIDE_DELTS")
+        val custom = ex("My Custom Curl", null, "BICEPS")
+        val familyMembers = mapOf(
+            "k.db-curl" to VariantMember("family.biceps-curl", "Biceps Curl", "Dumbbell", "k.db-curl", grip = "Palms up"),
+            "k.hammer-curl" to VariantMember("family.biceps-curl", "Biceps Curl", "Dumbbell", "k.db-curl", grip = "Neutral"),
+            "k.rope-hammer" to VariantMember("family.biceps-curl", "Biceps Curl", "Cable", "k.db-curl", grip = "Rope"),
+            "k.lat-raise" to VariantMember("family.lateral-raise", "Lateral Raise", "Dumbbell", "k.lat-raise"),
+            "k.cable-lat" to VariantMember("family.lateral-raise", "Lateral Raise", "Cable", "k.lat-raise"),
+        )
+        val index = buildVariantIndex(
+            listOf(dbCurl, hammerCurl, ropeHammer, dbLat, cableLat, bandLat, custom),
+            equipmentOf = { null },
+            members = familyMembers,
+        )
+        assertEquals("Hammer Curl", index.displayName(hammerCurl))
+        assertEquals("Dumbbell \u00b7 Neutral grip", index.qualifierOf(hammerCurl))
+        assertEquals("Dumbbell Bicep Curl", index.displayName(dbCurl))
+        assertEquals("Dumbbell \u00b7 Palms up grip", index.qualifierOf(dbCurl))
+        assertEquals("Rope Hammer Curl", index.displayName(ropeHammer))
+        assertEquals("Cable", index.qualifierOf(ropeHammer))
+        assertEquals("Lateral Raise", index.displayName(dbLat))
+        assertEquals("Dumbbell", index.qualifierOf(dbLat))
+        assertEquals("Cable Lateral Raise", index.displayName(cableLat))
+        assertEquals("Cable", index.qualifierOf(cableLat))
+        assertEquals("Lateral Raise", index.displayName(bandLat))
+        assertEquals("Band", index.qualifierOf(bandLat))
+        assertEquals("My Custom Curl", index.displayName(custom))
+        assertNull(index.qualifierOf(custom))
+    }
+
+    @Test
+    fun gripOnlyClosedFamilyShowsOnlyGripQualifier() {
+        val barPushdown = ex("Tricep Pushdown", "k.pushdown", "TRICEPS")
+        val ropePushdown = ex("Rope Pushdown", "k.rope-pushdown", "TRICEPS")
+        val closedGripMembers = mapOf(
+            "k.pushdown" to VariantMember("family.pushdown", "Tricep Pushdown", "Cable", "k.pushdown", grip = "Bar", closed = true),
+            "k.rope-pushdown" to VariantMember("family.pushdown", "Tricep Pushdown", "Cable", "k.pushdown", grip = "Rope", closed = true),
+        )
+        val index = buildVariantIndex(listOf(barPushdown, ropePushdown), equipmentOf = { null }, members = closedGripMembers)
+        assertEquals("Rope Pushdown", index.displayName(ropePushdown))
+        assertEquals("Rope grip", index.qualifierOf(ropePushdown))
+        assertEquals("Tricep Pushdown", index.displayName(barPushdown))
+        assertEquals("Bar grip", index.qualifierOf(barPushdown))
     }
 }

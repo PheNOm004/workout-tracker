@@ -132,13 +132,17 @@ fun ActiveWorkoutSection(
                             modifier = Modifier.size(18.dp).padding(end = 4.dp),
                         )
                         Column(modifier = Modifier.weight(1f)) {
+                            val shownName = LocalDisplayNames.current[exercise.name] ?: exercise.name
+                            val qualifier = LocalVariantQualifiers.current[exercise.name]
+                            val region = exerciseDisplayRegion(exercise)
+                            val subtitle = if (qualifier != null) "$region \u00b7 $qualifier" else region
                             Text(
-                                text = exercise.name,
+                                text = shownName,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = exerciseDisplayRegion(exercise),
+                                text = subtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

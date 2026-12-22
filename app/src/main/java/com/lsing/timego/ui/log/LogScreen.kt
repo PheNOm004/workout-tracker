@@ -335,7 +335,10 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     val exerciseLibrary by viewModel.exerciseLibrary.collectAsStateWithLifecycle()
     val topVariantIndex by viewModel.variantIndex.collectAsStateWithLifecycle()
     val displayNames = remember(topVariantIndex, exerciseLibrary) {
-        exerciseLibrary.filter { topVariantIndex.hasChoices(it) }.associate { it.name to topVariantIndex.displayName(it) }
+        exerciseLibrary.associate { it.name to topVariantIndex.displayName(it) }
+    }
+    val variantQualifiers = remember(topVariantIndex, exerciseLibrary) {
+        exerciseLibrary.mapNotNull { ex -> topVariantIndex.qualifierOf(ex)?.let { ex.name to it } }.toMap()
     }
     val exerciseSubtitles = androidx.compose.runtime.remember(exerciseLibrary, guidanceByKey) {
         exerciseLibrary.mapNotNull { exercise -> exerciseSubtitle(guidanceByKey[baseCatalogueKey(exercise)], exercise)?.let { exercise.name to it } }.toMap()
@@ -430,6 +433,7 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
         LocalRpeEntryMode provides rpeEntryMode,
         LocalShowExerciseDetails provides showExerciseDetails,
         LocalDisplayNames provides displayNames,
+        LocalVariantQualifiers provides variantQualifiers,
         LocalExerciseSubtitles provides exerciseSubtitles,
     ) {
     AnimatedContent(

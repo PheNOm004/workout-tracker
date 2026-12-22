@@ -986,8 +986,9 @@ class LogViewModel(
                 val muscleGroups = muscleGroupsAffectedInSession(session.id, sets, exercises)
                 val primaryMuscleGroups = muscleGroupsWorkedInSession(session.id, sets, exercises)
                 val muscleIntensities = muscleGroupIntensityForSession(session.id, sets, exercisesById)
-                val detail = buildDayHistoryEntries(sets, exercisesById)
-                val groupedDetail = buildGroupedDayHistory(sets, exercisesById)
+                val nameOf: (Exercise) -> String = { variantIndex.value.displayName(it) }
+                val detail = buildDayHistoryEntries(sets, exercisesById, nameOf)
+                val groupedDetail = buildGroupedDayHistory(sets, exercisesById, nameOf)
                 LastSessionSummary(
                     sets = sets.size,
                     muscleGroups = muscleGroups,

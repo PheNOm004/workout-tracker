@@ -193,8 +193,26 @@ class VariantIndex(
     /** True when there is an equipment or a grip choice to show for this exercise. */
     fun hasChoices(exercise: Exercise): Boolean = choicesFor(exercise).isNotEmpty() || gripChoicesFor(exercise).isNotEmpty()
 
-    /** "Bench Press" for "Dumbbell Bench Press": the one name shown when equipment can be chosen; the row's own name otherwise. */
-    fun displayName(exercise: Exercise): String = infoById[exercise.id]?.takeIf { hasChoices(exercise) }?.familyName ?: exercise.name
+    /** Shared user-facing headline: distinct catalogue exercises keep their real name ("Hammer Curl",
+     *  "Cable Lateral Raise"); runtime-created equipment rows (`#` suffix, no distinct catalogue name)
+     *  show their base family name and rely on [qualifierOf] for the equipment label. */
+    fun displayName(exercise: Exercise): String {
+        val info = infoById[exercise.id]
+        if (info != null && exercise.catalogueKey?.contains(VARIANT_SEPARATOR) == true) {
+            return info.familyName
+        }
+        return exercise.name
+    }
+
+    /** Short equipment/grip qualifier for a multi-variant exercise (e.g. "Cable", "Dumbbell · Neutral grip"),
+     *  or null when the exercise has no variant choices. */
+    fun qualifierOf(exercise: Exercise): String? {
+        if (!hasChoices(exercise)) return null
+        val info = infoById[exercise.id] ?: return null
+        val equipPart = if (choicesFor(exercise).isNotEmpty()) info.equipment else null
+        val gripPart = if (gripChoicesFor(exercise).isNotEmpty()) "${info.grip ?: "Standard"} grip" else null
+        return listOfNotNull(equipPart, gripPart).joinToString(" \u00b7 ").ifEmpty { null }
+    }
 
     fun primaryKeyOf(familyKey: String): String? = primaryKeyByFamily[familyKey]
 }

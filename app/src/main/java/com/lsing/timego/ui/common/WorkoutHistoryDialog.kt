@@ -93,7 +93,11 @@ internal fun formatHistoryDuration(durationMinutes: Double?): String {
  *  with all its sets listed together" rather than one row per raw set (which repeated the
  *  exercise name for every set of a multi-set exercise). Order follows first-appearance order in
  *  [setLogs] (chronological, since callers pass sets already ordered by loggedAtEpochMillis). */
-fun buildDayHistoryEntries(setLogs: List<SetLog>, exercisesById: Map<Long, Exercise>): List<DayHistoryEntry> =
+fun buildDayHistoryEntries(
+    setLogs: List<SetLog>,
+    exercisesById: Map<Long, Exercise>,
+    displayNameOf: (Exercise) -> String = { it.name },
+): List<DayHistoryEntry> =
     setLogs
         .mapNotNull { log ->
             val exercise = exercisesById[log.exerciseId] ?: return@mapNotNull null
@@ -111,7 +115,7 @@ fun buildDayHistoryEntries(setLogs: List<SetLog>, exercisesById: Map<Long, Exerc
             }
             val sided = when (log.side) { "LEFT" -> "L $description"; "RIGHT" -> "R $description"; else -> description }
             val noted = log.note?.takeIf { it.isNotBlank() }?.let { "$sided - $it" } ?: sided
-            exercise.name to noted
+            displayNameOf(exercise) to noted
         }
         .groupBy({ it.first }, { it.second })
         .map { (name, descriptions) -> DayHistoryEntry(name, descriptions) }
@@ -123,6 +127,7 @@ fun buildDayHistoryEntries(setLogs: List<SetLog>, exercisesById: Map<Long, Exerc
 fun buildGroupedDayHistory(
     setLogs: List<SetLog>,
     exercisesById: Map<Long, Exercise>,
+    displayNameOf: (Exercise) -> String = { it.name },
 ): List<WorkoutHistoryGroup> {
     if (setLogs.isEmpty()) return emptyList()
 
@@ -132,12 +137,12 @@ fun buildGroupedDayHistory(
         pGroups.any { it in setOf(MuscleGroup.LATS.name, MuscleGroup.UPPER_BACK.name, MuscleGroup.LOWER_BACK.name, MuscleGroup.TRAPS.name) }
     }
 
-    val dayEntries = buildDayHistoryEntries(setLogs, exercisesById)
-    val exercisesByName = exercisesById.values.associateBy { it.name }
+    val dayEntries = buildDayHistoryEntries(setLogs, exercisesById, displayNameOf)
+    val exercisesByShownName = exercisesById.values.associateBy(displayNameOf)
     val entriesByRegion = linkedMapOf<String, MutableList<DayHistoryEntry>>()
 
     for (entry in dayEntries) {
-        val exercise = exercisesByName[entry.exerciseName]
+        val exercise = exercisesByShownName[entry.exerciseName]
         val regionLabel = if (exercise == null) {
             "Other"
         } else {
