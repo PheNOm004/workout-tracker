@@ -101,6 +101,7 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
     val untrainedGroups by viewModel.untrainedGroups.collectAsStateWithLifecycle()
     val holdDelaySeconds by viewModel.holdDelaySeconds.collectAsStateWithLifecycle()
     val restTimerSeconds by viewModel.restTimerSeconds.collectAsStateWithLifecycle()
+    val restHeadsUpSeconds by viewModel.restHeadsUpSeconds.collectAsStateWithLifecycle()
     val restAdaptive by viewModel.restAdaptive.collectAsStateWithLifecycle()
     val readinessTapEnabled by viewModel.readinessTapEnabled.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -289,6 +290,8 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             onSetBlockLengthWeeks = viewModel::setBlockLengthWeeks,
             restTimerSeconds = restTimerSeconds,
             onSetRestTimerSeconds = viewModel::setRestTimerSeconds,
+            restHeadsUpSeconds = restHeadsUpSeconds,
+            onSetRestHeadsUpSeconds = viewModel::setRestHeadsUpSeconds,
             restAdaptive = restAdaptive,
             onSetRestAdaptive = viewModel::setRestAdaptive,
             readinessTapEnabled = readinessTapEnabled,

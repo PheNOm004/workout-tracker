@@ -521,6 +521,7 @@ class LogViewModel(
     private val _restTimer = MutableStateFlow<com.lsing.timego.domain.RestTimerState?>(null)
     val restTimer: StateFlow<com.lsing.timego.domain.RestTimerState?> = _restTimer.asStateFlow()
     private val _restDefaultSeconds = MutableStateFlow(SettingsRepository.DEFAULT_REST_TIMER_SECONDS)
+    private val _restHeadsUpSeconds = MutableStateFlow(SettingsRepository.DEFAULT_REST_HEADS_UP_SECONDS)
     private val _restAdaptive = MutableStateFlow(true)
     private val _rpeEntryMode = MutableStateFlow(com.lsing.timego.data.RpeEntryMode.AFTER_SET)
     val rpeEntryMode: StateFlow<com.lsing.timego.data.RpeEntryMode> = _rpeEntryMode.asStateFlow()
@@ -534,6 +535,7 @@ class LogViewModel(
     private val _weightSteps = MutableStateFlow<Map<Long, Double>>(emptyMap())
     val weightSteps: StateFlow<Map<Long, Double>> = _weightSteps.asStateFlow()
     private var restAlertJob: kotlinx.coroutines.Job? = null
+    private var restHeadsUpJob: kotlinx.coroutines.Job? = null
     private var autoCloseJob: kotlinx.coroutines.Job? = null
     private var restExerciseId: Long? = null
     private var lastAdvancedEndAtMillis: Long = 0L
@@ -567,6 +569,7 @@ class LogViewModel(
                 System.currentTimeMillis(),
             )?.let { restored ->
                 restExerciseId = saved.exerciseId
+                _restHeadsUpSeconds.value = saved.headsUpSeconds
                 setRest(
                     restored,
                     fallbackExerciseName = saved.exerciseName,
@@ -608,6 +611,9 @@ class LogViewModel(
                         }
                         launch {
                             settingsRepository.restTimerSeconds.collect { _restDefaultSeconds.value = it }
+                        }
+                        launch {
+                            settingsRepository.restHeadsUpSeconds.collect { _restHeadsUpSeconds.value = it }
                         }
                         launch {
                             settingsRepository.restAdaptive.collect { _restAdaptive.value = it }
@@ -1224,7 +1230,7 @@ class LogViewModel(
             _draftSetNotes.value = _draftSetNotes.value - exerciseId
             emitSetLoggedPulse(exerciseId)
             // A warmup set means the rest is over and the next effort has started; do not leave the old timer counting.
-            if (isWarmup) dismissRest() else if (startRestNow) startRest(exerciseId, rpe, justLoggedWorkingSet = true)
+            if (isWarmup) dismissRest() else if (startRestNow) startRest(exerciseId, rpe, justLoggedSetId = setId)
             if (shouldPromptForEffort(isWarmup, rpe, _rpeEntryMode.value)) _rpePromptSetId.value = setId
         }
     }
@@ -1251,10 +1257,10 @@ class LogViewModel(
         val sessionId = (_sessionState.value as? SessionUiState.Active)?.sessionId ?: return
         viewModelScope.launch {
             val modifier = if (isWarmup) null else _holdModifiers.value[exerciseId]
-            repository.logHoldSet(sessionId, exerciseId, durationSeconds, targetDurationSeconds, isWarmup, targetProvenance.name, modifier?.kind, modifier?.value)
+            val setId = repository.logHoldSet(sessionId, exerciseId, durationSeconds, targetDurationSeconds, isWarmup, targetProvenance.name, modifier?.kind, modifier?.value)
             com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
             emitSetLoggedPulse(exerciseId)
-            if (!isWarmup) startRest(exerciseId, justLoggedWorkingSet = true) else dismissRest()
+            if (!isWarmup) startRest(exerciseId, justLoggedSetId = setId) else dismissRest()
         }
     }
 
@@ -1274,48 +1280,66 @@ class LogViewModel(
         viewModelScope.launch { settingsRepository.toggleFavoriteExercise(exerciseId) }
     }
 
+    /** Routine prescription when present, else the standalone starting-rule prescription for ad hoc
+     *  and freeform exercises — matching [LogScreen] and [refreshSuggestions]. */
+    private fun prescriptionFor(exerciseId: Long): com.lsing.timego.data.Prescription? {
+        val exercise = allExercises.firstOrNull { it.id == exerciseId } ?: return null
+        return activePrescriptions.value[exercise.name]
+            ?: com.lsing.timego.domain.prescribeStandalone(exercise, currentTrainingProfile)
+    }
+
+    private fun currentRoutineOrder(): List<Long> {
+        val routineId = _selectedRoutineId.value ?: return emptyList()
+        val routineIds = _routineExercisesById.value[routineId]?.map { it.id }.orEmpty()
+        return com.lsing.timego.domain.effectiveRoutineOrder(routineIds, _sessionSwaps.value)
+    }
+
     /** Starts the rest countdown after a working set: the active program's prescribed rest when there is
      *  one, else the user's default. A default of 0 turns the timer off entirely. */
-    private fun startRest(exerciseId: Long, lastRpe: Int? = null, justLoggedWorkingSet: Boolean = false) {
+    private fun startRest(exerciseId: Long, lastRpe: Int? = null, justLoggedSetId: Long? = null) {
         if (_restDefaultSeconds.value <= 0) return
-        val routineId = _selectedRoutineId.value
-        val order = if (routineId != null) _routineExercisesById.value[routineId]?.map { it.id }.orEmpty() else emptyList()
-        if (order.isNotEmpty()) {
-            val namesById = allExercises.associate { it.id to it.name }
-            val nextId = com.lsing.timego.domain.nextExerciseAfterRest(
-                orderedIds = order,
-                restedId = exerciseId,
-                doneSets = { id ->
-                    _activeSessionSetsByExercise.value[id].orEmpty().count { !it.isWarmup } +
-                        if (justLoggedWorkingSet && id == exerciseId) 1 else 0
-                },
-                prescribedSets = { id -> activePrescriptions.value[namesById[id]]?.sets },
-            )
-            if (nextId == null) {
-                dismissRest()
-                return
-            }
+        val order = currentRoutineOrder()
+        val shouldStart = com.lsing.timego.domain.shouldStartRestAfterSet(
+            routineOrder = order,
+            exerciseId = exerciseId,
+            doneSets = { id ->
+                com.lsing.timego.domain.workingSetCountAfterLog(
+                    _activeSessionSetsByExercise.value[id].orEmpty(),
+                    justLoggedSetId = if (id == exerciseId) justLoggedSetId else null,
+                )
+            },
+            prescribedSets = { id -> prescriptionFor(id)?.sets },
+        )
+        if (!shouldStart) {
+            dismissRest()
+            return
         }
-        val name = allExercises.firstOrNull { it.id == exerciseId }?.name
         val seconds = com.lsing.timego.domain.readinessRestSeconds(
-            com.lsing.timego.domain.restSecondsFor(activePrescriptions.value[name], _restDefaultSeconds.value, _restAdaptive.value, lastRpe),
+            com.lsing.timego.domain.restSecondsFor(prescriptionFor(exerciseId), _restDefaultSeconds.value, _restAdaptive.value, lastRpe),
             effectiveReadiness(),
         )
         restExerciseId = exerciseId
-        setRest(com.lsing.timego.domain.RestTimerState(System.currentTimeMillis(), seconds), justLoggedExerciseId = if (justLoggedWorkingSet) exerciseId else null)
+        setRest(
+            com.lsing.timego.domain.RestTimerState(System.currentTimeMillis(), seconds),
+            justLoggedExerciseId = if (justLoggedSetId != null) exerciseId else null,
+            justLoggedSetId = justLoggedSetId,
+        )
     }
 
     private fun setRest(
         state: com.lsing.timego.domain.RestTimerState?,
         justLoggedExerciseId: Long? = null,
+        justLoggedSetId: Long? = null,
         fallbackExerciseName: String? = null,
         fallbackSetLabel: String? = null,
     ) {
         val app = getApplication<Application>()
         restAlertJob?.cancel()
+        restHeadsUpJob?.cancel()
         if (state == null) {
             RestTimerPrefs.clear(app)
             RestAlert.cancelAll(app)
+            restExerciseId = null
             _rpePromptSetId.value = null
             _restTimer.value = null
             com.lsing.timego.widget.TimeGoWidgets.refreshRestWidgets(app)
@@ -1323,50 +1347,35 @@ class LogViewModel(
         }
 
         val doneSetsFor: (Long) -> Int = { id ->
-            _activeSessionSetsByExercise.value[id].orEmpty().count { !it.isWarmup } +
-                if (id == justLoggedExerciseId) 1 else 0
+            com.lsing.timego.domain.workingSetCountAfterLog(
+                _activeSessionSetsByExercise.value[id].orEmpty(),
+                justLoggedSetId = if (id == justLoggedExerciseId) justLoggedSetId else null,
+            )
         }
         val namesById = allExercises.associate { it.id to it.name }
-        val routineId = _selectedRoutineId.value
-        val order = if (routineId != null) _routineExercisesById.value[routineId]?.map { it.id }.orEmpty() else emptyList()
-        val nextId = if (order.isNotEmpty() && restExerciseId != null) {
-            com.lsing.timego.domain.nextExerciseAfterRest(
-                orderedIds = order,
-                restedId = restExerciseId!!,
-                doneSets = doneSetsFor,
-                prescribedSets = { id -> activePrescriptions.value[namesById[id]]?.sets },
-            )
-        } else restExerciseId
+        val order = currentRoutineOrder()
+        val display = com.lsing.timego.domain.resolveRestDisplay(
+            routineOrder = order,
+            restedExerciseId = restExerciseId,
+            namesById = namesById,
+            doneSets = doneSetsFor,
+            prescribedSets = { id -> prescriptionFor(id)?.sets },
+            fallbackExerciseName = fallbackExerciseName,
+            fallbackSetLabel = fallbackSetLabel,
+        )
+        val targetExerciseId = display.targetExerciseId
+        val exerciseName = display.exerciseName
+        val setLabel = display.setLabel
 
-        val (targetExerciseId, exerciseName, setLabel) = if (nextId != null && nextId != restExerciseId) {
-            val nextName = namesById[nextId] ?: fallbackExerciseName
-            val nextPrescribed = nextName?.let { activePrescriptions.value[it]?.sets }
-            val label = if (nextPrescribed != null) "Next · Set 1/$nextPrescribed" else (fallbackSetLabel ?: "Next exercise")
-            Triple(nextId, nextName, label)
-        } else {
-            val currentName = restExerciseId?.let { namesById[it] } ?: fallbackExerciseName
-            val label = restExerciseId?.let { id ->
-                val done = doneSetsFor(id)
-                val prescribed = currentName?.let { activePrescriptions.value[it]?.sets }
-                if (done <= 0) fallbackSetLabel else if (prescribed != null) "Set $done/$prescribed" else "Set $done"
-            } ?: fallbackSetLabel
-            Triple(restExerciseId, currentName, label)
-        }
-
+        val headsUpSeconds = _restHeadsUpSeconds.value
         _restTimer.value = state
-        RestTimerPrefs.write(app, state, targetExerciseId, exerciseName, setLabel)
+        RestTimerPrefs.write(app, state, targetExerciseId, exerciseName, setLabel, headsUpSeconds)
 
         val endAt = with(com.lsing.timego.domain.RestTimerState::class) { state.startedAtMillis + state.totalSeconds * 1000L }
         val remainingMillis = endAt - System.currentTimeMillis()
         if (remainingMillis > 0L) {
-            RestAlert.schedule(app, state, exerciseName, setLabel)
-            restAlertJob = viewModelScope.launch {
-                kotlinx.coroutines.delay(remainingMillis)
-                if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
-                    lastAdvancedEndAtMillis = endAt
-                    emitAdvanceAfterRest(userInitiated = false)
-                }
-            }
+            RestAlert.schedule(app, state, exerciseName, setLabel, headsUpSeconds)
+            scheduleInAppRestJobs(app, state, headsUpSeconds)
         } else {
             RestAlert.cancelAll(app)
             if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
@@ -1377,6 +1386,32 @@ class LogViewModel(
         com.lsing.timego.widget.TimeGoWidgets.refreshRestWidgets(app)
     }
 
+    private fun scheduleInAppRestJobs(
+        app: Application,
+        state: com.lsing.timego.domain.RestTimerState,
+        headsUpSeconds: Int,
+    ) {
+        val now = System.currentTimeMillis()
+        val endAt = state.startedAtMillis + state.totalSeconds * 1000L
+        restAlertJob?.cancel()
+        restHeadsUpJob?.cancel()
+        if (endAt > now) {
+            com.lsing.timego.domain.headsUpAtMillis(state, headsUpSeconds, now)?.let { headsUp ->
+                restHeadsUpJob = viewModelScope.launch {
+                    kotlinx.coroutines.delay(headsUp.triggerAtMillis - now)
+                    RestAlert.claimAndDeliverHeadsUp(app, endAt, headsUp.triggerAtMillis, headsUp.leadSeconds)
+                }
+            }
+            restAlertJob = viewModelScope.launch {
+                kotlinx.coroutines.delay(endAt - now)
+                if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
+                    lastAdvancedEndAtMillis = endAt
+                    emitAdvanceAfterRest(userInitiated = false)
+                }
+            }
+        }
+    }
+
     /** Keeps in-app rest UI synced when notification-shade or widget +15s / Skip / Done fires while alive. */
     private fun syncRestFromPrefs() {
         val app = getApplication<Application>()
@@ -1384,6 +1419,8 @@ class LogViewModel(
         if (saved == null) {
             if (_restTimer.value != null) {
                 restAlertJob?.cancel()
+                restHeadsUpJob?.cancel()
+                restExerciseId = null
                 _rpePromptSetId.value = null
                 _restTimer.value = null
             }
@@ -1392,18 +1429,7 @@ class LogViewModel(
         if (saved.state != _restTimer.value) {
             restExerciseId = saved.exerciseId
             _restTimer.value = saved.state
-            val now = System.currentTimeMillis()
-            val endAt = saved.state.startedAtMillis + saved.state.totalSeconds * 1000L
-            restAlertJob?.cancel()
-            if (endAt > now) {
-                restAlertJob = viewModelScope.launch {
-                    kotlinx.coroutines.delay(endAt - now)
-                    if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
-                        lastAdvancedEndAtMillis = endAt
-                        emitAdvanceAfterRest(userInitiated = false)
-                    }
-                }
-            }
+            scheduleInAppRestJobs(app, saved.state, saved.headsUpSeconds)
         }
     }
 
@@ -1416,6 +1442,8 @@ class LogViewModel(
         if (saved == null) {
             if (_restTimer.value != null) {
                 restAlertJob?.cancel()
+                restHeadsUpJob?.cancel()
+                restExerciseId = null
                 _rpePromptSetId.value = null
                 _restTimer.value = null
             }
@@ -1432,14 +1460,7 @@ class LogViewModel(
             _restTimer.value = saved.state
         }
         if (endAt > now) {
-            restAlertJob?.cancel()
-            restAlertJob = viewModelScope.launch {
-                kotlinx.coroutines.delay(endAt - now)
-                if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
-                    lastAdvancedEndAtMillis = endAt
-                    emitAdvanceAfterRest(userInitiated = false)
-                }
-            }
+            scheduleInAppRestJobs(app, saved.state, saved.headsUpSeconds)
         } else if (saved.alertedEndAt != endAt) {
             if (RestAlert.claimAndDeliverFinished(app, endAt) && lastAdvancedEndAtMillis != endAt) {
                 lastAdvancedEndAtMillis = endAt
@@ -1458,14 +1479,13 @@ class LogViewModel(
      *  Silent for freeform sessions, where there is no order to follow. */
     private fun emitAdvanceAfterRest(userInitiated: Boolean) {
         val restedId = restExerciseId ?: return
-        val routineId = _selectedRoutineId.value ?: return
-        val order = _routineExercisesById.value[routineId]?.map { it.id } ?: return
-        val namesById = allExercises.associate { it.id to it.name }
+        val order = currentRoutineOrder()
+        if (order.isEmpty()) return
         val next = com.lsing.timego.domain.nextExerciseAfterRest(
             orderedIds = order,
             restedId = restedId,
             doneSets = { id -> _activeSessionSetsByExercise.value[id].orEmpty().count { !it.isWarmup } },
-            prescribedSets = { id -> activePrescriptions.value[namesById[id]]?.sets },
+            prescribedSets = { id -> prescriptionFor(id)?.sets },
         ) ?: return
         _advanceToExercise.tryEmit(AdvanceRequest(next, userInitiated))
     }
@@ -1480,7 +1500,8 @@ class LogViewModel(
         val current = _restTimer.value ?: return
         val updated = current.extendedBy(deltaSeconds, System.currentTimeMillis())
         if (updated == current) return
-        setRest(updated)
+        val saved = RestTimerPrefs.read(getApplication())
+        setRest(updated, fallbackExerciseName = saved?.exerciseName, fallbackSetLabel = saved?.setLabel)
     }
 
     fun dismissRest() = setRest(null)
@@ -1499,12 +1520,17 @@ class LogViewModel(
         _rpePromptSetId.value = null
         viewModelScope.launch { repository.setSetRpe(setId, rpe) }
         val current = _restTimer.value ?: return
-        val exerciseName = restExerciseId?.let { id -> allExercises.firstOrNull { it.id == id }?.name }
+        val prescription = restExerciseId?.let(::prescriptionFor)
         val seconds = com.lsing.timego.domain.readinessRestSeconds(
-            com.lsing.timego.domain.restSecondsFor(activePrescriptions.value[exerciseName], _restDefaultSeconds.value, _restAdaptive.value, rpe),
+            com.lsing.timego.domain.restSecondsFor(prescription, _restDefaultSeconds.value, _restAdaptive.value, rpe),
             effectiveReadiness(),
         )
-        setRest(current.copy(totalSeconds = seconds))
+        val saved = RestTimerPrefs.read(getApplication())
+        setRest(
+            current.copy(totalSeconds = seconds),
+            fallbackExerciseName = saved?.exerciseName,
+            fallbackSetLabel = saved?.setLabel,
+        )
     }
 
     private fun emitSetLoggedPulse(exerciseId: Long) {
