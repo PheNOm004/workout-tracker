@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -25,9 +26,13 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.lsing.timego.MainActivity
+import com.lsing.timego.domain.DEFAULT_REST_HEADS_UP_SECONDS
 import com.lsing.timego.domain.RestTimerState
 import com.lsing.timego.domain.endAtMillis
+import com.lsing.timego.domain.formatHeadsUpNotificationText
+import com.lsing.timego.domain.headsUpAtMillis
 import com.lsing.timego.domain.shouldFireRestAlert
+import com.lsing.timego.domain.shouldFireRestHeadsUp
 import com.lsing.timego.widget.TimeGoWidgets
 
 /** Shared persistence contract for the active rest timer between [LogViewModel], [RestAlarmReceiver], and widgets. */
@@ -39,6 +44,8 @@ object RestTimerPrefs {
     private const val KEY_EXERCISE_NAME = "exerciseName"
     private const val KEY_SET_LABEL = "setLabel"
     private const val KEY_ALERTED_END_AT = "alertedEndAt"
+    private const val KEY_HEADS_UP_SECONDS = "headsUpSeconds"
+    private const val KEY_HEADS_UP_ALERTED_END_AT = "headsUpAlertedEndAt"
 
     data class SavedRest(
         val state: RestTimerState,
@@ -46,6 +53,8 @@ object RestTimerPrefs {
         val exerciseName: String?,
         val setLabel: String?,
         val alertedEndAt: Long,
+        val headsUpSeconds: Int = DEFAULT_REST_HEADS_UP_SECONDS,
+        val headsUpAlertedEndAt: Long = 0L,
     )
 
     @Synchronized
@@ -58,12 +67,16 @@ object RestTimerPrefs {
         val exerciseName = prefs.getString(KEY_EXERCISE_NAME, null)
         val setLabel = prefs.getString(KEY_SET_LABEL, null)
         val alertedEndAt = prefs.getLong(KEY_ALERTED_END_AT, 0L)
+        val headsUpSeconds = prefs.getInt(KEY_HEADS_UP_SECONDS, DEFAULT_REST_HEADS_UP_SECONDS)
+        val headsUpAlertedEndAt = prefs.getLong(KEY_HEADS_UP_ALERTED_END_AT, 0L)
         return SavedRest(
             state = RestTimerState(startedAt, total),
             exerciseId = exerciseId,
             exerciseName = exerciseName,
             setLabel = setLabel,
             alertedEndAt = alertedEndAt,
+            headsUpSeconds = headsUpSeconds,
+            headsUpAlertedEndAt = headsUpAlertedEndAt,
         )
     }
 
@@ -74,6 +87,7 @@ object RestTimerPrefs {
         exerciseId: Long?,
         exerciseName: String?,
         setLabel: String?,
+        headsUpSeconds: Int = DEFAULT_REST_HEADS_UP_SECONDS,
     ) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putLong(KEY_STARTED_AT, state.startedAtMillis)
@@ -82,6 +96,8 @@ object RestTimerPrefs {
             .putString(KEY_EXERCISE_NAME, exerciseName)
             .putString(KEY_SET_LABEL, setLabel)
             .putLong(KEY_ALERTED_END_AT, 0L)
+            .putInt(KEY_HEADS_UP_SECONDS, headsUpSeconds)
+            .putLong(KEY_HEADS_UP_ALERTED_END_AT, 0L)
             .commit()
     }
 
@@ -119,6 +135,33 @@ object RestTimerPrefs {
             .commit()
         return saved.copy(alertedEndAt = currentEndAt)
     }
+
+    /** Atomically claims heads-up delivery for [expectedEndAtMillis] so [RestAlarmReceiver] and [LogViewModel] never double-fire. */
+    @Synchronized
+    fun claimHeadsUp(
+        context: Context,
+        expectedEndAtMillis: Long,
+        headsUpAtMillis: Long,
+        nowMillis: Long,
+    ): SavedRest? {
+        val saved = read(context) ?: return null
+        val currentEndAt = saved.state.endAtMillis
+        if (!shouldFireRestHeadsUp(
+                currentEndAtMillis = currentEndAt,
+                expectedEndAtMillis = expectedEndAtMillis,
+                headsUpAtMillis = headsUpAtMillis,
+                headsUpAlertedEndAtMillis = saved.headsUpAlertedEndAt,
+                endAlertedEndAtMillis = saved.alertedEndAt,
+                nowMillis = nowMillis,
+            )
+        ) {
+            return null
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_HEADS_UP_ALERTED_END_AT, currentEndAt)
+            .commit()
+        return saved.copy(headsUpAlertedEndAt = currentEndAt)
+    }
 }
 
 /** End-of-rest alarm scheduling, live lock-screen countdown notification, and foreground haptic alert. */
@@ -137,8 +180,10 @@ object RestAlert {
     private const val REQ_ADD_15 = 4212
     private const val REQ_SKIP = 4213
     private const val REQ_FINISHED_DELETE = 4214
+    private const val REQ_HEADS_UP_ALARM = 4215
 
     private val VIBRATION_PATTERN = longArrayOf(0, 200, 120, 200)
+    private val HEADS_UP_VIBRATION_PATTERN = longArrayOf(0, 120)
 
     fun canScheduleExactAlarms(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -158,28 +203,63 @@ object RestAlert {
         state: RestTimerState,
         exerciseName: String?,
         setLabel: String?,
+        headsUpSeconds: Int = 0,
     ) {
         cancelFinishedNotification(context)
+        cancelHeadsUpAlarm(context)
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         val alarmIntent = alarmPendingIntent(context, state.endAtMillis)
         alarmManager?.cancel(alarmIntent)
         if (alarmManager != null) {
-            if (canScheduleExactAlarms(context)) {
-                try {
-                    val clockInfo = AlarmManager.AlarmClockInfo(state.endAtMillis, launchLogPendingIntent(context))
-                    alarmManager.setAlarmClock(clockInfo, alarmIntent)
-                } catch (_: SecurityException) {
-                    try {
-                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, state.endAtMillis, alarmIntent)
-                    } catch (_: SecurityException) {
-                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, state.endAtMillis, alarmIntent)
-                    }
-                }
-            } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, state.endAtMillis, alarmIntent)
+            scheduleExactOrFallback(context, alarmManager, state.endAtMillis, alarmIntent)
+            val headsUp = headsUpAtMillis(state, headsUpSeconds, System.currentTimeMillis())
+            if (headsUp != null) {
+                val headsUpIntent = headsUpPendingIntent(
+                    context = context,
+                    endAtMillis = state.endAtMillis,
+                    headsUpAtMillis = headsUp.triggerAtMillis,
+                    leadSeconds = headsUp.leadSeconds,
+                )
+                scheduleExactOrFallback(context, alarmManager, headsUp.triggerAtMillis, headsUpIntent)
             }
         }
         showOngoingCountdown(context, state, exerciseName, setLabel)
+    }
+
+    private fun scheduleExactOrFallback(
+        context: Context,
+        alarmManager: AlarmManager,
+        triggerAtMillis: Long,
+        intent: PendingIntent,
+    ) {
+        if (canScheduleExactAlarms(context)) {
+            try {
+                val clockInfo = AlarmManager.AlarmClockInfo(triggerAtMillis, launchLogPendingIntent(context))
+                alarmManager.setAlarmClock(clockInfo, intent)
+            } catch (_: SecurityException) {
+                try {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, intent)
+                } catch (_: SecurityException) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, intent)
+                }
+            }
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, intent)
+        }
+    }
+
+    private fun cancelHeadsUpAlarm(context: Context) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
+        val existing = PendingIntent.getBroadcast(
+            context,
+            REQ_HEADS_UP_ALARM,
+            Intent(context, RestAlarmReceiver::class.java).setAction(RestAlarmReceiver.ACTION_REST_HEADS_UP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
+        )
+        if (existing != null) {
+            alarmManager?.cancel(existing)
+            existing.cancel()
+        }
     }
 
     fun cancelAll(context: Context) {
@@ -194,6 +274,7 @@ object RestAlert {
             alarmManager?.cancel(existing)
             existing.cancel()
         }
+        cancelHeadsUpAlarm(context)
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.cancel(NOTIFICATION_ID_ONGOING)
         manager.cancel(NOTIFICATION_ID_FINISHED)
@@ -215,6 +296,7 @@ object RestAlert {
         refreshWidgets: Boolean = true,
     ): Boolean {
         val claimed = RestTimerPrefs.claimAlert(context, expectedEndAtMillis, nowMillis) ?: return false
+        cancelHeadsUpAlarm(context)
         cancelOngoingNotification(context)
 
         if (isAppVisibleToUser(context)) {
@@ -231,11 +313,28 @@ object RestAlert {
         return true
     }
 
+    /** Atomically claims and delivers the quieter pre-end heads-up: short notification-usage vibration
+     *  (skipped in silent mode) and a silent in-place update of the ongoing countdown notification text. */
+    fun claimAndDeliverHeadsUp(
+        context: Context,
+        expectedEndAtMillis: Long,
+        headsUpAtMillis: Long,
+        leadSeconds: Int,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val claimed = RestTimerPrefs.claimHeadsUp(context, expectedEndAtMillis, headsUpAtMillis, nowMillis) ?: return false
+        vibrateHeadsUp(context)
+        val body = formatHeadsUpNotificationText(leadSeconds, claimed.exerciseName, claimed.setLabel)
+        showOngoingCountdown(context, claimed.state, claimed.exerciseName, claimed.setLabel, overrideBody = body)
+        return true
+    }
+
     private fun showOngoingCountdown(
         context: Context,
         state: RestTimerState,
         exerciseName: String?,
         setLabel: String?,
+        overrideBody: String? = null,
     ) {
         if (!canNotify(context)) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -255,7 +354,7 @@ object RestAlert {
         )
 
         val title = exerciseName?.let { "Rest · $it" } ?: "Resting"
-        val body = setLabel ?: "Next set coming up"
+        val body = overrideBody ?: setLabel ?: "Next set coming up"
 
         val builder = NotificationCompat.Builder(context, ONGOING_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -369,6 +468,25 @@ object RestAlert {
         )
     }
 
+    private fun headsUpPendingIntent(
+        context: Context,
+        endAtMillis: Long,
+        headsUpAtMillis: Long,
+        leadSeconds: Int,
+    ): PendingIntent {
+        val intent = Intent(context, RestAlarmReceiver::class.java)
+            .setAction(RestAlarmReceiver.ACTION_REST_HEADS_UP)
+            .putExtra(RestAlarmReceiver.EXTRA_END_AT_MILLIS, endAtMillis)
+            .putExtra(RestAlarmReceiver.EXTRA_HEADS_UP_AT_MILLIS, headsUpAtMillis)
+            .putExtra(RestAlarmReceiver.EXTRA_HEADS_UP_LEAD_SECONDS, leadSeconds)
+        return PendingIntent.getBroadcast(
+            context,
+            REQ_HEADS_UP_ALARM,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
     private fun launchLogPendingIntent(context: Context): PendingIntent {
         val launch = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -382,8 +500,18 @@ object RestAlert {
         )
     }
 
+    private fun vibrateHeadsUp(context: Context) {
+        val audio = context.getSystemService(AudioManager::class.java)
+        if (audio?.ringerMode == AudioManager.RINGER_MODE_SILENT) return
+        vibrateWithPattern(context, HEADS_UP_VIBRATION_PATTERN)
+    }
+
     private fun vibrateForeground(context: Context) {
-        val effect = VibrationEffect.createWaveform(VIBRATION_PATTERN, -1)
+        vibrateWithPattern(context, VIBRATION_PATTERN)
+    }
+
+    private fun vibrateWithPattern(context: Context, pattern: LongArray) {
+        val effect = VibrationEffect.createWaveform(pattern, -1)
         // The attributes overload of vibrate() needs API 33; 31 and 32 take the plain call below.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val vm = context.getSystemService(VibratorManager::class.java) ?: return
