@@ -528,6 +528,16 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                                     viewModel.recordSwap(fromId, toId)
                                     expandedExerciseIds = listOf(toId)
                                 },
+                                onMoveExercise = { fromId, toId ->
+                                    val currentSwaps = sessionSwapPairs.mapNotNull { pair ->
+                                        pair.split(":").takeIf { it.size == 2 }?.let { (a, b) -> a.toLongOrNull()?.let { x -> b.toLongOrNull()?.let { y -> x to y } } }
+                                    }
+                                    val (nextSelected, nextSwaps) = com.lsing.timego.domain.applyMoveExercise(selectedExerciseIds, currentSwaps, fromId, toId)
+                                    selectedExerciseIds = nextSelected
+                                    sessionSwapPairs = nextSwaps.map { (a, b) -> "$a:$b" }
+                                    viewModel.recordSwap(fromId, toId)
+                                    expandedExerciseIds = listOf(toId)
+                                },
                                 onRememberedEquipment = { fromId, toId ->
                                     sessionSwapPairs = sessionSwapPairs + "$fromId:$toId"
                                     viewModel.recordSwap(fromId, toId)
@@ -1174,6 +1184,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     onSelectExercise: (Long) -> Unit,
     swaps: List<Pair<Long, Long>>,
     onSwapExercise: (fromId: Long, toId: Long) -> Unit,
+    onMoveExercise: (fromId: Long, toId: Long) -> Unit,
     onRememberedEquipment: (fromId: Long, toId: Long) -> Unit,
     onEndSession: () -> Unit,
     onBackToLanding: () -> Unit,
@@ -1209,6 +1220,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
         notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
     var showEndSessionConfirmation by remember { mutableStateOf(false) }
+    var pendingMovePrompt by remember { mutableStateOf<PendingMoveSets?>(null) }
     val activeListState = rememberLazyListState(
         cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f),
     )
@@ -1335,6 +1347,40 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
             } else if (seenMostlyVisible && visibleFraction <= AUTO_COLLAPSE_VISIBLE_FRACTION) {
                 onExpandedExerciseIdsChange(emptyList())
             }
+        }
+    }
+
+    pendingMovePrompt?.let { prompt ->
+        TimeGoDialog(
+            onDismissRequest = { pendingMovePrompt = null },
+            eyebrow = "VARIANT",
+            title = com.lsing.timego.domain.moveSetsPromptTitle(prompt.loggedSetCount, prompt.targetLabel),
+            dismissButton = {
+                val dismiss = com.lsing.timego.ui.common.LocalTimeGoDialogDismiss.current
+                TextButton(
+                    onClick = {
+                        dismiss()
+                        onSwapExercise(prompt.fromExerciseId, prompt.toExerciseId)
+                    },
+                ) { Text("Keep separate") }
+            },
+            confirmButton = {
+                val dismiss = com.lsing.timego.ui.common.LocalTimeGoDialogDismiss.current
+                Button(
+                    onClick = {
+                        dismiss()
+                        viewModel.moveActiveSessionSets(prompt.fromExerciseId, prompt.toExerciseId) {
+                            onMoveExercise(prompt.fromExerciseId, prompt.toExerciseId)
+                        }
+                    },
+                ) { Text("Move") }
+            },
+        ) {
+            Text(
+                "Moving keeps all sets on one card with your timestamps and notes.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 
@@ -1500,10 +1546,30 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                             prescription = prescriptions[exercise.name],
                             equipmentChoices = variantIndex.choicesFor(exercise),
                             selectedEquipment = variantIndex.equipmentOf(exercise),
-                            onSelectEquipment = { label -> viewModel.chooseEquipment(exercise, label) { toId -> onSwapExercise(exercise.id, toId) } },
+                            onSelectEquipment = { label ->
+                                viewModel.chooseEquipment(exercise, label) { toId ->
+                                    if (toId == exercise.id) return@chooseEquipment
+                                    val loggedCount = activeSessionSetsByExercise[exercise.id].orEmpty().size
+                                    if (loggedCount > 0) {
+                                        pendingMovePrompt = PendingMoveSets(exercise.id, toId, label, loggedCount)
+                                    } else {
+                                        onSwapExercise(exercise.id, toId)
+                                    }
+                                }
+                            },
                             gripChoices = variantIndex.gripChoicesFor(exercise),
                             selectedGrip = variantIndex.gripOf(exercise),
-                            onSelectGrip = { label -> viewModel.chooseGrip(exercise, label) { toId -> onSwapExercise(exercise.id, toId) } },
+                            onSelectGrip = { label ->
+                                viewModel.chooseGrip(exercise, label) { toId ->
+                                    if (toId == exercise.id) return@chooseGrip
+                                    val loggedCount = activeSessionSetsByExercise[exercise.id].orEmpty().size
+                                    if (loggedCount > 0) {
+                                        pendingMovePrompt = PendingMoveSets(exercise.id, toId, label, loggedCount)
+                                    } else {
+                                        onSwapExercise(exercise.id, toId)
+                                    }
+                                }
+                            },
                             variantUsageCounts = exerciseUsageCounts,
                             isBodyweight = exercise.category == ExerciseCategory.CALISTHENICS.name,
                             latestBodyWeightKg = latestBodyWeightKg,
@@ -1584,6 +1650,13 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     }
     }
 }
+
+private data class PendingMoveSets(
+    val fromExerciseId: Long,
+    val toExerciseId: Long,
+    val targetLabel: String,
+    val loggedSetCount: Int,
+)
 
 private class DynamicBottomPaddingValues(
     private val baseBottom: androidx.compose.ui.unit.Dp,

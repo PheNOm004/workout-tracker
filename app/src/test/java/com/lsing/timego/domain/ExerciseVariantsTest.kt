@@ -283,4 +283,39 @@ class ExerciseVariantsTest {
         assertEquals("1 of 3 sets", collapsedCardMeta(null, loggedSets = 1, targetSets = 3))
         assertNull(collapsedCardMeta(null, loggedSets = 0, targetSets = null))
     }
+
+    @Test
+    fun reattributeSessionSetsMovesOnlyMatchingSessionAndPreservesAllFields() {
+        val set1 = SetLog(id = 10, sessionId = 43, exerciseId = 111, weightKg = 10.0, reps = 15, targetReps = 10, loggedAtEpochMillis = 1000L, rpe = 8, note = "strict form")
+        val set2 = SetLog(id = 11, sessionId = 43, exerciseId = 111, weightKg = 10.0, reps = 12, targetReps = 10, loggedAtEpochMillis = 2000L, isWarmup = true)
+        val otherSession = SetLog(id = 12, sessionId = 42, exerciseId = 111, weightKg = 8.0, reps = 12, targetReps = 10, loggedAtEpochMillis = 500L)
+        val otherExercise = SetLog(id = 13, sessionId = 43, exerciseId = 159, weightKg = 15.0, reps = 10, targetReps = 15, loggedAtEpochMillis = 1500L)
+
+        val moved = reattributeSessionSets(listOf(set1, set2, otherSession, otherExercise), sessionId = 43, fromExerciseId = 111, toExerciseId = 116)
+
+        assertEquals(set1.copy(exerciseId = 116), moved[0])
+        assertEquals(set2.copy(exerciseId = 116), moved[1])
+        assertEquals(otherSession, moved[2])
+        assertEquals(otherExercise, moved[3])
+        assertEquals(listOf(10L, 11L, 12L, 13L), moved.map { it.id })
+        assertEquals(1000L, moved[0].loggedAtEpochMillis)
+        assertEquals("strict form", moved[0].note)
+        assertEquals(8, moved[0].rpe)
+        assertTrue(moved[1].isWarmup)
+    }
+
+    @Test
+    fun moveSetsPromptTitleHandlesSingularAndPlural() {
+        assertEquals("Move 1 logged set to Cable?", moveSetsPromptTitle(1, "Cable"))
+        assertEquals("Move 3 logged sets to Neutral?", moveSetsPromptTitle(3, "Neutral"))
+    }
+
+    @Test
+    fun applyMoveExerciseKeepsSingleCardEvenOnRoundTrip() {
+        val (sel1, swaps1) = applyMoveExercise(selectedIds = listOf(111L), swaps = emptyList(), fromId = 111L, toId = 116L)
+        assertEquals(listOf(116L), applySessionSwaps(sel1, swaps1, loggedIds = setOf(116L)))
+
+        val (sel2, swaps2) = applyMoveExercise(selectedIds = sel1, swaps = swaps1, fromId = 116L, toId = 111L)
+        assertEquals(listOf(111L), applySessionSwaps(sel2, swaps2, loggedIds = setOf(111L)))
+    }
 }

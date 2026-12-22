@@ -248,6 +248,43 @@ fun collapsedCardMeta(qualifier: String?, loggedSets: Int, targetSets: Int?): St
         .ifEmpty { null }
 }
 
+/** Pure re-attribution of sets logged in [sessionId] from [fromExerciseId] to [toExerciseId],
+ *  preserving set order, ids, timestamps, notes, RPE, and all other fields. */
+fun reattributeSessionSets(
+    sets: List<SetLog>,
+    sessionId: Long,
+    fromExerciseId: Long,
+    toExerciseId: Long,
+): List<SetLog> {
+    if (fromExerciseId == toExerciseId) return sets
+    return sets.map { set ->
+        if (set.sessionId == sessionId && set.exerciseId == fromExerciseId) {
+            set.copy(exerciseId = toExerciseId)
+        } else {
+            set
+        }
+    }
+}
+
+fun moveSetsPromptTitle(loggedSetCount: Int, targetLabel: String): String =
+    "Move $loggedSetCount logged ${if (loggedSetCount == 1) "set" else "sets"} to $targetLabel?"
+
+/** Updates session selection and swap history when moving sets from [fromId] to [toId] so only a
+ *  single card remains, even across round-trip moves (A -> B -> A). */
+fun applyMoveExercise(
+    selectedIds: List<Long>,
+    swaps: List<Pair<Long, Long>>,
+    fromId: Long,
+    toId: Long,
+): Pair<List<Long>, List<Pair<Long, Long>>> {
+    if (fromId == toId) return selectedIds to swaps
+    val nextSelected = selectedIds.map { if (it == fromId) toId else it }.distinct()
+    val cleanedSwaps = swaps
+        .map { (a, b) -> a to if (b == fromId) toId else b }
+        .filterNot { (a, b) -> a == b || a == toId }
+    return nextSelected to (cleanedSwaps + (fromId to toId))
+}
+
 /** The library as the collapsed exercise picker lists it: one row per equipment family. The row shown is the one picked on screen,
  *  else the equipment used last time, else the family's primary row. A family sits where its first member sits. */
 fun pickerRepresentatives(

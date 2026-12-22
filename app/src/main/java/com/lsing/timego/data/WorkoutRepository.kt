@@ -130,6 +130,19 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
             ?: db.exerciseDao().insert(row).also { syncRepository.markPending("exercise", it) }
     }
 
+    /** Re-attributes all sets logged in [sessionId] for [fromExerciseId] to [toExerciseId], preserving
+     *  set ids, order, timestamps, RPE, and notes, and marking each moved row pending in sync_metadata. */
+    suspend fun moveSessionSets(sessionId: Long, fromExerciseId: Long, toExerciseId: Long): Int {
+        if (fromExerciseId == toExerciseId) return 0
+        return db.withTransaction {
+            val ids = db.setLogDao().idsForSessionExercise(sessionId, fromExerciseId)
+            if (ids.isEmpty()) return@withTransaction 0
+            db.setLogDao().repointSessionExercise(sessionId, fromExerciseId, toExerciseId)
+            ids.forEach { syncRepository.markPending("set_log", it) }
+            ids.size
+        }
+    }
+
     suspend fun addCustomExercise(name: String, muscleGroups: List<String>, category: String): Long {
         val loggingType = if (category == ExerciseCategory.CARDIO.name || category == ExerciseCategory.WARMUP.name) {
             LoggingType.DURATION_DISTANCE.name

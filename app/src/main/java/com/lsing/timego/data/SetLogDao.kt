@@ -36,6 +36,12 @@ interface SetLogDao {
     @Query("UPDATE set_logs SET exerciseId = :toExerciseId WHERE exerciseId = :fromExerciseId")
     suspend fun repointExercise(fromExerciseId: Long, toExerciseId: Long)
 
+    @Query("SELECT id FROM set_logs WHERE sessionId = :sessionId AND exerciseId = :exerciseId")
+    suspend fun idsForSessionExercise(sessionId: Long, exerciseId: Long): List<Long>
+
+    @Query("UPDATE set_logs SET exerciseId = :toExerciseId WHERE sessionId = :sessionId AND exerciseId = :fromExerciseId")
+    suspend fun repointSessionExercise(sessionId: Long, fromExerciseId: Long, toExerciseId: Long)
+
     @Query("SELECT id FROM set_logs WHERE sessionId = :sessionId")
     suspend fun idsForSession(sessionId: Long): List<Long>
 

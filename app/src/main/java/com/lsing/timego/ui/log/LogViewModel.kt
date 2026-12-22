@@ -239,6 +239,19 @@ class LogViewModel(
         onReady(id)
     }
 
+    /** Re-attributes sets logged today for [fromExerciseId] to [toExerciseId] in Room and refreshes widgets. */
+    fun moveActiveSessionSets(fromExerciseId: Long, toExerciseId: Long, onDone: () -> Unit = {}) {
+        val sessionId = (_sessionState.value as? SessionUiState.Active)?.sessionId ?: run {
+            onDone()
+            return
+        }
+        viewModelScope.launch {
+            repository.moveSessionSets(sessionId, fromExerciseId, toExerciseId)
+            com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
+            onDone()
+        }
+    }
+
     private val _sessionExerciseIds = MutableStateFlow<Set<Long>>(emptySet())
 
     fun updateActiveSessionExercises(exerciseIds: Set<Long>) {
