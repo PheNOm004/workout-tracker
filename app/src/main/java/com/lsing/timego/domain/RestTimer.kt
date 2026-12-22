@@ -122,6 +122,63 @@ fun nextExerciseAfterRest(
     return orderedIds.drop(current + 1).firstOrNull { doneSets(it) < (prescribedSets(it) ?: 1) }
 }
 
+/** True when a rest timer should start after logging a working set of [exerciseId].
+ *  Exercises in [routineOrder] follow the routine progression (skipping only after the final set of
+ *  the routine); ad hoc exercises and freeform sessions follow their own plan if one exists and
+ *  never suppress rest because the routine itself is already finished. */
+fun shouldStartRestAfterSet(
+    routineOrder: List<Long>,
+    exerciseId: Long,
+    doneSets: (Long) -> Int,
+    prescribedSets: (Long) -> Int?,
+): Boolean {
+    if (exerciseId in routineOrder) {
+        return nextExerciseAfterRest(routineOrder, exerciseId, doneSets, prescribedSets) != null
+    }
+    val prescribed = prescribedSets(exerciseId)
+    return prescribed == null || doneSets(exerciseId) < prescribed
+}
+
+data class RestDisplayMeta(
+    val targetExerciseId: Long?,
+    val exerciseName: String?,
+    val setLabel: String?,
+)
+
+/** Resolves the exercise name, target id, and set label for the rest notification and widget.
+ *  Routine exercises cue the next routine exercise once their prescribed sets finish; ad hoc and
+ *  freeform exercises stay on their own name and set count. */
+fun resolveRestDisplay(
+    routineOrder: List<Long>,
+    restedExerciseId: Long?,
+    namesById: Map<Long, String>,
+    doneSets: (Long) -> Int,
+    prescribedSets: (Long) -> Int?,
+    fallbackExerciseName: String? = null,
+    fallbackSetLabel: String? = null,
+): RestDisplayMeta {
+    val nextId = if (restedExerciseId != null && restedExerciseId in routineOrder) {
+        nextExerciseAfterRest(routineOrder, restedExerciseId, doneSets, prescribedSets)
+    } else {
+        restedExerciseId
+    }
+    return if (nextId != null && nextId != restedExerciseId) {
+        val nextName = namesById[nextId] ?: fallbackExerciseName
+        val nextPrescribed = prescribedSets(nextId)
+        val nextSetNumber = (doneSets(nextId) + 1).coerceAtLeast(1)
+        val label = if (nextPrescribed != null) "Next · Set $nextSetNumber/$nextPrescribed" else (fallbackSetLabel ?: "Next exercise")
+        RestDisplayMeta(nextId, nextName, label)
+    } else {
+        val currentName = restedExerciseId?.let { namesById[it] } ?: fallbackExerciseName
+        val label = restedExerciseId?.let { id ->
+            val done = doneSets(id)
+            val prescribed = prescribedSets(id)
+            if (done <= 0) fallbackSetLabel else if (prescribed != null) "Set $done/$prescribed" else "Set $done"
+        } ?: fallbackSetLabel
+        RestDisplayMeta(restedExerciseId, currentName, label)
+    }
+}
+
 /** "2:05", or "+0:12" once over. */
 fun formatRestClock(remainingSeconds: Int): String {
     val abs = kotlin.math.abs(remainingSeconds)

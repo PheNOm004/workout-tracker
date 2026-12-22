@@ -129,4 +129,96 @@ class RestTimerTest {
         assertEquals(RestAlarmDisposition.IGNORE, restAlarmDisposition(136_000L, 121_000L, 0L, 121_000L))
         assertEquals(RestAlarmDisposition.IGNORE, restAlarmDisposition(0L, 121_000L, 0L, 121_000L))
     }
+
+    @Test
+    fun `shouldStartRestAfterSet runs rest for ad hoc exercises after routine completion and skips only final planned set`() {
+        val routineOrder = listOf(1L, 2L)
+        val prescribed = mapOf(1L to 3, 2L to 3, 99L to 3, 100L to 2)
+        // Routine completed: both 1 and 2 have 3/3 sets done.
+        val doneAfterAddedSet1 = mapOf(1L to 3, 2L to 3, 99L to 1)
+        assertEquals(true, shouldStartRestAfterSet(routineOrder, 99L, { doneAfterAddedSet1[it] ?: 0 }, { prescribed[it] }))
+
+        val doneAfterAddedSet2 = mapOf(1L to 3, 2L to 3, 99L to 2)
+        assertEquals(true, shouldStartRestAfterSet(routineOrder, 99L, { doneAfterAddedSet2[it] ?: 0 }, { prescribed[it] }))
+
+        // Final planned set of the added exercise skips rest.
+        val doneAfterAddedSet3 = mapOf(1L to 3, 2L to 3, 99L to 3)
+        assertEquals(false, shouldStartRestAfterSet(routineOrder, 99L, { doneAfterAddedSet3[it] ?: 0 }, { prescribed[it] }))
+
+        // Adding yet another ad hoc exercise starts rest normally again.
+        val doneAfterSecondAddedSet1 = mapOf(1L to 3, 2L to 3, 99L to 3, 100L to 1)
+        assertEquals(true, shouldStartRestAfterSet(routineOrder, 100L, { doneAfterSecondAddedSet1[it] ?: 0 }, { prescribed[it] }))
+        val doneAfterSecondAddedSet2 = mapOf(1L to 3, 2L to 3, 99L to 3, 100L to 2)
+        assertEquals(false, shouldStartRestAfterSet(routineOrder, 100L, { doneAfterSecondAddedSet2[it] ?: 0 }, { prescribed[it] }))
+
+        // Added exercise with no plan always starts rest.
+        val doneNoPlan = mapOf(1L to 3, 2L to 3, 101L to 5)
+        assertEquals(true, shouldStartRestAfterSet(routineOrder, 101L, { doneNoPlan[it] ?: 0 }, { prescribed[it] }))
+    }
+
+    @Test
+    fun `shouldStartRestAfterSet preserves mid-routine transitions and free-session behavior`() {
+        val routineOrder = listOf(1L, 2L)
+        val prescribed = mapOf(1L to 3, 2L to 3)
+        // Mid-routine: set 1/3 on first exercise starts rest.
+        assertEquals(true, shouldStartRestAfterSet(routineOrder, 1L, { if (it == 1L) 1 else 0 }, { prescribed[it] }))
+        // Mid-routine: final set of first exercise starts rest toward second exercise.
+        assertEquals(true, shouldStartRestAfterSet(routineOrder, 1L, { if (it == 1L) 3 else 0 }, { prescribed[it] }))
+        // Final set of last routine exercise skips rest.
+        assertEquals(false, shouldStartRestAfterSet(routineOrder, 2L, { 3 }, { prescribed[it] }))
+
+        // Free session (empty routine order): skips only after final planned set, never when unplanned.
+        assertEquals(true, shouldStartRestAfterSet(emptyList(), 1L, { 2 }, { 3 }))
+        assertEquals(false, shouldStartRestAfterSet(emptyList(), 1L, { 3 }, { 3 }))
+        assertEquals(true, shouldStartRestAfterSet(emptyList(), 1L, { 4 }, { null }))
+    }
+
+    @Test
+    fun `resolveRestDisplay shows added exercise name and set count without referencing completed routine`() {
+        val routineOrder = listOf(1L, 2L)
+        val names = mapOf(1L to "Bench Press", 2L to "Barbell Row", 99L to "Bicep Curl")
+        val done = mapOf(1L to 3, 2L to 3, 99L to 1)
+        val prescribed = mapOf(1L to 3, 2L to 3, 99L to 3)
+
+        val addedMeta = resolveRestDisplay(
+            routineOrder = routineOrder,
+            restedExerciseId = 99L,
+            namesById = names,
+            doneSets = { done[it] ?: 0 },
+            prescribedSets = { prescribed[it] },
+        )
+        assertEquals(RestDisplayMeta(99L, "Bicep Curl", "Set 1/3"), addedMeta)
+
+        // Unplanned added exercise omits denominator.
+        val unplannedMeta = resolveRestDisplay(
+            routineOrder = routineOrder,
+            restedExerciseId = 99L,
+            namesById = names,
+            doneSets = { done[it] ?: 0 },
+            prescribedSets = { null },
+        )
+        assertEquals(RestDisplayMeta(99L, "Bicep Curl", "Set 1"), unplannedMeta)
+
+        // Mid-routine transition cues the next exercise.
+        val transitionMeta = resolveRestDisplay(
+            routineOrder = routineOrder,
+            restedExerciseId = 1L,
+            namesById = names,
+            doneSets = { if (it == 1L) 3 else 0 },
+            prescribedSets = { prescribed[it] },
+        )
+        assertEquals(RestDisplayMeta(2L, "Barbell Row", "Next · Set 1/3"), transitionMeta)
+
+        // Preserves fallback label on adjust/restore when done count is 0.
+        val fallbackMeta = resolveRestDisplay(
+            routineOrder = routineOrder,
+            restedExerciseId = 99L,
+            namesById = names,
+            doneSets = { 0 },
+            prescribedSets = { 3 },
+            fallbackExerciseName = "Bicep Curl",
+            fallbackSetLabel = "Set 1/3",
+        )
+        assertEquals(RestDisplayMeta(99L, "Bicep Curl", "Set 1/3"), fallbackMeta)
+    }
 }
