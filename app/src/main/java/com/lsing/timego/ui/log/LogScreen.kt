@@ -483,10 +483,17 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                         }
                     } else if (page == ActiveLogPage.EXERCISE_PICKER.name) {
                         activeViewStateHolder.SaveableStateProvider("exercisePicker") {
+                            val activeRoutineId by viewModel.selectedRoutineId.collectAsStateWithLifecycle()
+                            val parsedSwaps = sessionSwapPairs.mapNotNull { pair ->
+                                pair.split(":").takeIf { it.size == 2 }?.let { (a, b) -> a.toLongOrNull()?.let { x -> b.toLongOrNull()?.let { y -> x to y } } }
+                            }
+                            val baseSessionIds = (routineExercisesById[activeRoutineId].orEmpty().map { it.id } + selectedExerciseIds).distinct()
                             ExercisePickerContent(
                                 exercises = viewModel.exerciseLibrary.collectAsStateWithLifecycle().value,
                                 viewModel = viewModel,
                                 activeTimer = activeTimer,
+                                sessionBaseExerciseIds = baseSessionIds,
+                                sessionSwaps = parsedSwaps,
                                 listOrder = ExerciseListOrder.valueOf(exerciseListOrderName),
                                 onListOrderChange = { exerciseListOrderName = it.name },
                                 searchQuery = librarySearchQuery,
@@ -494,6 +501,12 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                                 favoriteExerciseIds = viewModel.favoriteExerciseIds.collectAsStateWithLifecycle().value,
                                 onToggleFavorite = viewModel::toggleFavoriteExercise,
                                 onAddCustomExercise = viewModel::addCustomExercise,
+                                onMoveExercise = { fromId, toId ->
+                                    val (nextSelected, nextSwaps) = com.lsing.timego.domain.applyMoveExercise(selectedExerciseIds, parsedSwaps, fromId, toId)
+                                    selectedExerciseIds = nextSelected
+                                    sessionSwapPairs = nextSwaps.map { (a, b) -> "$a:$b" }
+                                    viewModel.recordSwap(fromId, toId)
+                                },
                                 onBack = { activeLogPageName = ActiveLogPage.SESSION.name },
                                 // First set from the picker: back to the session page with that exercise
                                 // expanded, where the next set, rest timer and Log button already live.
@@ -1221,6 +1234,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     }
     var showEndSessionConfirmation by remember { mutableStateOf(false) }
     var pendingMovePrompt by remember { mutableStateOf<PendingMoveSets?>(null) }
+    var pendingDuplicateFamily by remember { mutableStateOf<PendingDuplicateFamily?>(null) }
     val activeListState = rememberLazyListState(
         cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f),
     )
@@ -1384,6 +1398,45 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
         }
     }
 
+    pendingDuplicateFamily?.let { prompt ->
+        TimeGoDialog(
+            onDismissRequest = { pendingDuplicateFamily = null },
+            eyebrow = "DUPLICATE EXERCISE",
+            title = "Already in this session",
+            dismissButton = {
+                val dismiss = com.lsing.timego.ui.common.LocalTimeGoDialogDismiss.current
+                TextButton(
+                    onClick = {
+                        dismiss()
+                        onSelectExercise(prompt.targetExerciseId)
+                    },
+                ) { Text("Add separately") }
+            },
+            confirmButton = {
+                val dismiss = com.lsing.timego.ui.common.LocalTimeGoDialogDismiss.current
+                Button(
+                    onClick = {
+                        dismiss()
+                        val existingId = prompt.conflict.existingExercise.id
+                        if (prompt.conflict.existingSetCount > 0) {
+                            viewModel.moveActiveSessionSets(existingId, prompt.targetExerciseId) {
+                                onMoveExercise(existingId, prompt.targetExerciseId)
+                            }
+                        } else {
+                            onMoveExercise(existingId, prompt.targetExerciseId)
+                        }
+                    },
+                ) { Text("Move") }
+            },
+        ) {
+            Text(
+                com.lsing.timego.domain.duplicateFamilyPromptMessage(prompt.conflict),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
     if (showEndSessionConfirmation) {
         TimeGoDialog(
             onDismissRequest = { showEndSessionConfirmation = false },
@@ -1408,6 +1461,23 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+
+    val requestAddExercise: (Long) -> Unit = { targetId ->
+        val target = exercisesById[targetId]
+        val conflict = target?.let {
+            com.lsing.timego.domain.findSameFamilyConflict(
+                target = it,
+                sessionExercises = selectedExercises,
+                variantIndex = variantIndex,
+                sessionSetCountByExercise = activeSessionSetsByExercise.mapValues { (_, sets) -> sets.size },
+            )
+        }
+        if (conflict != null) {
+            pendingDuplicateFamily = PendingDuplicateFamily(conflict, targetId)
+        } else {
+            onSelectExercise(targetId)
         }
     }
 
@@ -1553,7 +1623,20 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                                     if (loggedCount > 0) {
                                         pendingMovePrompt = PendingMoveSets(exercise.id, toId, label, loggedCount)
                                     } else {
-                                        onSwapExercise(exercise.id, toId)
+                                        val conflict = exercisesById[toId]?.let {
+                                            com.lsing.timego.domain.findSameFamilyConflict(
+                                                target = it,
+                                                sessionExercises = selectedExercises,
+                                                variantIndex = variantIndex,
+                                                sessionSetCountByExercise = activeSessionSetsByExercise.mapValues { (_, sets) -> sets.size },
+                                                ignoreExerciseId = exercise.id,
+                                            )
+                                        }
+                                        if (conflict != null) {
+                                            pendingDuplicateFamily = PendingDuplicateFamily(conflict, toId)
+                                        } else {
+                                            onSwapExercise(exercise.id, toId)
+                                        }
                                     }
                                 }
                             },
@@ -1566,7 +1649,20 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                                     if (loggedCount > 0) {
                                         pendingMovePrompt = PendingMoveSets(exercise.id, toId, label, loggedCount)
                                     } else {
-                                        onSwapExercise(exercise.id, toId)
+                                        val conflict = exercisesById[toId]?.let {
+                                            com.lsing.timego.domain.findSameFamilyConflict(
+                                                target = it,
+                                                sessionExercises = selectedExercises,
+                                                variantIndex = variantIndex,
+                                                sessionSetCountByExercise = activeSessionSetsByExercise.mapValues { (_, sets) -> sets.size },
+                                                ignoreExerciseId = exercise.id,
+                                            )
+                                        }
+                                        if (conflict != null) {
+                                            pendingDuplicateFamily = PendingDuplicateFamily(conflict, toId)
+                                        } else {
+                                            onSwapExercise(exercise.id, toId)
+                                        }
                                     }
                                 }
                             },
@@ -1611,9 +1707,9 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                         favoriteExercises.forEach { exercise ->
                             AnimatedAssistChip(
                                 onClick = {
-                                    onSelectExercise(exercise.id)
+                                    requestAddExercise(exercise.id)
                                 },
-                                label = { Text(exercise.name) },
+                                label = { Text(LocalDisplayNames.current[exercise.name] ?: exercise.name) },
                             )
                         }
                     }
@@ -1631,7 +1727,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                     viewModel = viewModel,
                     quickAddScrollState = quickAddScrollState,
                     neglectedScrollState = neglectedScrollState,
-                    onAddExercise = onSelectExercise,
+                    onAddExercise = requestAddExercise,
                 )
             }
             item(key = "logExerciseAction") {
@@ -1650,6 +1746,17 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     }
     }
 }
+
+private data class PendingDuplicateFamily(
+    val conflict: com.lsing.timego.domain.SameFamilyConflict,
+    val targetExerciseId: Long,
+)
+
+private data class PendingPickerDuplicate(
+    val conflict: com.lsing.timego.domain.SameFamilyConflict,
+    val targetExerciseId: Long,
+    val logAction: () -> Unit,
+)
 
 private data class PendingMoveSets(
     val fromExerciseId: Long,
@@ -1728,6 +1835,8 @@ private fun ExercisePickerContent(
     exercises: List<com.lsing.timego.data.Exercise>,
     viewModel: LogViewModel,
     activeTimer: ActiveTimer?,
+    sessionBaseExerciseIds: List<Long>,
+    sessionSwaps: List<Pair<Long, Long>>,
     listOrder: ExerciseListOrder,
     onListOrderChange: (ExerciseListOrder) -> Unit,
     searchQuery: String,
@@ -1735,11 +1844,13 @@ private fun ExercisePickerContent(
     favoriteExerciseIds: Set<Long>,
     onToggleFavorite: (Long) -> Unit,
     onAddCustomExercise: (name: String, muscleGroups: List<String>, category: String) -> Unit,
+    onMoveExercise: (fromId: Long, toId: Long) -> Unit,
     onBack: () -> Unit,
     onSetLogged: (exerciseId: Long) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var expandedExerciseId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingPickerDuplicate by remember { mutableStateOf<PendingPickerDuplicate?>(null) }
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val holdSuggestions by viewModel.holdSuggestions.collectAsStateWithLifecycle()
     val lastWorkingSets by viewModel.lastWorkingSets.collectAsStateWithLifecycle()
@@ -1772,6 +1883,64 @@ private fun ExercisePickerContent(
     }
     val muscleContext = expandedExerciseId?.let { id ->
         exercises.firstOrNull { it.id == id }?.muscleGroups?.let(::formatMuscleGroupList)
+    }
+    val exercisesById = remember(exercises) { exercises.associateBy { it.id } }
+    val activeSessionExercises = remember(sessionBaseExerciseIds, sessionSwaps, activeSessionSetsByExercise, exercisesById) {
+        com.lsing.timego.domain.applySessionSwaps(sessionBaseExerciseIds, sessionSwaps, activeSessionSetsByExercise.keys)
+            .mapNotNull { exercisesById[it] }
+    }
+    fun logWithDuplicateCheck(exercise: com.lsing.timego.data.Exercise, action: () -> Unit) {
+        val conflict = com.lsing.timego.domain.findSameFamilyConflict(
+            target = exercise,
+            sessionExercises = activeSessionExercises,
+            variantIndex = variantIndex,
+            sessionSetCountByExercise = activeSessionSetsByExercise.mapValues { (_, sets) -> sets.size },
+        )
+        if (conflict != null) {
+            pendingPickerDuplicate = PendingPickerDuplicate(conflict, exercise.id, action)
+        } else {
+            action()
+        }
+    }
+    pendingPickerDuplicate?.let { prompt ->
+        TimeGoDialog(
+            onDismissRequest = { pendingPickerDuplicate = null },
+            eyebrow = "DUPLICATE EXERCISE",
+            title = "Already in this session",
+            dismissButton = {
+                val dismiss = com.lsing.timego.ui.common.LocalTimeGoDialogDismiss.current
+                TextButton(
+                    onClick = {
+                        dismiss()
+                        prompt.logAction()
+                    },
+                ) { Text("Add separately") }
+            },
+            confirmButton = {
+                val dismiss = com.lsing.timego.ui.common.LocalTimeGoDialogDismiss.current
+                Button(
+                    onClick = {
+                        dismiss()
+                        val existingId = prompt.conflict.existingExercise.id
+                        if (prompt.conflict.existingSetCount > 0) {
+                            viewModel.moveActiveSessionSets(existingId, prompt.targetExerciseId) {
+                                onMoveExercise(existingId, prompt.targetExerciseId)
+                                prompt.logAction()
+                            }
+                        } else {
+                            onMoveExercise(existingId, prompt.targetExerciseId)
+                            prompt.logAction()
+                        }
+                    },
+                ) { Text("Move") }
+            },
+        ) {
+            Text(
+                com.lsing.timego.domain.duplicateFamilyPromptMessage(prompt.conflict),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     if (showAddDialog) {
         AddExerciseDialog(
@@ -1894,16 +2063,22 @@ private fun ExercisePickerContent(
                             expandedExerciseId = if (expandedExerciseId == exercise.id) null else exercise.id
                         },
                         onLogStrength = { weight, reps, target, isWarmup, addedWeightKg, rpe, provenance ->
-                            viewModel.logSet(exercise.id, weight, reps, target, isWarmup, addedWeightKg, rpe, provenance)
-                            onSetLogged(exercise.id)
+                            logWithDuplicateCheck(exercise) {
+                                viewModel.logSet(exercise.id, weight, reps, target, isWarmup, addedWeightKg, rpe, provenance)
+                                onSetLogged(exercise.id)
+                            }
                         },
                         onLogCardio = { duration, distance ->
-                            viewModel.logCardioSet(exercise.id, duration, distance)
-                            onSetLogged(exercise.id)
+                            logWithDuplicateCheck(exercise) {
+                                viewModel.logCardioSet(exercise.id, duration, distance)
+                                onSetLogged(exercise.id)
+                            }
                         },
                         onLogHold = { duration, target, isWarmup, provenance ->
-                            viewModel.logHoldSet(exercise.id, duration, target, isWarmup, provenance)
-                            onSetLogged(exercise.id)
+                            logWithDuplicateCheck(exercise) {
+                                viewModel.logHoldSet(exercise.id, duration, target, isWarmup, provenance)
+                                onSetLogged(exercise.id)
+                            }
                         },
                         onStartTimer = { viewModel.startTimer(exercise.id) },
                         onCancelTimer = { viewModel.clearActiveTimer(exercise.id) },

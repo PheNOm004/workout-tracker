@@ -285,6 +285,48 @@ fun applyMoveExercise(
     return nextSelected to (cleanedSwaps + (fromId to toId))
 }
 
+data class SameFamilyConflict(
+    val existingExercise: Exercise,
+    val familyName: String,
+    val existingVariantLabel: String,
+    val existingSetCount: Int,
+)
+
+/** Returns a conflict if [target] belongs to a variant family that already has a different variant
+ *  in [sessionExercises] (excluding [ignoreExerciseId]), or null when safe to add without creating
+ *  a duplicate family card. */
+fun findSameFamilyConflict(
+    target: Exercise,
+    sessionExercises: List<Exercise>,
+    variantIndex: VariantIndex,
+    sessionSetCountByExercise: Map<Long, Int>,
+    ignoreExerciseId: Long? = null,
+): SameFamilyConflict? {
+    val targetInfo = variantIndex.infoOf(target) ?: return null
+    if (!variantIndex.hasChoices(target)) return null
+    val existing = sessionExercises.firstOrNull { other ->
+        other.id != target.id &&
+            other.id != ignoreExerciseId &&
+            variantIndex.infoOf(other)?.familyKey == targetInfo.familyKey
+    } ?: return null
+    val variantLabel = variantIndex.qualifierOf(existing) ?: existing.name
+    return SameFamilyConflict(
+        existingExercise = existing,
+        familyName = targetInfo.familyName,
+        existingVariantLabel = variantLabel,
+        existingSetCount = sessionSetCountByExercise[existing.id] ?: 0,
+    )
+}
+
+fun duplicateFamilyPromptMessage(conflict: SameFamilyConflict): String {
+    val setPart = when (conflict.existingSetCount) {
+        0 -> "no sets yet"
+        1 -> "1 set"
+        else -> "${conflict.existingSetCount} sets"
+    }
+    return "${conflict.familyName} is already in this session on ${conflict.existingVariantLabel} ($setPart). Move or add separately?"
+}
+
 /** The library as the collapsed exercise picker lists it: one row per equipment family. The row shown is the one picked on screen,
  *  else the equipment used last time, else the family's primary row. A family sits where its first member sits. */
 fun pickerRepresentatives(

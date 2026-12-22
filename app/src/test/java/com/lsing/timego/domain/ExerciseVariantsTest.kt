@@ -318,4 +318,44 @@ class ExerciseVariantsTest {
         val (sel2, swaps2) = applyMoveExercise(selectedIds = sel1, swaps = swaps1, fromId = 116L, toId = 111L)
         assertEquals(listOf(111L), applySessionSwaps(sel2, swaps2, loggedIds = setOf(111L)))
     }
+
+    @Test
+    fun findSameFamilyConflictDetectsExistingDifferentVariantAndFormatsWarning() {
+        val dbLat = ex("Lateral Raise", "k.lat-raise", "SIDE_DELTS")
+        val cableLat = ex("Cable Lateral Raise", "k.cable-lat", "SIDE_DELTS")
+        val familyMembers = mapOf(
+            "k.lat-raise" to VariantMember("family.lateral-raise", "Lateral Raise", "Dumbbell", "k.lat-raise"),
+            "k.cable-lat" to VariantMember("family.lateral-raise", "Lateral Raise", "Cable", "k.lat-raise"),
+        )
+        val index = buildVariantIndex(listOf(dbLat, cableLat, plank), equipmentOf = { null }, members = familyMembers)
+
+        val conflict = findSameFamilyConflict(
+            target = cableLat,
+            sessionExercises = listOf(dbLat, plank),
+            variantIndex = index,
+            sessionSetCountByExercise = mapOf(dbLat.id to 1),
+        )!!
+        assertEquals(dbLat, conflict.existingExercise)
+        assertEquals("Lateral Raise", conflict.familyName)
+        assertEquals("Dumbbell", conflict.existingVariantLabel)
+        assertEquals(1, conflict.existingSetCount)
+        assertEquals(
+            "Lateral Raise is already in this session on Dumbbell (1 set). Move or add separately?",
+            duplicateFamilyPromptMessage(conflict),
+        )
+
+        // Same variant already in session is not a duplicate conflict
+        assertNull(findSameFamilyConflict(dbLat, listOf(dbLat), index, mapOf(dbLat.id to 1)))
+        // Non-variant exercise has no conflict
+        assertNull(findSameFamilyConflict(plank, listOf(dbLat, plank), index, emptyMap()))
+        // Zero sets and plural sets wording
+        assertEquals(
+            "Lateral Raise is already in this session on Dumbbell (no sets yet). Move or add separately?",
+            duplicateFamilyPromptMessage(conflict.copy(existingSetCount = 0)),
+        )
+        assertEquals(
+            "Lateral Raise is already in this session on Dumbbell (2 sets). Move or add separately?",
+            duplicateFamilyPromptMessage(conflict.copy(existingSetCount = 2)),
+        )
+    }
 }
