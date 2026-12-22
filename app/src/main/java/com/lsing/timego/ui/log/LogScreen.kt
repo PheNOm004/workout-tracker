@@ -1993,6 +1993,7 @@ private fun ExerciseRowHeader(
     onToggle: () -> Unit,
     todaySummary: String? = null,
     todaySetCount: Int = 0,
+    targetSetCount: Int? = null,
     hideBadgeWhenExpanded: Boolean = false,
     variantBar: (@Composable () -> Unit)? = null,
 ) {
@@ -2039,6 +2040,21 @@ private fun ExerciseRowHeader(
                 }
             } else {
                 Text(shownName, style = MaterialTheme.typography.titleSmall)
+            }
+            if (!expanded) {
+                com.lsing.timego.domain.collapsedCardMeta(
+                    qualifier = LocalVariantQualifiers.current[exerciseName],
+                    loggedSets = todaySetCount,
+                    targetSets = targetSetCount,
+                )?.let { collapsedMeta ->
+                    Text(
+                        collapsedMeta,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
             }
             // Picker rows only (LocalKeepCardHeaderVisible is provided there): look-alike names need telling apart before a tap.
             if (LocalKeepCardHeaderVisible.current) LocalExerciseSubtitles.current[exerciseName]?.let { subtitle ->
@@ -2343,6 +2359,7 @@ private fun StrengthLogRow(
             },
             todaySummary = todayHint,
             todaySetCount = workingToday.size,
+            targetSetCount = prescription?.sets,
             hideBadgeWhenExpanded = true,
             variantBar = if (hasVariants) {
                 {

@@ -256,4 +256,31 @@ class ExerciseVariantsTest {
         assertEquals("Tricep Pushdown", index.displayName(barPushdown))
         assertEquals("Bar grip", index.qualifierOf(barPushdown))
     }
+
+    @Test
+    fun collapsedCardMetaDistinguishesSameFamilyVariantsAndShowsSetProgress() {
+        val dbLat = ex("Lateral Raise", "k.lat-raise", "SIDE_DELTS")
+        val cableLat = ex("Cable Lateral Raise", "k.cable-lat", "SIDE_DELTS")
+        val bandLat = ex("Lateral Raise (Band)", "k.lat-raise#band", "SIDE_DELTS")
+        val familyMembers = mapOf(
+            "k.lat-raise" to VariantMember("family.lateral-raise", "Lateral Raise", "Dumbbell", "k.lat-raise"),
+            "k.cable-lat" to VariantMember("family.lateral-raise", "Lateral Raise", "Cable", "k.lat-raise"),
+        )
+        val index = buildVariantIndex(listOf(dbLat, cableLat, bandLat), equipmentOf = { null }, members = familyMembers)
+
+        val dbMeta = collapsedCardMeta(index.qualifierOf(dbLat), loggedSets = 1, targetSets = 3)
+        val cableMeta = collapsedCardMeta(index.qualifierOf(cableLat), loggedSets = 1, targetSets = 3)
+        val bandMeta = collapsedCardMeta(index.qualifierOf(bandLat), loggedSets = 1, targetSets = 3)
+
+        assertEquals("Dumbbell \u00b7 1 of 3 sets", dbMeta)
+        assertEquals("Cable \u00b7 1 of 3 sets", cableMeta)
+        assertEquals("Band \u00b7 1 of 3 sets", bandMeta)
+        assertEquals(3, setOf(dbMeta, cableMeta, bandMeta).size)
+
+        assertEquals("Cable \u00b7 2 sets", collapsedCardMeta("Cable", loggedSets = 2, targetSets = null))
+        assertEquals("Cable \u00b7 1 set", collapsedCardMeta("Cable", loggedSets = 1, targetSets = null))
+        assertEquals("Cable", collapsedCardMeta("Cable", loggedSets = 0, targetSets = null))
+        assertEquals("1 of 3 sets", collapsedCardMeta(null, loggedSets = 1, targetSets = 3))
+        assertNull(collapsedCardMeta(null, loggedSets = 0, targetSets = null))
+    }
 }

@@ -234,6 +234,20 @@ fun buildVariantIndex(
     return VariantIndex(infoById, choices, infoById.values.associate { it.familyKey to it.primaryKey }, grips)
 }
 
+/** Secondary line on a collapsed exercise card combining its equipment/grip [qualifier] and
+ *  today's set progress (e.g. "Cable · 1 of 3 sets", "Dumbbell · 1 set", "Cable").
+ *  Ensures two cards from the same variant family never look identical when collapsed. */
+fun collapsedCardMeta(qualifier: String?, loggedSets: Int, targetSets: Int?): String? {
+    val setText = when {
+        targetSets != null && targetSets > 0 -> "$loggedSets of $targetSets ${if (targetSets == 1) "set" else "sets"}"
+        loggedSets > 0 -> "$loggedSets ${if (loggedSets == 1) "set" else "sets"}"
+        else -> null
+    }
+    return listOfNotNull(qualifier?.takeIf { it.isNotBlank() }, setText)
+        .joinToString(" \u00b7 ")
+        .ifEmpty { null }
+}
+
 /** The library as the collapsed exercise picker lists it: one row per equipment family. The row shown is the one picked on screen,
  *  else the equipment used last time, else the family's primary row. A family sits where its first member sits. */
 fun pickerRepresentatives(
