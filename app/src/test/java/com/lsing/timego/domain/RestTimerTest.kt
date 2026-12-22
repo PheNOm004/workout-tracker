@@ -1,6 +1,10 @@
 package com.lsing.timego.domain
 
+import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS
+import com.lsing.timego.profile.ExperienceLevel
+import com.lsing.timego.profile.TrainingGoal
+import com.lsing.timego.profile.TrainingProfile
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -220,5 +224,38 @@ class RestTimerTest {
             fallbackSetLabel = "Set 1/3",
         )
         assertEquals(RestDisplayMeta(99L, "Bicep Curl", "Set 1/3"), fallbackMeta)
+    }
+
+    @Test
+    fun `standalone prescription drives adaptive rest duration, set label, and final-set skip for added exercises`() {
+        val curl = Exercise(
+            id = 99L,
+            name = "Bicep Curl",
+            muscleGroups = listOf("BICEPS"),
+            category = "STRENGTH",
+            isCustom = false,
+            loggingType = "WEIGHT_REPS",
+        )
+        val profile = TrainingProfile(
+            experience = ExperienceLevel.INTERMEDIATE,
+            goal = TrainingGoal.HYPERTROPHY,
+        )
+        val standalone = requireNotNull(prescribeStandalone(curl, profile))
+        // Small-muscle hypertrophy rest range is 45..90s -> midpoint 67s (not default 120s).
+        assertEquals(67, restSecondsFor(standalone, defaultSeconds = 120, adaptive = true, lastRpe = null))
+        assertEquals(97, restSecondsFor(standalone, defaultSeconds = 120, adaptive = true, lastRpe = 9))
+        assertEquals(120, restSecondsFor(standalone, defaultSeconds = 120, adaptive = false, lastRpe = 9))
+
+        val routineOrder = listOf(1L, 2L)
+        assertEquals(true, shouldStartRestAfterSet(routineOrder, curl.id, { 1 }, { if (it == curl.id) standalone.sets else 3 }))
+        assertEquals(false, shouldStartRestAfterSet(routineOrder, curl.id, { standalone.sets }, { if (it == curl.id) standalone.sets else 3 }))
+        val meta = resolveRestDisplay(
+            routineOrder = routineOrder,
+            restedExerciseId = curl.id,
+            namesById = mapOf(curl.id to curl.name),
+            doneSets = { 1 },
+            prescribedSets = { if (it == curl.id) standalone.sets else 3 },
+        )
+        assertEquals(RestDisplayMeta(curl.id, "Bicep Curl", "Set 1/${standalone.sets}"), meta)
     }
 }

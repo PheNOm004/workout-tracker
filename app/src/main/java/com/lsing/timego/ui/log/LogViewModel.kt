@@ -1274,13 +1274,20 @@ class LogViewModel(
         viewModelScope.launch { settingsRepository.toggleFavoriteExercise(exerciseId) }
     }
 
+    /** Routine prescription when present, else the standalone starting-rule prescription for ad hoc
+     *  and freeform exercises — matching [LogScreen] and [refreshSuggestions]. */
+    private fun prescriptionFor(exerciseId: Long): com.lsing.timego.data.Prescription? {
+        val exercise = allExercises.firstOrNull { it.id == exerciseId } ?: return null
+        return activePrescriptions.value[exercise.name]
+            ?: com.lsing.timego.domain.prescribeStandalone(exercise, currentTrainingProfile)
+    }
+
     /** Starts the rest countdown after a working set: the active program's prescribed rest when there is
      *  one, else the user's default. A default of 0 turns the timer off entirely. */
     private fun startRest(exerciseId: Long, lastRpe: Int? = null, justLoggedWorkingSet: Boolean = false) {
         if (_restDefaultSeconds.value <= 0) return
         val routineId = _selectedRoutineId.value
         val order = if (routineId != null) _routineExercisesById.value[routineId]?.map { it.id }.orEmpty() else emptyList()
-        val namesById = allExercises.associate { it.id to it.name }
         val shouldStart = com.lsing.timego.domain.shouldStartRestAfterSet(
             routineOrder = order,
             exerciseId = exerciseId,
@@ -1288,15 +1295,14 @@ class LogViewModel(
                 _activeSessionSetsByExercise.value[id].orEmpty().count { !it.isWarmup } +
                     if (justLoggedWorkingSet && id == exerciseId) 1 else 0
             },
-            prescribedSets = { id -> activePrescriptions.value[namesById[id]]?.sets },
+            prescribedSets = { id -> prescriptionFor(id)?.sets },
         )
         if (!shouldStart) {
             dismissRest()
             return
         }
-        val name = namesById[exerciseId]
         val seconds = com.lsing.timego.domain.readinessRestSeconds(
-            com.lsing.timego.domain.restSecondsFor(activePrescriptions.value[name], _restDefaultSeconds.value, _restAdaptive.value, lastRpe),
+            com.lsing.timego.domain.restSecondsFor(prescriptionFor(exerciseId), _restDefaultSeconds.value, _restAdaptive.value, lastRpe),
             effectiveReadiness(),
         )
         restExerciseId = exerciseId
@@ -1333,7 +1339,7 @@ class LogViewModel(
             restedExerciseId = restExerciseId,
             namesById = namesById,
             doneSets = doneSetsFor,
-            prescribedSets = { id -> activePrescriptions.value[namesById[id]]?.sets },
+            prescribedSets = { id -> prescriptionFor(id)?.sets },
             fallbackExerciseName = fallbackExerciseName,
             fallbackSetLabel = fallbackSetLabel,
         )
@@ -1450,12 +1456,11 @@ class LogViewModel(
         val restedId = restExerciseId ?: return
         val routineId = _selectedRoutineId.value ?: return
         val order = _routineExercisesById.value[routineId]?.map { it.id } ?: return
-        val namesById = allExercises.associate { it.id to it.name }
         val next = com.lsing.timego.domain.nextExerciseAfterRest(
             orderedIds = order,
             restedId = restedId,
             doneSets = { id -> _activeSessionSetsByExercise.value[id].orEmpty().count { !it.isWarmup } },
-            prescribedSets = { id -> activePrescriptions.value[namesById[id]]?.sets },
+            prescribedSets = { id -> prescriptionFor(id)?.sets },
         ) ?: return
         _advanceToExercise.tryEmit(AdvanceRequest(next, userInitiated))
     }
@@ -1490,9 +1495,9 @@ class LogViewModel(
         _rpePromptSetId.value = null
         viewModelScope.launch { repository.setSetRpe(setId, rpe) }
         val current = _restTimer.value ?: return
-        val exerciseName = restExerciseId?.let { id -> allExercises.firstOrNull { it.id == id }?.name }
+        val prescription = restExerciseId?.let(::prescriptionFor)
         val seconds = com.lsing.timego.domain.readinessRestSeconds(
-            com.lsing.timego.domain.restSecondsFor(activePrescriptions.value[exerciseName], _restDefaultSeconds.value, _restAdaptive.value, rpe),
+            com.lsing.timego.domain.restSecondsFor(prescription, _restDefaultSeconds.value, _restAdaptive.value, rpe),
             effectiveReadiness(),
         )
         val saved = RestTimerPrefs.read(getApplication())
