@@ -259,7 +259,7 @@ class NeglectedExerciseRecommendationTest {
             today = today,
         )
         assertEquals(dumbbellCalf.id, familiar.single().exercise.id)
-        assertEquals("Calf Raise", familiar.single().displayName)
+        assertEquals(variantIndex.displayName(dumbbellCalf), familiar.single().displayName)
 
         // Never-trained case: prefers canonical default key (standing_calf_raise) over alphabetical (dumbbell_calf_raise)
         val fallback = recommendNeglectedMuscleExercises(
@@ -274,7 +274,7 @@ class NeglectedExerciseRecommendationTest {
             today = today,
         )
         assertEquals(standingCalf.id, fallback.single().exercise.id)
-        assertEquals("Calf Raise", fallback.single().displayName)
+        assertEquals(variantIndex.displayName(standingCalf), fallback.single().displayName)
     }
 
     @Test
