@@ -82,6 +82,9 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     private val _restTimerSeconds = MutableStateFlow(SettingsRepository.DEFAULT_REST_TIMER_SECONDS)
     val restTimerSeconds: StateFlow<Int> = _restTimerSeconds.asStateFlow()
 
+    private val _restHeadsUpSeconds = MutableStateFlow(SettingsRepository.DEFAULT_REST_HEADS_UP_SECONDS)
+    val restHeadsUpSeconds: StateFlow<Int> = _restHeadsUpSeconds.asStateFlow()
+
     private val _holdDelaySeconds = MutableStateFlow(SettingsRepository.DEFAULT_HOLD_DELAY_SECONDS)
     val holdDelaySeconds: StateFlow<Int> = _holdDelaySeconds.asStateFlow()
 
@@ -153,6 +156,9 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
                         }
                         launch {
                             settingsRepository.restTimerSeconds.collect { _restTimerSeconds.value = it }
+                        }
+                        launch {
+                            settingsRepository.restHeadsUpSeconds.collect { _restHeadsUpSeconds.value = it }
                         }
                         launch {
                             settingsRepository.restAdaptive.collect { _restAdaptive.value = it }
@@ -259,6 +265,11 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
 
     fun setRestTimerSeconds(seconds: Int) {
         viewModelScope.launch { settingsRepository.setRestTimerSeconds(seconds.coerceIn(0, 600)) }
+    }
+
+    fun setRestHeadsUpSeconds(seconds: Int) {
+        val allowed = if (seconds in setOf(0, 5, 10, 15)) seconds else SettingsRepository.DEFAULT_REST_HEADS_UP_SECONDS
+        viewModelScope.launch { settingsRepository.setRestHeadsUpSeconds(allowed) }
     }
 
     fun setHoldDelaySeconds(seconds: Int) {

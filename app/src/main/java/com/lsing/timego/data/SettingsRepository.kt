@@ -33,6 +33,11 @@ class SettingsRepository(private val context: Context) {
         prefs[REST_TIMER_SECONDS_KEY] ?: DEFAULT_REST_TIMER_SECONDS
     }
 
+    /** Optional quieter heads-up before rest ends (0 = off, 5, 10, or 15 seconds; default 10 s). */
+    val restHeadsUpSeconds: Flow<Int> = context.settingsDataStore.data.map { prefs ->
+        prefs[REST_HEADS_UP_SECONDS_KEY] ?: DEFAULT_REST_HEADS_UP_SECONDS
+    }
+
     /** Adaptive rest adjusts to the program and the last set's RPE; static always uses [restTimerSeconds]. */
     val readinessTapEnabled: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
         prefs[READINESS_TAP_KEY] ?: false
@@ -87,6 +92,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setRestTimerSeconds(seconds: Int) {
         context.settingsDataStore.edit { prefs -> prefs[REST_TIMER_SECONDS_KEY] = seconds }
+    }
+
+    suspend fun setRestHeadsUpSeconds(seconds: Int) {
+        context.settingsDataStore.edit { prefs -> prefs[REST_HEADS_UP_SECONDS_KEY] = seconds }
     }
 
     suspend fun setReadinessTapEnabled(enabled: Boolean) {
@@ -215,6 +224,7 @@ class SettingsRepository(private val context: Context) {
     companion object {
         const val DEFAULT_HOLD_DELAY_SECONDS = 5
         const val DEFAULT_REST_TIMER_SECONDS = 120
+        const val DEFAULT_REST_HEADS_UP_SECONDS = com.lsing.timego.domain.DEFAULT_REST_HEADS_UP_SECONDS
         const val DEFAULT_BLOCK_WEEKS = 6
         const val MIN_BLOCK_WEEKS = 6
         const val MAX_BLOCK_WEEKS = 8
@@ -226,6 +236,7 @@ class SettingsRepository(private val context: Context) {
         private val HOLD_DELAY_SECONDS_KEY = intPreferencesKey("hold_delay_seconds")
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         private val REST_TIMER_SECONDS_KEY = intPreferencesKey("rest_timer_seconds")
+        private val REST_HEADS_UP_SECONDS_KEY = intPreferencesKey("rest_heads_up_seconds")
         private val READINESS_TAP_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("readiness_tap")
         private val REST_ADAPTIVE_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("rest_adaptive")
         private val COMBINED_ENTRY_IDS_KEY = stringSetPreferencesKey("combined_entry_exercise_ids")

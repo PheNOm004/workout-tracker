@@ -65,6 +65,8 @@ fun SettingsBottomSheet(
     onSetBlockLengthWeeks: (Int) -> Unit,
     restTimerSeconds: Int,
     onSetRestTimerSeconds: (Int) -> Unit,
+    restHeadsUpSeconds: Int,
+    onSetRestHeadsUpSeconds: (Int) -> Unit,
     restAdaptive: Boolean,
     onSetRestAdaptive: (Boolean) -> Unit,
     readinessTapEnabled: Boolean,
@@ -190,6 +192,26 @@ fun SettingsBottomSheet(
                     },
                     checked = restAdaptive,
                     onChange = onSetRestAdaptive,
+                )
+                SettingsDivider()
+                SettingChoice(label = "Rest heads-up") {
+                    listOf(0 to "Off", 5 to "5 s", 10 to "10 s", 15 to "15 s").forEach { (seconds, label) ->
+                        FilterChip(
+                            selected = restHeadsUpSeconds == seconds,
+                            onClick = { onSetRestHeadsUpSeconds(seconds) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                Text(
+                    if (restHeadsUpSeconds == 0) {
+                        "Off. Only alerts when rest ends."
+                    } else {
+                        "Quiet vibration $restHeadsUpSeconds s before rest ends so you can get set up."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Spacing.ExtraSmall),
                 )
                 SettingsDivider()
                 SettingSwitch(
