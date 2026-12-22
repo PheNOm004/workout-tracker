@@ -202,3 +202,86 @@ fun formatRestClock(remainingSeconds: Int): String {
 
 const val MIN_REST_SECONDS = 5
 const val DEFAULT_REST_SECONDS = 120
+const val DEFAULT_REST_HEADS_UP_SECONDS = 10
+const val MIN_REST_FOR_HEADS_UP_SECONDS = 20
+
+data class HeadsUpSchedule(
+    val triggerAtMillis: Long,
+    val leadSeconds: Int,
+)
+
+/** Effective heads-up lead time in seconds, or null when heads-up is disabled or the rest is too short.
+ *  Rests shorter than [MIN_REST_FOR_HEADS_UP_SECONDS] get no heads-up; otherwise the lead time is capped
+ *  at one third of [totalSeconds]. */
+fun effectiveHeadsUpLeadSeconds(totalSeconds: Int, configuredLeadSeconds: Int): Int? {
+    if (configuredLeadSeconds <= 0 || totalSeconds < MIN_REST_FOR_HEADS_UP_SECONDS) return null
+    val capped = minOf(configuredLeadSeconds, totalSeconds / 3)
+    return capped.takeIf { it > 0 }
+}
+
+/** Computes when the heads-up alarm should fire for [state], or null when heads-up is off, the rest is
+ *  too short, or the remaining time is already at or below the lead time. */
+fun headsUpAtMillis(
+    state: RestTimerState,
+    configuredLeadSeconds: Int,
+    nowMillis: Long,
+): HeadsUpSchedule? {
+    val leadSeconds = effectiveHeadsUpLeadSeconds(state.totalSeconds, configuredLeadSeconds) ?: return null
+    val triggerAt = state.endAtMillis - leadSeconds * 1000L
+    if (triggerAt <= nowMillis) return null
+    return HeadsUpSchedule(triggerAtMillis = triggerAt, leadSeconds = leadSeconds)
+}
+
+/** True only when a heads-up alert should fire: matches the active timer end time, has not already fired
+ *  for this rest, the main end alert has not fired, the clock reached the heads-up target (within 500ms),
+ *  and the rest has not already ended. */
+fun shouldFireRestHeadsUp(
+    currentEndAtMillis: Long,
+    expectedEndAtMillis: Long,
+    headsUpAtMillis: Long,
+    headsUpAlertedEndAtMillis: Long,
+    endAlertedEndAtMillis: Long,
+    nowMillis: Long,
+): Boolean =
+    currentEndAtMillis > 0L &&
+        currentEndAtMillis == expectedEndAtMillis &&
+        headsUpAtMillis in 1L until currentEndAtMillis &&
+        headsUpAlertedEndAtMillis != currentEndAtMillis &&
+        endAlertedEndAtMillis != currentEndAtMillis &&
+        nowMillis >= headsUpAtMillis - 500L &&
+        nowMillis < currentEndAtMillis - 500L
+
+/** Decides how [RestAlarmReceiver] should handle an incoming heads-up alarm broadcast. */
+fun restHeadsUpDisposition(
+    currentEndAtMillis: Long,
+    expectedEndAtMillis: Long,
+    headsUpAtMillis: Long,
+    headsUpAlertedEndAtMillis: Long,
+    endAlertedEndAtMillis: Long,
+    nowMillis: Long,
+): RestAlarmDisposition {
+    if (currentEndAtMillis <= 0L ||
+        currentEndAtMillis != expectedEndAtMillis ||
+        headsUpAtMillis !in 1L until currentEndAtMillis ||
+        headsUpAlertedEndAtMillis == currentEndAtMillis ||
+        endAlertedEndAtMillis == currentEndAtMillis ||
+        nowMillis >= currentEndAtMillis - 500L
+    ) {
+        return RestAlarmDisposition.IGNORE
+    }
+    val remaining = headsUpAtMillis - nowMillis
+    return when {
+        remaining <= 500L -> RestAlarmDisposition.DELIVER_NOW
+        remaining <= MAX_ALARM_SHORT_WAIT_MILLIS -> RestAlarmDisposition.WAIT_SHORT
+        else -> RestAlarmDisposition.RESCHEDULE
+    }
+}
+
+fun formatHeadsUpNotificationText(
+    leadSeconds: Int,
+    exerciseName: String?,
+    setLabel: String?,
+): String {
+    val target = exerciseName?.takeIf { it.isNotBlank() } ?: setLabel?.takeIf { it.isNotBlank() }
+    return if (target != null) "Next set in $leadSeconds s: $target" else "Next set in $leadSeconds s"
+}

@@ -285,4 +285,84 @@ class RestTimerTest {
         // No just-logged set -> plain working-set count.
         assertEquals(2, workingSetCountAfterLog(listOf(warmup, set1, set2), justLoggedSetId = null))
     }
+
+    @Test
+    fun `effectiveHeadsUpLeadSeconds enforces off, minimum 20s rest, and one-third cap`() {
+        assertEquals(null, effectiveHeadsUpLeadSeconds(totalSeconds = 120, configuredLeadSeconds = 0))
+        assertEquals(null, effectiveHeadsUpLeadSeconds(totalSeconds = 19, configuredLeadSeconds = 10))
+        assertEquals(6, effectiveHeadsUpLeadSeconds(totalSeconds = 20, configuredLeadSeconds = 10))
+        assertEquals(8, effectiveHeadsUpLeadSeconds(totalSeconds = 24, configuredLeadSeconds = 15))
+        assertEquals(10, effectiveHeadsUpLeadSeconds(totalSeconds = 30, configuredLeadSeconds = 10))
+        assertEquals(10, effectiveHeadsUpLeadSeconds(totalSeconds = 30, configuredLeadSeconds = 15))
+        assertEquals(15, effectiveHeadsUpLeadSeconds(totalSeconds = 45, configuredLeadSeconds = 15))
+        assertEquals(10, effectiveHeadsUpLeadSeconds(totalSeconds = 120, configuredLeadSeconds = 10))
+    }
+
+    @Test
+    fun `headsUpAtMillis schedules before end, moves on +15s and -15s, and skips when remaining is too short`() {
+        val rest = RestTimerState(startedAtMillis = 1_000L, totalSeconds = 60) // endAt = 61_000
+        assertEquals(
+            HeadsUpSchedule(triggerAtMillis = 51_000L, leadSeconds = 10),
+            headsUpAtMillis(rest, configuredLeadSeconds = 10, nowMillis = 1_000L),
+        )
+
+        // +15s moves the heads-up later by 15s.
+        val plus15 = rest.extendedBy(15, nowMillis = 10_000L) // endAt = 76_000
+        assertEquals(
+            HeadsUpSchedule(triggerAtMillis = 66_000L, leadSeconds = 10),
+            headsUpAtMillis(plus15, configuredLeadSeconds = 10, nowMillis = 10_000L),
+        )
+
+        // -15s moves the heads-up earlier by 15s when still in the future.
+        val minus15 = rest.extendedBy(-15, nowMillis = 10_000L) // endAt = 46_000
+        assertEquals(
+            HeadsUpSchedule(triggerAtMillis = 36_000L, leadSeconds = 10),
+            headsUpAtMillis(minus15, configuredLeadSeconds = 10, nowMillis = 10_000L),
+        )
+
+        // -15s when remaining time drops to <= lead time cancels the heads-up.
+        assertEquals(null, headsUpAtMillis(minus15, configuredLeadSeconds = 10, nowMillis = 36_000L))
+
+        // Already past the heads-up point or already ended -> null.
+        assertEquals(null, headsUpAtMillis(rest, configuredLeadSeconds = 10, nowMillis = 51_000L))
+        assertEquals(null, headsUpAtMillis(rest, configuredLeadSeconds = 10, nowMillis = 65_000L))
+
+        // +15s on an already-ended rest creates a 15s rest (< 20s minimum) -> no heads-up.
+        val extendedAfterOver = rest.extendedBy(15, nowMillis = 70_000L)
+        assertEquals(null, headsUpAtMillis(extendedAfterOver, configuredLeadSeconds = 10, nowMillis = 70_000L))
+    }
+
+    @Test
+    fun `shouldFireRestHeadsUp and restHeadsUpDisposition guard against duplicates, stale alarms, and firing after end`() {
+        val endAt = 61_000L
+        val headsUpAt = 51_000L
+        // On-time fire
+        assertEquals(true, shouldFireRestHeadsUp(endAt, endAt, headsUpAt, 0L, 0L, 51_000L))
+        assertEquals(RestAlarmDisposition.DELIVER_NOW, restHeadsUpDisposition(endAt, endAt, headsUpAt, 0L, 0L, 51_000L))
+        // Within 500ms tolerance
+        assertEquals(true, shouldFireRestHeadsUp(endAt, endAt, headsUpAt, 0L, 0L, 50_600L))
+        // Short early wakeup -> WAIT_SHORT
+        assertEquals(RestAlarmDisposition.WAIT_SHORT, restHeadsUpDisposition(endAt, endAt, headsUpAt, 0L, 0L, 48_000L))
+        // Large early wakeup -> RESCHEDULE
+        assertEquals(RestAlarmDisposition.RESCHEDULE, restHeadsUpDisposition(endAt, endAt, headsUpAt, 0L, 0L, 40_000L))
+        // Already fired heads-up (dedupe)
+        assertEquals(false, shouldFireRestHeadsUp(endAt, endAt, headsUpAt, endAt, 0L, 51_000L))
+        assertEquals(RestAlarmDisposition.IGNORE, restHeadsUpDisposition(endAt, endAt, headsUpAt, endAt, 0L, 51_000L))
+        // End alert already fired
+        assertEquals(false, shouldFireRestHeadsUp(endAt, endAt, headsUpAt, 0L, endAt, 51_000L))
+        // Clock already at or past end -> never fire heads-up after end
+        assertEquals(false, shouldFireRestHeadsUp(endAt, endAt, headsUpAt, 0L, 0L, 60_600L))
+        assertEquals(RestAlarmDisposition.IGNORE, restHeadsUpDisposition(endAt, endAt, headsUpAt, 0L, 0L, 61_000L))
+        // Stale alarm after +15s
+        assertEquals(false, shouldFireRestHeadsUp(76_000L, endAt, headsUpAt, 0L, 0L, 51_000L))
+        // Dismissed rest
+        assertEquals(false, shouldFireRestHeadsUp(0L, endAt, headsUpAt, 0L, 0L, 51_000L))
+    }
+
+    @Test
+    fun `formatHeadsUpNotificationText uses exercise name then set label fallback`() {
+        assertEquals("Next set in 10 s: Bench Press", formatHeadsUpNotificationText(10, "Bench Press", "Set 1/3"))
+        assertEquals("Next set in 5 s: Set 2/3", formatHeadsUpNotificationText(5, null, "Set 2/3"))
+        assertEquals("Next set in 15 s", formatHeadsUpNotificationText(15, null, null))
+    }
 }
