@@ -1,6 +1,7 @@
 package com.lsing.timego.domain
 
 import com.lsing.timego.data.Prescription
+import com.lsing.timego.data.SetLog
 
 /** A running rest period. Wall-clock based so it survives recomposition and keeps counting while the
  *  screen is off; [totalSeconds] is adjustable mid-rest. */
@@ -127,6 +128,14 @@ fun effectiveRoutineOrder(routineIds: List<Long>, swaps: List<Pair<Long, Long>>)
     swaps.fold(routineIds) { current, (from, to) ->
         current.map { id -> if (id == from) to else id }
     }.distinct()
+
+/** Working-set count for an exercise right after logging [justLoggedSetId].
+ *  Room's flow may or may not have emitted the newly inserted row yet, so count it once either way. */
+fun workingSetCountAfterLog(exerciseSets: List<SetLog>, justLoggedSetId: Long? = null): Int {
+    val existing = exerciseSets.count { !it.isWarmup }
+    if (justLoggedSetId == null) return existing
+    return if (exerciseSets.any { it.id == justLoggedSetId }) existing else existing + 1
+}
 
 /** True when a rest timer should start after logging a working set of [exerciseId].
  *  Exercises in [routineOrder] follow the routine progression (skipping only after the final set of

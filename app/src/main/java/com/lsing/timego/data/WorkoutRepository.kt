@@ -296,9 +296,9 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
         targetProvenance: String = TargetProvenance.UNKNOWN.name,
         modifierKind: String? = null,
         modifierValue: String? = null,
-    ) {
+    ): Long {
         requireValidHoldLog(sessionId, exerciseId, durationSeconds, targetDurationSeconds, targetProvenance)
-        db.withTransaction {
+        return db.withTransaction {
         val id = db.setLogDao().insert(
             SetLog(
                 sessionId = sessionId,
@@ -316,6 +316,7 @@ class WorkoutRepository(private val db: TimeGoDatabase) {
             ),
         )
         syncRepository.markPending("set_log", id)
+        id
         }
     }
 

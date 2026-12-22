@@ -1224,7 +1224,7 @@ class LogViewModel(
             _draftSetNotes.value = _draftSetNotes.value - exerciseId
             emitSetLoggedPulse(exerciseId)
             // A warmup set means the rest is over and the next effort has started; do not leave the old timer counting.
-            if (isWarmup) dismissRest() else if (startRestNow) startRest(exerciseId, rpe, justLoggedWorkingSet = true)
+            if (isWarmup) dismissRest() else if (startRestNow) startRest(exerciseId, rpe, justLoggedSetId = setId)
             if (shouldPromptForEffort(isWarmup, rpe, _rpeEntryMode.value)) _rpePromptSetId.value = setId
         }
     }
@@ -1251,10 +1251,10 @@ class LogViewModel(
         val sessionId = (_sessionState.value as? SessionUiState.Active)?.sessionId ?: return
         viewModelScope.launch {
             val modifier = if (isWarmup) null else _holdModifiers.value[exerciseId]
-            repository.logHoldSet(sessionId, exerciseId, durationSeconds, targetDurationSeconds, isWarmup, targetProvenance.name, modifier?.kind, modifier?.value)
+            val setId = repository.logHoldSet(sessionId, exerciseId, durationSeconds, targetDurationSeconds, isWarmup, targetProvenance.name, modifier?.kind, modifier?.value)
             com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
             emitSetLoggedPulse(exerciseId)
-            if (!isWarmup) startRest(exerciseId, justLoggedWorkingSet = true) else dismissRest()
+            if (!isWarmup) startRest(exerciseId, justLoggedSetId = setId) else dismissRest()
         }
     }
 
@@ -1290,15 +1290,17 @@ class LogViewModel(
 
     /** Starts the rest countdown after a working set: the active program's prescribed rest when there is
      *  one, else the user's default. A default of 0 turns the timer off entirely. */
-    private fun startRest(exerciseId: Long, lastRpe: Int? = null, justLoggedWorkingSet: Boolean = false) {
+    private fun startRest(exerciseId: Long, lastRpe: Int? = null, justLoggedSetId: Long? = null) {
         if (_restDefaultSeconds.value <= 0) return
         val order = currentRoutineOrder()
         val shouldStart = com.lsing.timego.domain.shouldStartRestAfterSet(
             routineOrder = order,
             exerciseId = exerciseId,
             doneSets = { id ->
-                _activeSessionSetsByExercise.value[id].orEmpty().count { !it.isWarmup } +
-                    if (justLoggedWorkingSet && id == exerciseId) 1 else 0
+                com.lsing.timego.domain.workingSetCountAfterLog(
+                    _activeSessionSetsByExercise.value[id].orEmpty(),
+                    justLoggedSetId = if (id == exerciseId) justLoggedSetId else null,
+                )
             },
             prescribedSets = { id -> prescriptionFor(id)?.sets },
         )
@@ -1311,12 +1313,17 @@ class LogViewModel(
             effectiveReadiness(),
         )
         restExerciseId = exerciseId
-        setRest(com.lsing.timego.domain.RestTimerState(System.currentTimeMillis(), seconds), justLoggedExerciseId = if (justLoggedWorkingSet) exerciseId else null)
+        setRest(
+            com.lsing.timego.domain.RestTimerState(System.currentTimeMillis(), seconds),
+            justLoggedExerciseId = if (justLoggedSetId != null) exerciseId else null,
+            justLoggedSetId = justLoggedSetId,
+        )
     }
 
     private fun setRest(
         state: com.lsing.timego.domain.RestTimerState?,
         justLoggedExerciseId: Long? = null,
+        justLoggedSetId: Long? = null,
         fallbackExerciseName: String? = null,
         fallbackSetLabel: String? = null,
     ) {
@@ -1333,8 +1340,10 @@ class LogViewModel(
         }
 
         val doneSetsFor: (Long) -> Int = { id ->
-            _activeSessionSetsByExercise.value[id].orEmpty().count { !it.isWarmup } +
-                if (id == justLoggedExerciseId) 1 else 0
+            com.lsing.timego.domain.workingSetCountAfterLog(
+                _activeSessionSetsByExercise.value[id].orEmpty(),
+                justLoggedSetId = if (id == justLoggedExerciseId) justLoggedSetId else null,
+            )
         }
         val namesById = allExercises.associate { it.id to it.name }
         val order = currentRoutineOrder()

@@ -2,6 +2,7 @@ package com.lsing.timego.domain
 
 import com.lsing.timego.data.Exercise
 import com.lsing.timego.data.RIR_PROGRAM_PRESCRIPTIONS
+import com.lsing.timego.data.SetLog
 import com.lsing.timego.profile.ExperienceLevel
 import com.lsing.timego.profile.TrainingGoal
 import com.lsing.timego.profile.TrainingProfile
@@ -269,5 +270,19 @@ class RestTimerTest {
         val order = effectiveRoutineOrder(listOf(10L, 20L, 30L), listOf(20L to 25L))
         assertEquals(30L, nextExerciseAfterRest(order, 25L, { if (it == 25L) 3 else 0 }, { 3 }))
         assertEquals(true, shouldStartRestAfterSet(order, 25L, { if (it == 25L) 3 else 0 }, { 3 }))
+    }
+
+    @Test
+    fun `workingSetCountAfterLog counts a just-logged set once whether or not Room has emitted it yet`() {
+        val warmup = SetLog(id = 1L, sessionId = 1L, exerciseId = 99L, weightKg = 20.0, reps = 10, targetReps = 10, loggedAtEpochMillis = 1L, isWarmup = true)
+        val set1 = SetLog(id = 2L, sessionId = 1L, exerciseId = 99L, weightKg = 40.0, reps = 10, targetReps = 10, loggedAtEpochMillis = 2L, isWarmup = false)
+        val set2 = SetLog(id = 3L, sessionId = 1L, exerciseId = 99L, weightKg = 40.0, reps = 10, targetReps = 10, loggedAtEpochMillis = 3L, isWarmup = false)
+
+        // Room has not emitted set2 yet -> adds 1.
+        assertEquals(2, workingSetCountAfterLog(listOf(warmup, set1), justLoggedSetId = 3L))
+        // Room already emitted set2 -> does not double-count.
+        assertEquals(2, workingSetCountAfterLog(listOf(warmup, set1, set2), justLoggedSetId = 3L))
+        // No just-logged set -> plain working-set count.
+        assertEquals(2, workingSetCountAfterLog(listOf(warmup, set1, set2), justLoggedSetId = null))
     }
 }
