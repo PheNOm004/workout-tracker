@@ -258,4 +258,16 @@ class RestTimerTest {
         )
         assertEquals(RestDisplayMeta(curl.id, "Bicep Curl", "Set 1/${standalone.sets}"), meta)
     }
+
+    @Test
+    fun `effectiveRoutineOrder substitutes in-session swaps in place without adding ad hoc exercises`() {
+        assertEquals(listOf(10L, 25L, 30L), effectiveRoutineOrder(listOf(10L, 20L, 30L), listOf(20L to 25L)))
+        assertEquals(listOf(10L, 26L, 30L), effectiveRoutineOrder(listOf(10L, 20L, 30L), listOf(20L to 25L, 25L to 26L)))
+        assertEquals(emptyList<Long>(), effectiveRoutineOrder(emptyList(), listOf(20L to 25L)))
+
+        // Swapped-in routine exercise advances to the next routine exercise on its final set.
+        val order = effectiveRoutineOrder(listOf(10L, 20L, 30L), listOf(20L to 25L))
+        assertEquals(30L, nextExerciseAfterRest(order, 25L, { if (it == 25L) 3 else 0 }, { 3 }))
+        assertEquals(true, shouldStartRestAfterSet(order, 25L, { if (it == 25L) 3 else 0 }, { 3 }))
+    }
 }

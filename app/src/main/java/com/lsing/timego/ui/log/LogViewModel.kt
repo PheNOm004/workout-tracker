@@ -1282,12 +1282,17 @@ class LogViewModel(
             ?: com.lsing.timego.domain.prescribeStandalone(exercise, currentTrainingProfile)
     }
 
+    private fun currentRoutineOrder(): List<Long> {
+        val routineId = _selectedRoutineId.value ?: return emptyList()
+        val routineIds = _routineExercisesById.value[routineId]?.map { it.id }.orEmpty()
+        return com.lsing.timego.domain.effectiveRoutineOrder(routineIds, _sessionSwaps.value)
+    }
+
     /** Starts the rest countdown after a working set: the active program's prescribed rest when there is
      *  one, else the user's default. A default of 0 turns the timer off entirely. */
     private fun startRest(exerciseId: Long, lastRpe: Int? = null, justLoggedWorkingSet: Boolean = false) {
         if (_restDefaultSeconds.value <= 0) return
-        val routineId = _selectedRoutineId.value
-        val order = if (routineId != null) _routineExercisesById.value[routineId]?.map { it.id }.orEmpty() else emptyList()
+        val order = currentRoutineOrder()
         val shouldStart = com.lsing.timego.domain.shouldStartRestAfterSet(
             routineOrder = order,
             exerciseId = exerciseId,
@@ -1332,8 +1337,7 @@ class LogViewModel(
                 if (id == justLoggedExerciseId) 1 else 0
         }
         val namesById = allExercises.associate { it.id to it.name }
-        val routineId = _selectedRoutineId.value
-        val order = if (routineId != null) _routineExercisesById.value[routineId]?.map { it.id }.orEmpty() else emptyList()
+        val order = currentRoutineOrder()
         val display = com.lsing.timego.domain.resolveRestDisplay(
             routineOrder = order,
             restedExerciseId = restExerciseId,
@@ -1454,8 +1458,8 @@ class LogViewModel(
      *  Silent for freeform sessions, where there is no order to follow. */
     private fun emitAdvanceAfterRest(userInitiated: Boolean) {
         val restedId = restExerciseId ?: return
-        val routineId = _selectedRoutineId.value ?: return
-        val order = _routineExercisesById.value[routineId]?.map { it.id } ?: return
+        val order = currentRoutineOrder()
+        if (order.isEmpty()) return
         val next = com.lsing.timego.domain.nextExerciseAfterRest(
             orderedIds = order,
             restedId = restedId,

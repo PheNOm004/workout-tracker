@@ -122,6 +122,12 @@ fun nextExerciseAfterRest(
     return orderedIds.drop(current + 1).firstOrNull { doneSets(it) < (prescribedSets(it) ?: 1) }
 }
 
+/** Routine exercise order with in-session swaps substituted into their slots, without pulling in ad hoc exercises. */
+fun effectiveRoutineOrder(routineIds: List<Long>, swaps: List<Pair<Long, Long>>): List<Long> =
+    swaps.fold(routineIds) { current, (from, to) ->
+        current.map { id -> if (id == from) to else id }
+    }.distinct()
+
 /** True when a rest timer should start after logging a working set of [exerciseId].
  *  Exercises in [routineOrder] follow the routine progression (skipping only after the final set of
  *  the routine); ad hoc exercises and freeform sessions follow their own plan if one exists and
