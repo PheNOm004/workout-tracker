@@ -18,6 +18,7 @@ import com.lsing.timego.domain.QuickAddCandidate
 import com.lsing.timego.domain.VariantIndex
 import com.lsing.timego.domain.formatCalisthenicsWeight
 import com.lsing.timego.domain.formatQuickAddReason
+import com.lsing.timego.domain.lastMeaningfullyTrainedDatesByMuscleGroup
 import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
 import com.lsing.timego.domain.muscleTrainingRhythms
 import com.lsing.timego.domain.prescribeStandalone
@@ -61,7 +62,7 @@ internal fun selectMostNeglectedMuscles(
     exercisesById: Map<Long, Exercise>,
     sessionDateById: Map<Long, LocalDate>,
     today: LocalDate,
-    lastWorkedByGroup: Map<String, LocalDate> = lastWorkedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById),
+    lastWorkedByGroup: Map<String, LocalDate> = lastMeaningfullyTrainedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById),
     limit: Int = MAX_NEGLECTED_RECOMMENDATIONS,
 ): List<MuscleTrainingRhythm> {
     if (limit <= 0) return emptyList()
@@ -212,13 +213,14 @@ internal fun buildQuickAddUiState(
     val exercisesById = allExercises.associateBy { it.id }
     val sessionDateById = sessions.associate { it.id to it.date }
     val lastWorked = lastWorkedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById)
-    val neglectedMuscles = if (lastWorked.isNotEmpty()) {
+    val lastTrainedForNeglect = lastMeaningfullyTrainedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById)
+    val neglectedMuscles = if (lastTrainedForNeglect.isNotEmpty()) {
         selectMostNeglectedMuscles(
             setLogs = setLogs,
             exercisesById = exercisesById,
             sessionDateById = sessionDateById,
             today = today,
-            lastWorkedByGroup = lastWorked,
+            lastWorkedByGroup = lastTrainedForNeglect,
         )
     } else {
         emptyList()

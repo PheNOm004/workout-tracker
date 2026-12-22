@@ -17,7 +17,7 @@ import com.lsing.timego.data.WorkoutRepository
 import com.lsing.timego.domain.MuscleTrainingRhythm
 import com.lsing.timego.domain.exerciseUsageFrequency
 import com.lsing.timego.domain.exercisesRankedByFrequency
-import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
+import com.lsing.timego.domain.lastMeaningfullyTrainedDatesByMuscleGroup
 import com.lsing.timego.domain.muscleTrainingRhythms
 import com.lsing.timego.domain.untrainedMuscleGroups
 import kotlinx.coroutines.Dispatchers
@@ -275,7 +275,7 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         sessions: List<com.lsing.timego.data.WorkoutSession>,
     ) {
         val sessionDateById = sessions.associate { it.id to it.date }
-        val lastTrained = lastWorkedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById)
+        val lastTrained = lastMeaningfullyTrainedDatesByMuscleGroup(setLogs, exercisesById, sessionDateById)
         val allGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }.map { it.name }
         val today = LocalDate.now()
         val staleGroups = untrainedMuscleGroups(allGroups, lastTrained, today)

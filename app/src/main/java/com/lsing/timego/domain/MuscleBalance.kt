@@ -127,17 +127,24 @@ fun muscleTrainingRhythms(
     sessionDateById: Map<Long, LocalDate>,
     today: LocalDate,
     weeks: Int = 12,
-    threshold: Int = SYNERGIST_RECOVERY_THRESHOLD,
-    lastWorkedByGroup: Map<String, LocalDate> = lastWorkedDatesByMuscleGroup(
+    minEffectiveSetsPerDay: Double = MIN_EFFECTIVE_SETS_PER_DAY,
+    lastWorkedByGroup: Map<String, LocalDate> = lastMeaningfullyTrainedDatesByMuscleGroup(
         setLogs = setLogs,
         exercisesById = exercisesById,
         sessionDateById = sessionDateById,
-        threshold = threshold,
+        minEffectiveSetsPerDay = minEffectiveSetsPerDay,
     ),
 ): List<MuscleTrainingRhythm> {
     if (groups.isEmpty()) return emptyList()
     val windowDays = weeks * 7L
     val targetGroups = groups.toSet()
+    val qualifiedDatesByGroup = trainedDatesByMuscleGroup(
+        setLogs = setLogs,
+        exercisesById = exercisesById,
+        sessionDateById = sessionDateById,
+        expandFullBody = true,
+        minEffectiveSetsPerDay = minEffectiveSetsPerDay,
+    )
     val bucketsByGroup = groups.associateWith { IntArray(weeks) }
     val lastSetByGroup = mutableMapOf<String, SetLog>()
     val lastSessionCounts = mutableMapOf<String, MutableMap<Pair<Long, Long>, Int>>()
@@ -145,6 +152,7 @@ fun muscleTrainingRhythms(
     for (log in setLogs) {
         val exercise = exercisesById[log.exerciseId] ?: continue
         if (!isTrainingSet(log, exercise)) continue
+        if (exercise.loggingType != LoggingType.WEIGHT_REPS.name && exercise.loggingType != LoggingType.HOLD.name) continue
         val date = sessionDateById[log.sessionId] ?: continue
         val daysAgo = ChronoUnit.DAYS.between(date, today)
         val bucketIndex = if (daysAgo in 0 until windowDays) {
@@ -152,8 +160,12 @@ fun muscleTrainingRhythms(
         } else {
             -1
         }
-        for (group in workedMuscleGroups(exercise, threshold)) {
+        val expandedGroups = exercise.muscleGroups.flatMap { group ->
+            if (group == MuscleGroup.FULL_BODY.name) ANATOMICAL_MUSCLE_GROUPS else listOf(group)
+        }.distinct()
+        for (group in expandedGroups) {
             if (group !in targetGroups) continue
+            if (date !in qualifiedDatesByGroup[group].orEmpty()) continue
             if (bucketIndex >= 0) {
                 bucketsByGroup.getValue(group)[bucketIndex]++
             }

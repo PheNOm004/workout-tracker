@@ -15,6 +15,7 @@ import com.lsing.timego.domain.flexibleRoutines
 import com.lsing.timego.domain.formatDaysSince
 import com.lsing.timego.domain.freshMuscleRegionsSummary
 import com.lsing.timego.domain.inferredRoutineLastDone
+import com.lsing.timego.domain.lastMeaningfullyTrainedDatesByMuscleGroup
 import com.lsing.timego.domain.lastWorkedDatesByMuscleGroup
 import com.lsing.timego.domain.muscleDistributionForTimeframe
 import com.lsing.timego.domain.muscleTrainingRhythms
@@ -150,14 +151,15 @@ object WidgetSnapshotLoader {
         val regionDaysSince = regionDaysSinceTrained(sets, exercisesById, sessionDateById, today)
         val nextRoutineDaysSince = nextRoutine?.let { routineLastDone[it.id] }?.let(::daysSince)
         val allGroups = MuscleGroup.entries.filterNot { it == MuscleGroup.FULL_BODY }.map { it.name }
-        val staleGroups = untrainedMuscleGroups(allGroups, lastWorked, today)
+        val lastTrainedForNeglect = lastMeaningfullyTrainedDatesByMuscleGroup(sets, exercisesById, sessionDateById)
+        val staleGroups = untrainedMuscleGroups(allGroups, lastTrainedForNeglect, today)
         val neglectedRhythms = muscleTrainingRhythms(
             groups = staleGroups,
             setLogs = sets,
             exercisesById = exercisesById,
             sessionDateById = sessionDateById,
             today = today,
-            lastWorkedByGroup = lastWorked,
+            lastWorkedByGroup = lastTrainedForNeglect,
         )
         val neglectedMuscles = buildNeglectedMusclesWidgetSummary(neglectedRhythms, limit = 4)
 

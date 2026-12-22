@@ -27,6 +27,103 @@ fun effortWeight(rpe: Int?): Double = when {
  *  sqrt lifts them into visible colour while 0 stays 0 and the top group stays 1. */
 internal fun heatIntensity(share: Double): Float = kotlin.math.sqrt(share.coerceIn(0.0, 1.0)).toFloat()
 
+/** Minimum effort- and muscle-weight-adjusted effective sets accumulated on a single calendar day
+ *  for a muscle group to count as trained that day. Equals one full-effort primary working set
+ *  (muscleWeight = 100, effortWeight = 1.0): any direct primary set counts, light incidental
+ *  synergist exposure on a leg/hinge day stays below 1.0 (e.g. 3 sets of Conventional Deadlift
+ *  give Forearms 0.90; 1-2 sets of Suitcase Deadlift give 0.40-0.80), while real accumulated
+ *  synergist volume crosses 1.0 (e.g. 4 sets of rows give Traps 1.20; 3 sets of Face Pull give 1.05). */
+const val MIN_EFFECTIVE_SETS_PER_DAY = 1.0
+
+private const val EFFECTIVE_SET_EPSILON = 1e-9
+
+private val ANATOMICAL_GROUPS_FOR_TRAINING = MuscleGroup.entries
+    .filterNot { it == MuscleGroup.FULL_BODY }
+    .map { it.name }
+
+/** Per-(muscleGroup, date) effective-set totals for all training WEIGHT_REPS/HOLD sets, using the
+ *  same [effortWeight] and [Exercise.muscleWeights] partial-credit math across Progress and
+ *  neglected-muscle tracking. */
+internal fun effectiveSetsByMuscleAndDay(
+    setLogs: List<SetLog>,
+    exercisesById: Map<Long, Exercise>,
+    sessionDateById: Map<Long, LocalDate>,
+    since: LocalDate = LocalDate.MIN,
+    until: LocalDate = LocalDate.MAX,
+    expandFullBody: Boolean = false,
+): Map<String, Map<LocalDate, Double>> {
+    val byGroupAndDay = mutableMapOf<String, MutableMap<LocalDate, Double>>()
+    for (log in setLogs) {
+        val exercise = exercisesById[log.exerciseId] ?: continue
+        if (!isTrainingSet(log, exercise)) continue
+        if (exercise.loggingType != LoggingType.WEIGHT_REPS.name && exercise.loggingType != LoggingType.HOLD.name) continue
+        val date = sessionDateById[log.sessionId] ?: continue
+        if (date.isBefore(since) || date.isAfter(until)) continue
+        val effort = effortWeight(log.rpe)
+        for (group in exercise.muscleGroups) {
+            val credit = effort * (exercise.muscleWeights[group] ?: 100) / 100.0
+            if (credit <= 0.0) continue
+            val targets = if (expandFullBody && group == MuscleGroup.FULL_BODY.name) {
+                ANATOMICAL_GROUPS_FOR_TRAINING
+            } else {
+                listOf(group)
+            }
+            for (target in targets) {
+                val days = byGroupAndDay.getOrPut(target) { mutableMapOf() }
+                days[date] = (days[date] ?: 0.0) + credit
+            }
+        }
+    }
+    return byGroupAndDay
+}
+
+/** Calendar dates on which each muscle group accumulated at least [minEffectiveSetsPerDay]
+ *  effective sets. Single shared definition of "a muscle counted as trained that day" across
+ *  the Progress muscle-distribution map, its tap summary, and the neglected-muscle ranking. */
+fun trainedDatesByMuscleGroup(
+    setLogs: List<SetLog>,
+    exercisesById: Map<Long, Exercise>,
+    sessionDateById: Map<Long, LocalDate>,
+    since: LocalDate = LocalDate.MIN,
+    until: LocalDate = LocalDate.MAX,
+    expandFullBody: Boolean = true,
+    minEffectiveSetsPerDay: Double = MIN_EFFECTIVE_SETS_PER_DAY,
+): Map<String, Set<LocalDate>> {
+    val byGroupAndDay = effectiveSetsByMuscleAndDay(
+        setLogs = setLogs,
+        exercisesById = exercisesById,
+        sessionDateById = sessionDateById,
+        since = since,
+        until = until,
+        expandFullBody = expandFullBody,
+    )
+    val result = mutableMapOf<String, Set<LocalDate>>()
+    for ((group, days) in byGroupAndDay) {
+        val qualified = days.entries
+            .filter { (_, effectiveSets) -> effectiveSets + EFFECTIVE_SET_EPSILON >= minEffectiveSetsPerDay }
+            .mapTo(mutableSetOf()) { it.key }
+        if (qualified.isNotEmpty()) {
+            result[group] = qualified
+        }
+    }
+    return result
+}
+
+/** Latest calendar date on which each anatomical muscle group reached [minEffectiveSetsPerDay]. */
+fun lastMeaningfullyTrainedDatesByMuscleGroup(
+    setLogs: List<SetLog>,
+    exercisesById: Map<Long, Exercise>,
+    sessionDateById: Map<Long, LocalDate>,
+    minEffectiveSetsPerDay: Double = MIN_EFFECTIVE_SETS_PER_DAY,
+): Map<String, LocalDate> =
+    trainedDatesByMuscleGroup(
+        setLogs = setLogs,
+        exercisesById = exercisesById,
+        sessionDateById = sessionDateById,
+        expandFullBody = true,
+        minEffectiveSetsPerDay = minEffectiveSetsPerDay,
+    ).mapValues { (_, dates) -> dates.max() }
+
 fun muscleDistributionForTimeframe(
     timeframe: ProgressTimeframe,
     sessions: List<WorkoutSession>,
@@ -36,9 +133,23 @@ fun muscleDistributionForTimeframe(
 ): Map<String, Float> {
     val since = timeframe.sinceDate(today)
     val sessionDateById = sessions.associate { it.id to it.date }
-    // Effort-weighted sets, not kg x reps: load is not comparable across muscles (a lateral raise is never
-    // going to move what a squat does), so volume left small muscles looking untrained on the heatmap.
-    val rawDistribution = muscleGroupEffectiveSetDistribution(sets, exercisesById, sessionDateById, since)
+    val byGroupAndDay = effectiveSetsByMuscleAndDay(
+        setLogs = sets,
+        exercisesById = exercisesById,
+        sessionDateById = sessionDateById,
+        since = since,
+        expandFullBody = false,
+    )
+    val rawDistribution = buildMap {
+        for ((group, days) in byGroupAndDay) {
+            val qualifiedTotal = days.values
+                .filter { it + EFFECTIVE_SET_EPSILON >= MIN_EFFECTIVE_SETS_PER_DAY }
+                .sum()
+            if (qualifiedTotal > 0.0) {
+                put(group, qualifiedTotal)
+            }
+        }
+    }
     return normalizedHeat(rawDistribution)
 }
 
@@ -259,6 +370,13 @@ fun muscleGroupSetSummaryForTimeframe(
 ): Map<String, MuscleSetSummary> {
     val since = timeframe.sinceDate(today)
     val sessionDateById = sessions.associate { it.id to it.date }
+    val qualifiedDatesByGroup = trainedDatesByMuscleGroup(
+        setLogs = sets,
+        exercisesById = exercisesById,
+        sessionDateById = sessionDateById,
+        since = since,
+        expandFullBody = false,
+    )
 
     class Acc {
         var bestVolume = -1.0
@@ -277,6 +395,7 @@ fun muscleGroupSetSummaryForTimeframe(
 
         val score = estimatedOneRepMax(log.weightKg, log.reps)
         for (group in exercise.muscleGroups) {
+            if (date !in qualifiedDatesByGroup[group].orEmpty()) continue
             val acc = byGroup.getOrPut(group) { Acc() }
             acc.setCount++
             if (score > acc.bestVolume) {
