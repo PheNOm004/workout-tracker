@@ -54,9 +54,18 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import kotlin.math.roundToInt
 import com.lsing.timego.data.MuscleGroup
 import com.lsing.timego.ui.theme.TimeGoMotion
 import com.lsing.timego.domain.MuscleSetSummary
@@ -120,8 +129,8 @@ private fun regionHitAt(regions: Map<MuscleGroup, Region>, position: Offset, sca
 private fun Modifier.musclePopupGesture(
     regions: Map<MuscleGroup, Region>,
     viewBox: FloatArray,
-    onTap: (MuscleGroup?) -> Unit,
-    onHold: (MuscleGroup?) -> Unit,
+    onTap: (MuscleGroup?, Offset) -> Unit,
+    onHold: (MuscleGroup?, Offset?) -> Unit,
 ): Modifier = pointerInput(regions) {
     fun hitAt(position: Offset): MuscleGroup? {
         val scaleFactor = this@pointerInput.size.width / (viewBox[2] - viewBox[0])
@@ -130,10 +139,10 @@ private fun Modifier.musclePopupGesture(
     detectTapGestures(
         onPress = {
             tryAwaitRelease()
-            onHold(null)
+            onHold(null, null)
         },
-        onTap = { position -> onTap(hitAt(position)) },
-        onLongPress = { position -> onHold(hitAt(position)) },
+        onTap = { position -> onTap(hitAt(position), position) },
+        onLongPress = { position -> onHold(hitAt(position), position) },
     )
 }
 
@@ -181,6 +190,7 @@ fun MuscleBodyDiagram(
     modifier: Modifier = Modifier,
     periodLabel: String = "this period",
     setSummaries: Map<String, MuscleSetSummary> = emptyMap(),
+    keepOutRects: List<IntRect> = emptyList(),
 ) {
     // Theme-adaptive rather than onSurface (too stark -- white on dark, black on light). On dark the silhouette
     // is a barely-there 7% ink wash over the card: it still gives the neck, hands and feet a body, but it no
@@ -199,6 +209,9 @@ fun MuscleBodyDiagram(
     val backRegions = CACHED_BACK_REGIONS
     var heldGroup by remember { mutableStateOf<MuscleGroup?>(null) }
     var tappedGroup by remember { mutableStateOf<MuscleGroup?>(null) }
+    var tapOffsetInDiagram by remember { mutableStateOf<IntOffset?>(null) }
+    var frontOrigin by remember { mutableStateOf(IntOffset.Zero) }
+    var backOrigin by remember { mutableStateOf(IntOffset.Zero) }
     val frontAspect = (FRONT_BODY_VIEWBOX[2] - FRONT_BODY_VIEWBOX[0]) / (FRONT_BODY_VIEWBOX[3] - FRONT_BODY_VIEWBOX[1])
     val backAspect = (BACK_BODY_VIEWBOX[2] - BACK_BODY_VIEWBOX[0]) / (BACK_BODY_VIEWBOX[3] - BACK_BODY_VIEWBOX[1])
 
@@ -226,103 +239,188 @@ fun MuscleBodyDiagram(
         else -> detailColor
     }
 
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {
-                    contentDescription = "Front and back muscle map. Tap a highlighted muscle to pin its summary; hold for a temporary summary."
-                    customActions = MuscleGroup.entries.map { group ->
-                        CustomAccessibilityAction("Inspect ${formatEnumLabel(group.name)}") {
-                            tappedGroup = group
-                            heldGroup = null
-                            true
-                        }
-                    }
-                },
-        ) {
-            Canvas(
+    Box(modifier = modifier) {
+        Column {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(frontAspect)
-                    .musclePopupGesture(
-                        regions = frontRegions,
-                        viewBox = FRONT_BODY_VIEWBOX,
-                        onTap = { group -> tappedGroup = group?.takeUnless { it == tappedGroup } },
-                        onHold = { group ->
-                            if (group != null) tappedGroup = null
-                            heldGroup = group
-                        },
-                    ),
-            ) {
-                val scaleFactor = size.width / (FRONT_BODY_VIEWBOX[2] - FRONT_BODY_VIEWBOX[0])
-                scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
-                    frontOutlines.forEach { drawPath(it.path, color = outlineColor) }
-                    val drawInterior: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
-                        frontInteriors.forEach { shape ->
-                            drawPath(shape.path, color = colorFor(shape))
-                            if (shape.muscleGroup != null) {
-                                drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "Front and back muscle map. Tap a highlighted muscle to pin its summary; hold for a temporary summary."
+                        customActions = MuscleGroup.entries.map { group ->
+                            CustomAccessibilityAction("Inspect ${formatEnumLabel(group.name)}") {
+                                tappedGroup = group
+                                heldGroup = null
+                                tapOffsetInDiagram = null
+                                true
                             }
                         }
+                    },
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(frontAspect)
+                        .onPlaced { frontOrigin = it.positionInParent().round() }
+                        .musclePopupGesture(
+                            regions = frontRegions,
+                            viewBox = FRONT_BODY_VIEWBOX,
+                            onTap = { group, pos ->
+                                val next = group?.takeUnless { it == tappedGroup }
+                                tappedGroup = next
+                                if (next != null) {
+                                    tapOffsetInDiagram = IntOffset(
+                                        frontOrigin.x + pos.x.roundToInt(),
+                                        frontOrigin.y + pos.y.roundToInt(),
+                                    )
+                                }
+                            },
+                            onHold = { group, pos ->
+                                if (group != null) {
+                                    tappedGroup = null
+                                    if (pos != null) {
+                                        tapOffsetInDiagram = IntOffset(
+                                            frontOrigin.x + pos.x.roundToInt(),
+                                            frontOrigin.y + pos.y.roundToInt(),
+                                        )
+                                    }
+                                }
+                                heldGroup = group
+                            },
+                        ),
+                ) {
+                    val scaleFactor = size.width / (FRONT_BODY_VIEWBOX[2] - FRONT_BODY_VIEWBOX[0])
+                    scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
+                        frontOutlines.forEach { drawPath(it.path, color = outlineColor) }
+                        val drawInterior: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                            frontInteriors.forEach { shape ->
+                                drawPath(shape.path, color = colorFor(shape))
+                                if (shape.muscleGroup != null) {
+                                    drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
+                                }
+                            }
+                        }
+                        if (frontPrimaryOutline != null) clipPath(frontPrimaryOutline) { drawInterior() } else drawInterior()
                     }
-                    if (frontPrimaryOutline != null) clipPath(frontPrimaryOutline) { drawInterior() } else drawInterior()
+                }
+                Canvas(
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(backAspect)
+                        .onPlaced { backOrigin = it.positionInParent().round() }
+                        .musclePopupGesture(
+                            regions = backRegions,
+                            viewBox = BACK_BODY_VIEWBOX,
+                            onTap = { group, pos ->
+                                val next = group?.takeUnless { it == tappedGroup }
+                                tappedGroup = next
+                                if (next != null) {
+                                    tapOffsetInDiagram = IntOffset(
+                                        backOrigin.x + pos.x.roundToInt(),
+                                        backOrigin.y + pos.y.roundToInt(),
+                                    )
+                                }
+                            },
+                            onHold = { group, pos ->
+                                if (group != null) {
+                                    tappedGroup = null
+                                    if (pos != null) {
+                                        tapOffsetInDiagram = IntOffset(
+                                            backOrigin.x + pos.x.roundToInt(),
+                                            backOrigin.y + pos.y.roundToInt(),
+                                        )
+                                    }
+                                }
+                                heldGroup = group
+                            },
+                        ),
+                ) {
+                    val scaleFactor = size.width / (BACK_BODY_VIEWBOX[2] - BACK_BODY_VIEWBOX[0])
+                    scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
+                        backOutlines.forEach { drawPath(it.path, color = outlineColor) }
+                        val drawInterior: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                            backInteriors.forEach { shape ->
+                                drawPath(shape.path, color = colorFor(shape))
+                                if (shape.muscleGroup != null) {
+                                    drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
+                                }
+                            }
+                        }
+                        if (backPrimaryOutline != null) clipPath(backPrimaryOutline) { drawInterior() } else drawInterior()
+                    }
                 }
             }
-            Canvas(
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(backAspect)
-                    .musclePopupGesture(
-                        regions = backRegions,
-                        viewBox = BACK_BODY_VIEWBOX,
-                        onTap = { group -> tappedGroup = group?.takeUnless { it == tappedGroup } },
-                        onHold = { group ->
-                            if (group != null) tappedGroup = null
-                            heldGroup = group
-                        },
-                    ),
-            ) {
-                val scaleFactor = size.width / (BACK_BODY_VIEWBOX[2] - BACK_BODY_VIEWBOX[0])
-                scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
-                    backOutlines.forEach { drawPath(it.path, color = outlineColor) }
-                    val drawInterior: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
-                        backInteriors.forEach { shape ->
-                            drawPath(shape.path, color = colorFor(shape))
-                            if (shape.muscleGroup != null) {
-                                drawPath(shape.path, color = seamColor, style = MUSCLE_SEAM_STROKE)
-                            }
+            HeatLegend(
+                detailColor = detailColor,
+                periodLabel = periodLabel,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+        }
+
+        // Kept mounted through the exit animation: targetState follows the tap/hold selection, currentState lags
+        // until the fade/scale-out finishes. shownGroup holds the last group so the card still has
+        // content to render while it animates away after the finger lifts.
+        val popupVisible = remember { MutableTransitionState(false) }
+        val selectedGroup = heldGroup ?: tappedGroup
+        popupVisible.targetState = selectedGroup != null
+        var shownGroup by remember { mutableStateOf<MuscleGroup?>(null) }
+        selectedGroup?.let { shownGroup = it }
+
+        val density = LocalDensity.current
+        val bottomKeepOutPx = with(density) { (LocalDockHeight.current + LocalRestClearance.current).roundToPx() }
+        val anchorGapPx = with(density) { 12.dp.roundToPx() }
+        val edgePaddingPx = with(density) { Spacing.Small.roundToPx() }
+        val positionProvider = remember(tapOffsetInDiagram, keepOutRects, bottomKeepOutPx, anchorGapPx, edgePaddingPx) {
+            object : PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: IntRect,
+                    windowSize: IntSize,
+                    layoutDirection: LayoutDirection,
+                    popupContentSize: IntSize,
+                ): IntOffset {
+                    val visibleContainer = IntRect(
+                        left = anchorBounds.left.coerceIn(0, windowSize.width),
+                        top = anchorBounds.top.coerceIn(0, windowSize.height),
+                        right = anchorBounds.right.coerceIn(0, windowSize.width),
+                        bottom = anchorBounds.bottom.coerceIn(0, windowSize.height),
+                    )
+                    val allKeepOuts = buildList {
+                        addAll(keepOutRects)
+                        if (bottomKeepOutPx > 0) {
+                            add(
+                                IntRect(
+                                    left = 0,
+                                    top = (windowSize.height - bottomKeepOutPx).coerceAtLeast(0),
+                                    right = windowSize.width,
+                                    bottom = windowSize.height,
+                                ),
+                            )
                         }
                     }
-                    if (backPrimaryOutline != null) clipPath(backPrimaryOutline) { drawInterior() } else drawInterior()
+                    val tapInWindow = tapOffsetInDiagram?.let {
+                        IntOffset(anchorBounds.left + it.x, anchorBounds.top + it.y)
+                    } ?: visibleContainer.center
+                    return computeMusclePopupOffset(
+                        tapPosition = tapInWindow,
+                        popupSize = popupContentSize,
+                        containerBounds = visibleContainer,
+                        keepOutRects = allKeepOuts,
+                        anchorGapPx = anchorGapPx,
+                        edgePaddingPx = edgePaddingPx,
+                    )
                 }
             }
         }
-        HeatLegend(
-            detailColor = detailColor,
-            periodLabel = periodLabel,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-    }
 
-    // Kept mounted through the exit animation: targetState follows the tap/hold selection, currentState lags
-    // until the fade/scale-out finishes. shownGroup holds the last group so the card still has
-    // content to render while it animates away after the finger lifts.
-    val popupVisible = remember { MutableTransitionState(false) }
-    val selectedGroup = heldGroup ?: tappedGroup
-    popupVisible.targetState = selectedGroup != null
-    var shownGroup by remember { mutableStateOf<MuscleGroup?>(null) }
-    selectedGroup?.let { shownGroup = it }
-
-    if (popupVisible.currentState || popupVisible.targetState) {
-        Popup(alignment = Alignment.Center) {
-            AnimatedVisibility(
-                visibleState = popupVisible,
-                enter = fadeIn(TimeGoMotion.contentEnter) + scaleIn(TimeGoMotion.contentEnter, initialScale = 0.9f),
-                exit = fadeOut(TimeGoMotion.contentExit) + scaleOut(TimeGoMotion.contentExit, targetScale = 0.9f),
-            ) {
-                shownGroup?.let { group ->
-                    MuscleSetSummaryCard(group, setSummaries[group.name], periodLabel)
+        if (popupVisible.currentState || popupVisible.targetState) {
+            Popup(popupPositionProvider = positionProvider) {
+                AnimatedVisibility(
+                    visibleState = popupVisible,
+                    enter = fadeIn(TimeGoMotion.contentEnter) + scaleIn(TimeGoMotion.contentEnter, initialScale = 0.9f),
+                    exit = fadeOut(TimeGoMotion.contentExit) + scaleOut(TimeGoMotion.contentExit, targetScale = 0.9f),
+                ) {
+                    shownGroup?.let { group ->
+                        MuscleSetSummaryCard(group, setSummaries[group.name], periodLabel)
+                    }
                 }
             }
         }

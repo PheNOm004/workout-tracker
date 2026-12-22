@@ -52,9 +52,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.filled.Delete
@@ -135,6 +139,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
             (enteredWeight != null || enteredWaist != null || enteredHeight != null)
     var showPeriodBreakdown by remember { mutableStateOf(false) }
     var pendingDeleteMetric by remember { mutableStateOf<com.lsing.timego.data.BodyMetric?>(null) }
+    var pillBoundsInWindow by remember { mutableStateOf<IntRect?>(null) }
 
     val selectedHistoryDate by viewModel.selectedHistoryDate.collectAsStateWithLifecycle()
     val historyForSelectedDate by viewModel.historyForSelectedDate.collectAsStateWithLifecycle()
@@ -270,6 +275,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                             intensities = if (showEffectiveReps) effectiveRepsHeat else muscleDistribution,
                             setSummaries = muscleSetSummaries,
                             periodLabel = timeframeLabel(timeframe),
+                            keepOutRects = listOfNotNull(pillBoundsInWindow),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
@@ -739,6 +745,10 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                 .align(Alignment.BottomCenter)
                 .padding(bottom = LocalDockHeight.current + 8.dp)
                 .offset { IntOffset(0, -liftState.value.roundToPx()) }
+                .onGloballyPositioned { coords ->
+                    val bounds = coords.boundsInWindow().roundToIntRect()
+                    if (bounds != pillBoundsInWindow) pillBoundsInWindow = bounds
+                }
                 .frosted(RoundedCornerShape(32.dp)),
         )
     }
