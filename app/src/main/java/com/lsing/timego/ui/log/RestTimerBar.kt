@@ -197,7 +197,6 @@ internal fun RestTimerBarContent(
             ) { expanded = !expanded }
             .padding(12.dp)
             .semantics { contentDescription = if (over) "Rest over, $clock" else "Resting, $clock left" },
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RestRing(
@@ -223,13 +222,16 @@ internal fun RestTimerBarContent(
             }
             Button(onClick = onDismiss, modifier = Modifier.height(44.dp)) { Text(if (over) "Done" else "Skip") }
         }
-        if (onRateEffort != null) RepsLeftPrompt(onRateEffort)
+        if (onRateEffort != null) RepsLeftPrompt(onRateEffort, modifier = Modifier.padding(top = 12.dp))
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(TimeGoMotion.expandEnter) + fadeIn(TimeGoMotion.fadeEnter),
             exit = shrinkVertically(TimeGoMotion.expandExit) + fadeOut(TimeGoMotion.fadeExit),
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 FilledTonalButton(onClick = { onAdjust(-15) }, modifier = Modifier.weight(1f).height(44.dp)) { Text("-15s") }
                 FilledTonalButton(onClick = { onAdjust(15) }, modifier = Modifier.weight(1f).height(44.dp)) { Text("+15s") }
             }
@@ -239,14 +241,14 @@ internal fun RestTimerBarContent(
 
 /** "How many reps were left?" as four big buttons; each carries a small effort-coloured mark. One tap records the RPE. */
 @Composable
-internal fun RepsLeftPrompt(onRate: (Int) -> Unit) {
+internal fun RepsLeftPrompt(onRate: (Int) -> Unit, modifier: Modifier = Modifier) {
     val repsLeftOptions = listOf(
         Triple("0", 10, PlateRed),
         Triple("1", 9, lerp(PlateRed, PlateYellow, 0.5f)),
         Triple("2", 8, PlateYellow),
         Triple("3+", 7, PlateGreen),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("How many reps were left?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             repsLeftOptions.forEach { (label, rpe, mark) ->

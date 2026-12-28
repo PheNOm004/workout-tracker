@@ -3,7 +3,6 @@ package com.lsing.timego.ui
 import com.lsing.timego.ui.common.ScreenOverlayHost
 import com.lsing.timego.ui.common.LocalScreenOverlayHost
 import com.lsing.timego.ui.common.LocalRestClearance
-import com.lsing.timego.ui.log.RestBarShape
 import com.lsing.timego.ui.log.RestTimerBarContent
 import com.lsing.timego.ui.log.RestTimerChipContent
 import com.lsing.timego.ui.log.LogViewModel
@@ -15,7 +14,10 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.unit.IntSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedContent
@@ -282,10 +284,19 @@ private fun EffortPromptCard(onRate: (Int) -> Unit, onSkip: () -> Unit, modifier
     }
 }
 
-private val RestMorphSpec = spring<androidx.compose.ui.unit.Dp>(
-    dampingRatio = 0.85f,
-    stiffness = Spring.StiffnessMediumLow,
+private const val REST_MORPH_DAMPING = 1f
+private const val REST_MORPH_STIFFNESS = Spring.StiffnessMediumLow
+private val RestMorphDpSpec: FiniteAnimationSpec<androidx.compose.ui.unit.Dp> = spring(
+    dampingRatio = REST_MORPH_DAMPING,
+    stiffness = REST_MORPH_STIFFNESS,
 )
+private val RestMorphSizeSpec: FiniteAnimationSpec<IntSize> = spring(
+    dampingRatio = REST_MORPH_DAMPING,
+    stiffness = REST_MORPH_STIFFNESS,
+    visibilityThreshold = IntSize.VisibilityThreshold,
+)
+/** 28.dp matches the bar corner radius and equals half the 56.dp chip size, so it morphs continuously into a true circle without a shape swap. */
+private val RestOverlayMorphShape = RoundedCornerShape(28.dp)
 
 private enum class RestOverlayMode { Hidden, Chip, Bar }
 
@@ -345,26 +356,26 @@ private fun RestTimerOverlay(
             val barWidth = (maxWidth - 24.dp).coerceAtLeast(56.dp)
             val containerWidth by animateDpAsState(
                 targetValue = if (isBar) barWidth else 56.dp,
-                animationSpec = RestMorphSpec,
+                animationSpec = RestMorphDpSpec,
                 label = "restMorphWidth",
             )
             val startPad by animateDpAsState(
                 targetValue = if (isBar) 12.dp else 16.dp,
-                animationSpec = RestMorphSpec,
+                animationSpec = RestMorphDpSpec,
                 label = "restMorphStartPad",
             )
-            val shape = if (containerWidth <= 60.dp) CircleShape else RestBarShape
             Box(
                 modifier = Modifier
                     .padding(start = startPad)
                     .width(containerWidth)
-                    .frosted(shape),
+                    .frosted(RestOverlayMorphShape),
             ) {
                 AnimatedContent(
                     targetState = isBar,
+                    contentAlignment = Alignment.BottomStart,
                     transitionSpec = {
                         fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit) using
-                            SizeTransform(clip = false)
+                            SizeTransform(clip = true) { _, _ -> RestMorphSizeSpec }
                     },
                     label = "restMorphContent",
                 ) { expandedBar ->
@@ -375,6 +386,9 @@ private fun RestTimerOverlay(
                             onDismiss = onDismiss,
                             onMinimize = if (onLogTab) null else ({ onExpandedOffLogChange(false) }),
                             onRateEffort = onRateEffort,
+                            modifier = Modifier
+                                .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                                .width(barWidth),
                         )
                     } else {
                         RestTimerChipContent(
