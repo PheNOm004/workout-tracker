@@ -1,5 +1,8 @@
 package com.lsing.timego.ui.routines
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.sp
@@ -84,6 +87,27 @@ import com.lsing.timego.ui.exercise.ExerciseDetailSheet
 import com.lsing.timego.ui.exercise.buildExerciseDetail
 
 private val SESSION_HISTORY_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM yyyy")
+
+private data class PendingRestore(val uri: Uri, val displayName: String?)
+
+internal fun extractBackupFileName(rawSegment: String?): String? =
+    rawSegment
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.substringAfterLast('/')
+        ?.substringAfterLast(':')
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+
+private fun resolveBackupDisplayName(context: Context, uri: Uri): String? {
+    val queried = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
+        }
+    }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+    return queried ?: extractBackupFileName(uri.lastPathSegment)
+}
 
 @Composable
 fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
@@ -176,11 +200,12 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
         return
     }
 
+    var pendingRestore by remember { mutableStateOf<PendingRestore?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(TIMEGO_BACKUP_MIME_TYPE)) { uri ->
         uri?.let(viewModel::exportBackup)
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(viewModel::restoreBackup)
+        uri?.let { pendingRestore = PendingRestore(it, resolveBackupDisplayName(context, it)) }
     }
 
     if (!isHydrated) {
@@ -201,6 +226,36 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
             }
         }
         return
+    }
+
+    pendingRestore?.let { pending ->
+        TimeGoDialog(
+            onDismissRequest = { pendingRestore = null },
+            eyebrow = "RESTORE BACKUP",
+            title = "Restore from backup?",
+            subtitle = pending.displayName,
+            confirmButton = {
+                val dismiss = com.lsing.timego.ui.common.LocalTimeGoDialogDismiss.current
+                TextButton(onClick = {
+                    viewModel.restoreBackup(pending.uri)
+                    dismiss()
+                }) {
+                    Text("Restore")
+                }
+            },
+            dismissButton = {
+                val dismiss = com.lsing.timego.ui.common.LocalTimeGoDialogDismiss.current
+                TextButton(onClick = dismiss) {
+                    Text("Cancel")
+                }
+            },
+        ) {
+            Text(
+                "Restoring only adds missing sessions, routines, and body metrics from this backup. Existing data on your device is never overwritten or deleted.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 
     backupResult?.let { result ->
