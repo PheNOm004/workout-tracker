@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -68,7 +68,7 @@ fun SparklineChart(points: List<Pair<LocalDate, Double>>, modifier: Modifier = M
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(points) {
         reveal.snapTo(0f)
-        reveal.animateTo(1f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessVeryLow))
+        reveal.animateTo(1f, tween(durationMillis = 360, easing = LinearOutSlowInEasing))
     }
 
     Spacer(
@@ -214,14 +214,20 @@ fun SparklineChart(points: List<Pair<LocalDate, Double>>, modifier: Modifier = M
                     drawCircle(lineColor, radius = peakRadius, center = peakCenter, style = peakStroke)
                 }
 
-                // Latest point: halo, solid dot, and a value tag above it, shown once the line has reached it.
-                if (revealValue > 0.97f) {
-                    drawCircle(lastHaloColor, radius = lastHaloRadius, center = lastCenter)
-                    drawCircle(lineColor, radius = lastDotRadius, center = lastCenter)
-                    paint.color = tagTextArgb
+                // Latest point: halo, solid dot, and a value tag above it, ramping smoothly in over the tail of the sweep.
+                val tagAlpha = ((revealValue - 0.82f) / 0.18f).coerceIn(0f, 1f)
+                if (tagAlpha > 0f) {
+                    drawCircle(lastHaloColor.copy(alpha = lastHaloColor.alpha * tagAlpha), radius = lastHaloRadius, center = lastCenter)
+                    drawCircle(lineColor.copy(alpha = lineColor.alpha * tagAlpha), radius = lastDotRadius, center = lastCenter)
+                    paint.color = tagTextColor.copy(alpha = tagTextColor.alpha * tagAlpha).toArgb()
                     paint.isFakeBoldText = true
                     paint.textAlign = android.graphics.Paint.Align.CENTER
-                    drawRoundRect(tagColor, Offset(tagX, tagY), Size(tagWidth, tagHeight), CornerRadius(tagHeight / 2f))
+                    drawRoundRect(
+                        tagColor.copy(alpha = tagColor.alpha * tagAlpha),
+                        Offset(tagX, tagY),
+                        Size(tagWidth, tagHeight),
+                        CornerRadius(tagHeight / 2f),
+                    )
                     drawContext.canvas.nativeCanvas.drawText(
                         lastValueLabel,
                         tagX + tagWidth / 2f,

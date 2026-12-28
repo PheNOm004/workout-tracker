@@ -44,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -362,10 +364,15 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                                 }
                                 if (exercises.isNotEmpty()) {
                                     val selectedIndex = exercises.indexOfFirst { it.id == selectedExerciseId }.coerceAtLeast(0)
+                                    var exerciseSlideDir by remember { mutableIntStateOf(1) }
+                                    val slidePx = with(LocalDensity.current) { 16.dp.roundToPx() }
                                     HorizontalWheelPicker(
                                         items = exercises.map { it.name },
                                         selectedIndex = selectedIndex,
-                                        onSelectedIndexChange = { index -> viewModel.selectExercise(exercises[index].id) },
+                                        onSelectedIndexChange = { index ->
+                                            exerciseSlideDir = if (index >= selectedIndex) 1 else -1
+                                            viewModel.selectExercise(exercises[index].id)
+                                        },
                                         modifier = Modifier.padding(vertical = 4.dp),
                                     )
                                     val exercisesById = remember(exercises) { exercises.associateBy { it.id } }
@@ -373,7 +380,16 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
 
                                     AnimatedContent(
                                         targetState = exercises[selectedIndex].id,
-                                        transitionSpec = { fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit) },
+                                        transitionSpec = {
+                                            val initialIdx = exercises.indexOfFirst { it.id == initialState }
+                                            val targetIdx = exercises.indexOfFirst { it.id == targetState }
+                                            val dir = if (targetIdx >= initialIdx) 1 else -1
+                                            val enter = slideInHorizontally(TimeGoMotion.navigationInOffset) { dir * slidePx } +
+                                                fadeIn(TimeGoMotion.fadeEnter)
+                                            val exit = slideOutHorizontally(TimeGoMotion.navigationOutOffset) { -dir * slidePx } +
+                                                fadeOut(TimeGoMotion.fadeExit)
+                                            enter togetherWith exit
+                                        },
                                         label = "exercisePerformanceTransition",
                                     ) { exerciseId ->
                                         val selectedExercise = exercisesById[exerciseId] ?: return@AnimatedContent
@@ -458,6 +474,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                                                     emptyMessage = "No logged sets yet to draw progression curve.",
                                                     label = "exerciseStrengthCurveContent",
                                                     unit = strengthCurveUnit,
+                                                    slideDirection = exerciseSlideDir,
                                                 )
                                                 if (strengthCurveUnit == "s" && assistedHoldBests.isNotEmpty()) {
                                                     Text(
@@ -497,15 +514,27 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                             Column {
                                 val groupNames = MuscleGroup.entries.map { it.name }
                                 val selectedIndex = groupNames.indexOf(selectedMuscleGroup).coerceAtLeast(0)
+                                var groupSlideDir by remember { mutableIntStateOf(1) }
+                                val groupSlidePx = with(LocalDensity.current) { 16.dp.roundToPx() }
                                 HorizontalWheelPicker(
                                     items = groupNames.map { formatEnumLabel(it) },
                                     selectedIndex = selectedIndex,
-                                    onSelectedIndexChange = { index -> viewModel.selectMuscleGroup(groupNames[index]) },
+                                    onSelectedIndexChange = { index ->
+                                        groupSlideDir = if (index >= selectedIndex) 1 else -1
+                                        viewModel.selectMuscleGroup(groupNames[index])
+                                    },
                                     modifier = Modifier.padding(vertical = 4.dp),
                                 )
                                 AnimatedContent(
                                     targetState = selectedMuscleGroup,
-                                    transitionSpec = { fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit) },
+                                    transitionSpec = {
+                                        val dir = if (groupNames.indexOf(targetState) >= groupNames.indexOf(initialState)) 1 else -1
+                                        val enter = slideInHorizontally(TimeGoMotion.navigationInOffset) { dir * groupSlidePx } +
+                                            fadeIn(TimeGoMotion.fadeEnter)
+                                        val exit = slideOutHorizontally(TimeGoMotion.navigationOutOffset) { -dir * groupSlidePx } +
+                                            fadeOut(TimeGoMotion.fadeExit)
+                                        enter togetherWith exit
+                                    },
                                     label = "muscleGroupPerformanceTransition",
                                 ) { muscleGroup ->
                                     SurfaceCard(
@@ -523,6 +552,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                                                 strengthCurve = strengthCurve,
                                                 emptyMessage = "No logged sets yet for this muscle group.",
                                                 label = "muscleGroupStrengthCurveContent",
+                                                slideDirection = groupSlideDir,
                                             )
                                         }
                                     }
@@ -771,11 +801,23 @@ private fun AnimatedStrengthCurve(
     emptyMessage: String,
     label: String,
     unit: String = "kg",
+    slideDirection: Int = 0,
 ) {
+    val slidePx = with(LocalDensity.current) { 16.dp.roundToPx() }
     AnimatedContent(
         targetState = strengthCurve,
         contentKey = { curve -> curve.map { point -> point.first to point.second } },
-        transitionSpec = { fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit) },
+        transitionSpec = {
+            if (slideDirection == 0) {
+                fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit)
+            } else {
+                val enter = slideInHorizontally(TimeGoMotion.navigationInOffset) { slideDirection * slidePx } +
+                    fadeIn(TimeGoMotion.fadeEnter)
+                val exit = slideOutHorizontally(TimeGoMotion.navigationOutOffset) { -slideDirection * slidePx } +
+                    fadeOut(TimeGoMotion.fadeExit)
+                enter togetherWith exit
+            }
+        },
         label = label,
     ) { visibleCurve ->
         if (visibleCurve.isEmpty()) {
