@@ -30,7 +30,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.lsing.timego.ui.theme.G2RoundedCornerShape
 import com.lsing.timego.ui.theme.TimeGoMotion
+
+private val PillSelectorItemShape = G2RoundedCornerShape(22.dp)
 
 /**
  * A pill with a sliding, translucent selection indicator (same construction as the bottom dock): equal-width
@@ -45,7 +48,7 @@ fun PillSelector(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(22.dp)
+    val shape = PillSelectorItemShape
     // Grow with the system font size so labels such as "Training" are not clipped at large text scales.
     val optionWidth = 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     Box(modifier = modifier.padding(6.dp)) {

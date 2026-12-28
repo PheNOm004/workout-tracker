@@ -52,6 +52,7 @@ import com.lsing.timego.domain.formatRestClock
 import com.lsing.timego.domain.remainingSeconds
 import com.lsing.timego.ui.common.frosted
 import com.lsing.timego.ui.common.tactilePress
+import com.lsing.timego.ui.theme.G2RoundedCornerShape
 import com.lsing.timego.ui.theme.LedgerFigureEmphasis
 import com.lsing.timego.ui.theme.PlateBlue
 import com.lsing.timego.ui.theme.PlateGreen
@@ -59,6 +60,8 @@ import com.lsing.timego.ui.theme.PlateRed
 import com.lsing.timego.ui.theme.PlateYellow
 import com.lsing.timego.ui.theme.TimeGoMotion
 import kotlinx.coroutines.delay
+
+private val RestBarShape = G2RoundedCornerShape(28.dp)
 
 /** Whole seconds left, negative once over. Emits only when the second changes, so readers recompose once per
  *  second rather than on every poll tick. */
@@ -127,7 +130,7 @@ fun RestTimerBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .frosted(RoundedCornerShape(32.dp), borderWidth = 0.5.dp)
+            .frosted(RestBarShape)
             .animateContentSize(TimeGoMotion.expandEnter)
             .tactilePress(toggleSource, pressedScale = 0.985f)
             .clickable(
@@ -216,7 +219,7 @@ fun RestTimerChip(state: RestTimerState, onClick: () -> Unit, modifier: Modifier
         modifier = modifier
             .size(72.dp)
             .padding(8.dp)
-            .frosted(CircleShape, borderWidth = 0.5.dp)
+            .frosted(CircleShape)
             .tactilePress(source, pressedScale = 0.92f)
             .clickable(interactionSource = source, indication = null, onClickLabel = "Show rest timer", onClick = onClick)
             .semantics { contentDescription = if (remaining <= 0) "Rest over, $clock" else "Resting, $clock left" },

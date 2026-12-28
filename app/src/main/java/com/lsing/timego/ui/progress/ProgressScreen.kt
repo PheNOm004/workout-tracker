@@ -749,12 +749,13 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                     val bounds = coords.boundsInWindow().roundToIntRect()
                     if (bounds != pillBoundsInWindow) pillBoundsInWindow = bounds
                 }
-                .frosted(RoundedCornerShape(32.dp)),
+                .frosted(ProgressSelectorShape),
         )
     }
 }
 }
 
+private val ProgressSelectorShape = com.lsing.timego.ui.theme.G2RoundedCornerShape(28.dp)
 private val SegmentSelectorClearance = 64.dp
 
 /** Shelve switch for the bodymap in the attendance chart's day sheet (idea logged 2026-11-03). false hides it

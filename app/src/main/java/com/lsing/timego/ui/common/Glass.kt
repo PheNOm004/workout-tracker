@@ -14,9 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lsing.timego.ui.theme.LocalTimeGoDark
 import com.lsing.timego.ui.theme.LocalTimeGoPalette
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
@@ -68,14 +71,25 @@ fun ScreenOverlay(content: @Composable BoxScope.() -> Unit) {
 @Composable
 fun Modifier.frosted(shape: Shape, blurRadius: Dp = GlassBlurRadius, borderWidth: Dp = 1.dp): Modifier {
     val palette = LocalTimeGoPalette.current
+    val isDark = LocalTimeGoDark.current
     val haze = LocalHazeState.current
     // The blur samples content with transparent gaps; an opaque base under it hides the crisp content beneath the
     // glass, otherwise text shows through the frost sharp.
     val baseColor = MaterialTheme.colorScheme.background
+    val topHighlight = Brush.verticalGradient(
+        colors = listOf(
+            if (isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f),
+            Color.Transparent,
+        ),
+    )
     val base = clip(shape)
     // Below Android 12 there is no blur to hide the content behind, so use a near-opaque base instead of the bare tint.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        return base.background(baseColor.copy(alpha = 0.985f)).background(palette.glass).border(borderWidth, palette.glassEdge, shape)
+        return base
+            .background(baseColor.copy(alpha = 0.985f))
+            .background(palette.glass)
+            .border(borderWidth, palette.glassEdge, shape)
+            .border(borderWidth, topHighlight, shape)
     }
     return (if (haze == null) base else base.hazeEffect(haze) {
         this.blurRadius = blurRadius
@@ -83,4 +97,5 @@ fun Modifier.frosted(shape: Shape, blurRadius: Dp = GlassBlurRadius, borderWidth
         noiseFactor = 0f
         backgroundColor = baseColor
     }).border(borderWidth, palette.glassEdge, shape)
+        .border(borderWidth, topHighlight, shape)
 }

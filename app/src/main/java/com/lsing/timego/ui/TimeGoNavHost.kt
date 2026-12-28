@@ -94,6 +94,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import com.lsing.timego.ui.common.tactilePress
+import com.lsing.timego.ui.theme.G2RoundedCornerShape
 import com.lsing.timego.ui.theme.TimeGoMotion
 import com.lsing.timego.profile.ProfileRepository
 import com.lsing.timego.profile.TrainingProfile
@@ -253,13 +254,17 @@ fun TimeGoNavHost(
     }
 }
 
+private val FloatingBarShape = G2RoundedCornerShape(28.dp)
+private val DockShape = G2RoundedCornerShape(32.dp)
+private val DockPillShape = G2RoundedCornerShape(24.dp)
+
 /** The "reps left" prompt on its own, for when no rest bar is showing (rest timer off or deferred). */
 @Composable
 private fun EffortPromptCard(onRate: (Int) -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .frosted(RoundedCornerShape(32.dp), borderWidth = 0.5.dp)
+            .frosted(FloatingBarShape)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -366,8 +371,8 @@ private fun TimeGoBottomDock(
     modifier: Modifier = Modifier,
 ) {
     val selectedIndex = destinations.indexOfRoute(selectedRoute).coerceAtLeast(0)
-    val shape = RoundedCornerShape(36.dp)
-    val pillShape = RoundedCornerShape(28.dp)
+    val shape = DockShape
+    val pillShape = DockPillShape
 
     Box(
         modifier = modifier
