@@ -320,6 +320,30 @@ private const val EXPAND_FOLLOW_FRACTION = 0.25f
 private const val AUTO_COLLAPSE_ARM_FRACTION = 0.50f
 private const val AUTO_COLLAPSE_VISIBLE_FRACTION = 0.30f
 
+/**
+ * Target top offset (in LazyColumn viewport coordinates) for an expanded exercise card.
+ * Centres the card vertically within the usable viewport between [viewportTopPx] and
+ * `viewportEndPx - bottomOcclusionPx`. When the card is taller than the usable space
+ * (or would encroach on [minTopGapPx]), anchors its top at `viewportTopPx + minTopGapPx`
+ * so the card header is shown first.
+ */
+internal fun centeredCardTopOffsetPx(
+    viewportTopPx: Int,
+    viewportEndPx: Int,
+    bottomOcclusionPx: Int,
+    itemHeightPx: Int,
+    minTopGapPx: Int,
+): Int {
+    val clampedOcclusion = bottomOcclusionPx.coerceAtLeast(0)
+    val clampedMinTopGap = minTopGapPx.coerceAtLeast(0)
+    val usableHeightPx = (viewportEndPx - clampedOcclusion - viewportTopPx).coerceAtLeast(0)
+    if (itemHeightPx <= 0 || itemHeightPx >= usableHeightPx) {
+        return viewportTopPx + clampedMinTopGap
+    }
+    return (viewportTopPx + (usableHeightPx - itemHeightPx) / 2)
+        .coerceAtLeast(viewportTopPx + clampedMinTopGap)
+}
+
 /** ExerciseCard recentres itself in its scroll parent when expanded; the active-session list scrolls to
  *  each card itself (see LoggingContent), so it turns this off. */
 private val LocalAutoScrollExpandedCard = androidx.compose.runtime.compositionLocalOf { true }
@@ -1300,41 +1324,64 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
     }
     val focusedSlotKey = selectedExercises.firstOrNull { it.id == focusedExerciseId }?.let(::slotKeyFor)
     val density = LocalDensity.current
-    // Each exercise is its own lazy item, so the expanded one can be scrolled to exactly: top of the
-    // viewport with a small gap. Keyed by slot key so switching equipment/grip variants inside the
-    // same expanded card never re-triggers the scroll-follow loop.
+    val bottomOcclusionPx by androidx.compose.runtime.rememberUpdatedState(
+        with(density) { (LocalDockHeight.current + LocalRestClearance.current).roundToPx() }
+    )
+    // Each exercise is its own lazy item, so the expanded one can be scrolled to the vertical centre
+    // of the usable viewport (between top chrome and dock/rest bar), or anchored at the top with a
+    // small gap when taller than the usable space. Keyed by slot key so switching equipment/grip
+    // variants inside the same expanded card never re-triggers the scroll-follow loop.
     var focusAppliedOnce by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(focusedSlotKey) {
         val index = selectedExercises.indexOfFirst { it.id == focusedExerciseId }
         if (index < 0) return@LaunchedEffect
         val target = FIRST_EXERCISE_ITEM_INDEX + index
-        val desiredTopOffset = with(density) { Spacing.Small.roundToPx() }
+        val minTopGapPx = with(density) { Spacing.Small.roundToPx() }
         if (!focusAppliedOnce) {
             // First arrival (e.g. back from the picker after logging): the page is already sliding in, so
             // place the card instantly rather than layering a second scroll animation on top of it.
             focusAppliedOnce = true
-            activeListState.scrollToItem(target, -desiredTopOffset)
+            val layoutInfo = activeListState.layoutInfo
+            val currentItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+            val initialOffset = if (currentItem != null) {
+                centeredCardTopOffsetPx(
+                    viewportTopPx = layoutInfo.viewportStartOffset,
+                    viewportEndPx = layoutInfo.viewportEndOffset,
+                    bottomOcclusionPx = bottomOcclusionPx,
+                    itemHeightPx = currentItem.size,
+                    minTopGapPx = minTopGapPx,
+                )
+            } else {
+                layoutInfo.viewportStartOffset + minTopGapPx
+            }
+            activeListState.scrollToItem(target, -initialOffset)
         }
         // The opening card keeps growing and the previously open one shrinks above it, so its position moves for
         // about a second. A one-shot animated scroll aims at where the card is now and overshoots (it leaves the
-        // screen, then snaps back). Instead follow it: every frame close a fraction of the remaining gap, which
-        // stays smooth while the target moves and settles on its own.
+        // screen, then snaps back). Instead follow it: every frame recompute the centred target from the card's
+        // current size and close a fraction of the remaining gap, which stays smooth while the target moves and
+        // settles on its own.
         val endNanos = System.nanoTime() + EXPAND_FOLLOW_NANOS
         while (System.nanoTime() < endNanos) {
             withFrameNanos { }
             if (activeListState.isScrollInProgress) break
-            val offset = activeListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }?.offset
-            if (offset == null) {
-                activeListState.scrollToItem(target, -desiredTopOffset)
+            val layoutInfo = activeListState.layoutInfo
+            val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+            if (item == null) {
+                activeListState.scrollToItem(target, -(layoutInfo.viewportStartOffset + minTopGapPx))
             } else {
-                val gap = (offset - desiredTopOffset).toFloat()
+                val desiredOffset = centeredCardTopOffsetPx(
+                    viewportTopPx = layoutInfo.viewportStartOffset,
+                    viewportEndPx = layoutInfo.viewportEndOffset,
+                    bottomOcclusionPx = bottomOcclusionPx,
+                    itemHeightPx = item.size,
+                    minTopGapPx = minTopGapPx,
+                )
+                val gap = (item.offset - desiredOffset).toFloat()
                 if (kotlin.math.abs(gap) > 1f) activeListState.scrollBy(gap * EXPAND_FOLLOW_FRACTION)
             }
         }
     }
-    val bottomOcclusionPx by androidx.compose.runtime.rememberUpdatedState(
-        with(density) { (LocalDockHeight.current + LocalRestClearance.current).roundToPx() }
-    )
     LaunchedEffect(focusedSlotKey, selectedExercises.size) {
         if (focusedSlotKey == null) return@LaunchedEffect
         val index = selectedExercises.indexOfFirst { slotKeyFor(it) == focusedSlotKey }
@@ -2384,50 +2431,55 @@ private val PICKER_VISIBLE_CARD_HEIGHT = 400.dp
 
 @Composable
 private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Composable () -> Unit) {
-    val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    var cardHeight by remember { mutableStateOf(0) }
-    var cardWidth by remember { mutableStateOf(0) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val topGapPx = with(density) { 12.dp.toPx() }
-    val bottomClearancePx = with(density) { (LocalDockHeight.current + LocalRestClearance.current + 112.dp).toPx() }
-    val topChromePx = with(density) { 220.dp.toPx() }
-    val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
-
     val autoScroll = LocalAutoScrollExpandedCard.current
-    val keepHeader = LocalKeepCardHeaderVisible.current
-    val headerFirstPx = with(density) { PICKER_VISIBLE_CARD_HEIGHT.toPx() }
-    LaunchedEffect(expanded, cardHeight, cardWidth, bottomClearancePx, windowHeightPx) {
-        if (autoScroll && expanded && cardHeight > 0 && cardWidth > 0) {
-            // Recenter after every animated size change using the actual window viewport. This
-            // avoids a second fixed-delay correction and keeps the expanded exercise in the
-            // visual middle while the keyboard/insets are changing.
-            withFrameNanos { }
-            // Keep the whole card clear of what floats over the list (search bar, rest bar, dock), and show
-            // its top first when it is taller than the space left.
-            val visiblePx = (windowHeightPx - bottomClearancePx - topChromePx).coerceAtLeast(1f)
-            val rectBottom = if (cardHeight > visiblePx) visiblePx else cardHeight + bottomClearancePx
-            // The picker list is much shorter than the window, so always anchor the card's top when taller than viewport.
-            bringIntoViewRequester.bringIntoView(
-                if (keepHeader) androidx.compose.ui.geometry.Rect(0f, 0f, cardWidth.toFloat(), minOf(cardHeight.toFloat(), headerFirstPx))
-                else androidx.compose.ui.geometry.Rect(
-                    left = 0f,
-                    top = -topGapPx,
-                    right = cardWidth.toFloat(),
-                    bottom = rectBottom,
-                ),
-            )
+    val bringIntoViewModifier = if (autoScroll) {
+        val bringIntoViewRequester = remember { BringIntoViewRequester() }
+        var cardHeight by remember { mutableStateOf(0) }
+        var cardWidth by remember { mutableStateOf(0) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val topGapPx = with(density) { 12.dp.toPx() }
+        val bottomClearancePx = with(density) { (LocalDockHeight.current + LocalRestClearance.current + 112.dp).toPx() }
+        val topChromePx = with(density) { 220.dp.toPx() }
+        val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
+        val keepHeader = LocalKeepCardHeaderVisible.current
+        val headerFirstPx = with(density) { PICKER_VISIBLE_CARD_HEIGHT.toPx() }
+        LaunchedEffect(expanded, cardHeight, cardWidth, bottomClearancePx, windowHeightPx) {
+            if (expanded && cardHeight > 0 && cardWidth > 0) {
+                // Recenter after every animated size change using the actual window viewport. This
+                // avoids a second fixed-delay correction and keeps the expanded exercise in the
+                // visual middle while the keyboard/insets are changing.
+                withFrameNanos { }
+                // Keep the whole card clear of what floats over the list (search bar, rest bar, dock), and show
+                // its top first when it is taller than the space left.
+                val visiblePx = (windowHeightPx - bottomClearancePx - topChromePx).coerceAtLeast(1f)
+                val rectBottom = if (cardHeight > visiblePx) visiblePx else cardHeight + bottomClearancePx
+                // The picker list is much shorter than the window, so always anchor the card's top when taller than viewport.
+                bringIntoViewRequester.bringIntoView(
+                    if (keepHeader) androidx.compose.ui.geometry.Rect(0f, 0f, cardWidth.toFloat(), minOf(cardHeight.toFloat(), headerFirstPx))
+                    else androidx.compose.ui.geometry.Rect(
+                        left = 0f,
+                        top = -topGapPx,
+                        right = cardWidth.toFloat(),
+                        bottom = rectBottom,
+                    ),
+                )
+            }
         }
+        Modifier
+            .bringIntoViewRequester(bringIntoViewRequester)
+            .onSizeChanged {
+                cardWidth = it.width
+                cardHeight = it.height
+            }
+    } else {
+        Modifier
     }
 
     SurfaceCard(
         hero = expanded,
         modifier = Modifier
             .fillMaxWidth()
-            .bringIntoViewRequester(bringIntoViewRequester)
-            .onSizeChanged {
-                cardWidth = it.width
-                cardHeight = it.height
-            }
+            .then(bringIntoViewModifier)
             .padding(vertical = 4.dp),
     ) {
         TrainingPulse(
