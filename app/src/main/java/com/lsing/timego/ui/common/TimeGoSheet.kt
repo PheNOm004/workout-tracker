@@ -20,9 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -78,22 +80,7 @@ fun TimeGoBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        modifier = Modifier
-            .statusBarsPadding()
-            .drawWithContent {
-                drawContent()
-                val outline = SheetShape.createOutline(size, layoutDirection, this)
-                if (outline is Outline.Generic) {
-                    val topRimBottom = SheetCornerRadius.toPx() * SheetG2CornerSpanFactor
-                    clipRect(left = 0f, top = 0f, right = size.width, bottom = topRimBottom) {
-                        drawPath(
-                            path = outline.path,
-                            color = hairline,
-                            style = Stroke(width = 1.dp.toPx()),
-                        )
-                    }
-                }
-            },
+        modifier = Modifier.statusBarsPadding(),
         containerColor = palette.raised,
         contentColor = MaterialTheme.colorScheme.onSurface,
         scrimColor = palette.scrim,
@@ -101,11 +88,33 @@ fun TimeGoBottomSheet(
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 12.dp, bottom = 8.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-            )
+                    .fillMaxWidth()
+                    .drawWithContent {
+                        drawContent()
+                        val strokePx = 1.dp.toPx()
+                        val topRimBottom = SheetCornerRadius.toPx() * SheetG2CornerSpanFactor
+                        val rimSize = Size(size.width, maxOf(size.height, topRimBottom + strokePx))
+                        val outline = SheetShape.createOutline(rimSize, layoutDirection, this)
+                        if (outline is Outline.Generic) {
+                            clipRect(left = 0f, top = 0f, right = size.width, bottom = topRimBottom) {
+                                drawPath(
+                                    path = outline.path,
+                                    color = hairline,
+                                    style = Stroke(width = strokePx),
+                                )
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp, bottom = 8.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+            }
         },
     ) {
         BlurBehindWindow()
