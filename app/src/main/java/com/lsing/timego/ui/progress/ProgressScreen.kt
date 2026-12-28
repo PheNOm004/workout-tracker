@@ -80,6 +80,7 @@ import com.lsing.timego.ui.common.SectionHeader
 import com.lsing.timego.ui.common.SparklineChart
 import com.lsing.timego.ui.common.StatTile
 import com.lsing.timego.ui.common.SurfaceCard
+import com.lsing.timego.ui.common.tactilePress
 import com.lsing.timego.ui.common.WorkoutHistoryDialog
 import com.lsing.timego.ui.common.ConsistencyHeatmapSkeleton
 import com.lsing.timego.ui.common.MuscleDistributionSkeleton
@@ -293,19 +294,21 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                     )
                 }
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    val tapToBreakdown = Modifier.clickable { showPeriodBreakdown = true }
+                    val tapToBreakdown = Modifier
+                        .tactilePress(pressedScale = 0.97f)
+                        .clickable { showPeriodBreakdown = true }
                     val workoutsVal = if (!isHydrated && trainingStats.workouts == 0) "--" else trainingStats.workouts.toString()
                     val durationVal = if (!isHydrated && trainingStats.totalDurationMinutes == 0.0) "--" else "${trainingStats.totalDurationMinutes.toInt()} min"
                     val volumeVal = if (!isHydrated && trainingStats.totalVolumeKg == 0.0) "--" else "${trainingStats.totalVolumeKg.toInt()} kg"
                     val setsVal = if (!isHydrated && trainingStats.totalSets == 0) "--" else trainingStats.totalSets.toString()
                     // Even 2x2 grid (same as the loading skeleton) so tiles never wrap raggedly or jump on load.
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        StatTile("Workouts", workoutsVal, modifier = tapToBreakdown.weight(1f), inline = true)
-                        StatTile("Duration", durationVal, modifier = tapToBreakdown.weight(1f), inline = true)
+                        StatTile("Workouts", workoutsVal, modifier = tapToBreakdown.weight(1f), inline = true, showChevron = true)
+                        StatTile("Duration", durationVal, modifier = tapToBreakdown.weight(1f), inline = true, showChevron = true)
                     }
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        StatTile("Volume", volumeVal, modifier = tapToBreakdown.weight(1f), inline = true)
-                        StatTile("Sets", setsVal, modifier = tapToBreakdown.weight(1f), inline = true)
+                        StatTile("Volume", volumeVal, modifier = tapToBreakdown.weight(1f), inline = true, showChevron = true)
+                        StatTile("Sets", setsVal, modifier = tapToBreakdown.weight(1f), inline = true, showChevron = true)
                     }
                 }
             }

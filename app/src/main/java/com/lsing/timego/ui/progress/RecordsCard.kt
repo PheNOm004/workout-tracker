@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +29,7 @@ import com.lsing.timego.data.Exercise
 import com.lsing.timego.domain.PrType
 import com.lsing.timego.domain.RecordEntry
 import com.lsing.timego.domain.formatCalisthenicsWeight
+import com.lsing.timego.ui.common.AnimatedExpand
 import com.lsing.timego.ui.common.SurfaceCard
 import com.lsing.timego.ui.theme.G2RoundedCornerShape
 import com.lsing.timego.ui.theme.LedgerFigureValue
@@ -46,13 +48,32 @@ fun RecordsCard(entries: List<RecordEntry>, exercisesById: Map<Long, Exercise>) 
             if (newCount > 0) {
                 Text("$newCount new", style = MaterialTheme.typography.labelMedium, color = PlateYellow)
             }
-            val shown = if (showAll) entries else entries.take(COLLAPSED_RECORDS)
+            val collapsedEntries = entries.take(COLLAPSED_RECORDS)
+            val overflowEntries = entries.drop(COLLAPSED_RECORDS)
+            val shown = if (showAll) entries else collapsedEntries
             // An outline on every tile marks nothing out, so it only appears beside older records.
             val outlineNew = shown.any { !it.isNew }
-            shown.chunked(2).forEach { pair ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { entry -> RecordTile(entry, exercisesById[entry.record.exerciseId]?.name.orEmpty(), outlineNew, Modifier.weight(1f)) }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+            Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    collapsedEntries.chunked(2).forEach { pair ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { entry -> RecordTile(entry, exercisesById[entry.record.exerciseId]?.name.orEmpty(), outlineNew, Modifier.weight(1f)) }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+                if (overflowEntries.isNotEmpty()) {
+                    AnimatedExpand(visible = showAll) {
+                        Spacer(Modifier.height(8.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            overflowEntries.chunked(2).forEach { pair ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    pair.forEach { entry -> RecordTile(entry, exercisesById[entry.record.exerciseId]?.name.orEmpty(), outlineNew, Modifier.weight(1f)) }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (entries.size > COLLAPSED_RECORDS) {

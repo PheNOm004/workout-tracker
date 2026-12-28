@@ -1,6 +1,7 @@
 package com.lsing.timego.ui.common
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Schedule
@@ -474,7 +476,14 @@ fun WorkoutHistoryDialog(
 }
 
 @Composable
-fun StatTile(label: String, value: String, modifier: Modifier = Modifier, caption: String? = null, inline: Boolean = false) {
+fun StatTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    caption: String? = null,
+    inline: Boolean = false,
+    showChevron: Boolean = false,
+) {
     if (inline) {
         // One line, label left and value right: compact and fills a wide tile instead of leaving it half empty.
         SurfaceCard(modifier = modifier.padding(Spacing.ExtraSmall), cornerRadius = 18.dp) {
@@ -483,7 +492,25 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, captio
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Text(value, style = LedgerFigureValue, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                AnimatedContent(
+                    targetState = value,
+                    transitionSpec = {
+                        val enter = slideInVertically(TimeGoMotion.navigationInOffset) { height -> height / 2 } + fadeIn(TimeGoMotion.fadeEnter)
+                        val exit = slideOutVertically(TimeGoMotion.navigationOutOffset) { height -> -height / 2 } + fadeOut(TimeGoMotion.fadeExit)
+                        (enter togetherWith exit) using SizeTransform(clip = true)
+                    },
+                    label = "statTileInlineValueTransition",
+                ) { targetValue ->
+                    Text(targetValue, style = LedgerFigureValue, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                }
+                if (showChevron) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(start = 2.dp).size(14.dp),
+                    )
+                }
             }
         }
         return
