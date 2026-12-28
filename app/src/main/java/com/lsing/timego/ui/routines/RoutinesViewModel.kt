@@ -197,7 +197,7 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     }
 
     val activeProgramId: StateFlow<String?> = settingsRepository.activeProgramId
-        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
 
     val blockStartEpochDay: StateFlow<Long?> = settingsRepository.blockStartEpochDay
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)

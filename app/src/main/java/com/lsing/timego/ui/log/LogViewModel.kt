@@ -74,7 +74,9 @@ import com.lsing.timego.ui.common.buildDayHistoryEntries
 import com.lsing.timego.ui.common.buildGroupedDayHistory
 import com.lsing.timego.ui.common.sessionDayLabel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -171,7 +173,7 @@ class LogViewModel(
     /** "Accessory swap in 12 days" for the landing page; null until a block exists. */
     val blockCountdown: StateFlow<String?> = combine(settingsRepository.blockStartEpochDay, settingsRepository.blockLengthWeeks) { start, weeks ->
         start?.let { com.lsing.timego.domain.blockCountdownText(com.lsing.timego.domain.blockStatus(it, weeks, java.time.LocalDate.now().toEpochDay())) }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val profileRepository = ProfileRepository(application)
     private val suggester: com.lsing.timego.domain.OverloadSuggester = AdaptiveOverloadSuggester()
     private val preferenceLearner = CategoryPreferenceLearner()
@@ -218,7 +220,7 @@ class LogViewModel(
     val lastUsedVariants: StateFlow<Map<String, Long>> = combine(_exerciseLibrary, repository.setLogs, guidanceByKey) { library, sets, guidance ->
         com.lsing.timego.domain.lastUsedVariantByFamily(library, sets, { key -> guidance[key]?.equipment })
     }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Switches [exercise] to the version on [label] equipment, creating that version the first time it is picked, and tells the
      *  caller which exercise to use from now on. */
@@ -318,7 +320,7 @@ class LogViewModel(
 
     /** The training profile with Body page height and weight, for the swap sheet's program-aware suggestions. */
     val trainingProfile: StateFlow<TrainingProfile> = profileRepository.profile
-        .stateIn(viewModelScope, SharingStarted.Eagerly, TrainingProfile())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrainingProfile())
 
     private val _sessionSwaps = MutableStateFlow<List<Pair<Long, Long>>>(emptyList())
 
@@ -574,6 +576,10 @@ class LogViewModel(
     private val _setLoggedPulse = MutableStateFlow<SetLoggedPulse?>(null)
     val setLoggedPulse: StateFlow<SetLoggedPulse?> = _setLoggedPulse.asStateFlow()
 
+    private val landingSummaryTriggers = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val suggestionsTriggers = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val routineLastCompletedTriggers = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     @Volatile private var restPrefsRegistered = false
     private val restPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         syncRestFromPrefs()
@@ -628,6 +634,27 @@ class LogViewModel(
                     if (!screenStarted) return@collectLatest
                     coroutineScope {
                         launch {
+                            landingSummaryTriggers.collectLatest {
+                                if (allExercises.isNotEmpty()) {
+                                    refreshLandingSummary(allExercises, latestSetLogs, latestSessions)
+                                }
+                            }
+                        }
+                        launch {
+                            suggestionsTriggers.collectLatest {
+                                if (allExercises.isNotEmpty()) {
+                                    refreshSuggestions(allExercises, latestSetLogs, latestSessions)
+                                }
+                            }
+                        }
+                        launch {
+                            routineLastCompletedTriggers.collectLatest {
+                                if (allExercises.isNotEmpty()) {
+                                    refreshRoutineLastCompleted()
+                                }
+                            }
+                        }
+                        launch {
                             settingsRepository.readinessTapEnabled.collect { _readinessEnabled.value = it }
                         }
                         launch {
@@ -656,7 +683,7 @@ class LogViewModel(
                         launch {
                             settingsRepository.weightStepOverrides.collect {
                                 _weightSteps.value = it
-                                refreshSuggestions(allExercises, latestSetLogs, latestSessions)
+                                suggestionsTriggers.tryEmit(Unit)
                             }
                         }
                         launch {
@@ -668,32 +695,32 @@ class LogViewModel(
                         launch {
                             settingsRepository.trainingLean.collect { lean ->
                                 _trainingLean.value = lean
-                                refreshLandingSummary(allExercises, latestSetLogs, latestSessions)
+                                landingSummaryTriggers.tryEmit(Unit)
                             }
                         }
                         launch {
                             profileRepository.profile.collect { profile ->
                                 currentTrainingProfile = profile
-                                refreshLandingSummary(allExercises, latestSetLogs, latestSessions)
-                                refreshSuggestions(allExercises, latestSetLogs, latestSessions)
+                                landingSummaryTriggers.tryEmit(Unit)
+                                suggestionsTriggers.tryEmit(Unit)
                             }
                         }
                         launch {
                             settingsRepository.activeProgramId.collect { id ->
                                 _activeProgramId.value = id
-                                refreshLandingSummary(allExercises, latestSetLogs, latestSessions)
+                                landingSummaryTriggers.tryEmit(Unit)
                             }
                         }
                         launch {
                             catalogueRepository.guidanceByKey.collect { guidance ->
                                 latestGuidanceByKey = guidance
-                                refreshLandingSummary(allExercises, latestSetLogs, latestSessions)
+                                landingSummaryTriggers.tryEmit(Unit)
                             }
                         }
                         launch {
                             settingsRepository.calisthenicsTier.collect { tier ->
                                 _calisthenicsTier.value = tier
-                                refreshLandingSummary(allExercises, latestSetLogs, latestSessions)
+                                landingSummaryTriggers.tryEmit(Unit)
                             }
                         }
                         launch {
@@ -709,7 +736,7 @@ class LogViewModel(
                                 _exerciseLibrary.value = list
                                 latestSetLogs = setLogs
                                 latestSessions = sessions
-                                refreshRoutineLastCompleted()
+                                routineLastCompletedTriggers.tryEmit(Unit)
                                 val exercisesById = list.associateBy { it.id }
                                 // One full-history usage-frequency pass per emission, shared by
                                 // session state (landing summary) and the picker ranks below --
@@ -717,7 +744,7 @@ class LogViewModel(
                                 val usageCounts = withContext(Dispatchers.Default) {
                                     exerciseUsageFrequency(setLogs, exercisesById)
                                 }
-                                        exerciseUsageCounts = usageCounts
+                                exerciseUsageCounts = usageCounts
                                 _exerciseUsageCounts.value = usageCounts
                                 // Put the saved set on screen before rebuilding whole-history
                                 // suggestions, recommendations, and balance data.
@@ -727,7 +754,7 @@ class LogViewModel(
                                 }
                                 // Suggestions read active session state so later working sets stay
                                 // locked to the first set's weight/target for this session.
-                                refreshSuggestions(list, setLogs, sessions)
+                                suggestionsTriggers.tryEmit(Unit)
                                 refreshDisplayedExercises()
                                 _landingMuscleBalance.value = withContext(Dispatchers.Default) {
                                     muscleBalanceForTimeframe(
@@ -744,7 +771,7 @@ class LogViewModel(
                         launch {
                             repository.routines.collect { routineList ->
                                 _routines.value = routineList
-                                refreshRoutineLastCompleted()
+                                routineLastCompletedTriggers.tryEmit(Unit)
                                 if (!hasAutoSelectedTodaysRoutine) {
                                     hasAutoSelectedTodaysRoutine = true
                                     routinesForToday(routineList, LocalDate.now().dayOfWeek).firstOrNull()?.let {
@@ -755,14 +782,16 @@ class LogViewModel(
                         }
                         launch {
                             combine(repository.routineExercises, repository.exercises) { members, exerciseList ->
-                                val exercisesById = exerciseList.associateBy { it.id }
-                                members.groupBy { it.routineId }
-                                    .mapValues { (_, list) -> list.sortedBy { it.orderIndex }.mapNotNull { exercisesById[it.exerciseId] } }
+                                withContext(Dispatchers.Default) {
+                                    val exercisesById = exerciseList.associateBy { it.id }
+                                    members.groupBy { it.routineId }
+                                        .mapValues { (_, list) -> list.sortedBy { it.orderIndex }.mapNotNull { exercisesById[it.exerciseId] } }
+                                }
                             }.collect { byRoutineId ->
                                 _routineExercisesById.value = byRoutineId
                                 routineMemberExerciseIds = byRoutineId.values.flatten().mapTo(mutableSetOf()) { it.id }
-                                refreshRoutineLastCompleted()
-                                refreshLandingSummary(allExercises, latestSetLogs, latestSessions)
+                                routineLastCompletedTriggers.tryEmit(Unit)
+                                landingSummaryTriggers.tryEmit(Unit)
                             }
                         }
                         // Collected, not read once: calisthenics sets compute stored weightKg as
@@ -770,16 +799,12 @@ class LogViewModel(
                         launch {
                             repository.bodyMetrics.collect { metrics ->
                                 _latestBodyWeightKg.value = latestWeightKg(metrics)
-                                if (allExercises.isNotEmpty()) {
-                                    refreshSuggestions(allExercises, latestSetLogs, latestSessions)
-                                }
+                                suggestionsTriggers.tryEmit(Unit)
                             }
                         }
                         launch {
                             activePrescriptions.collect {
-                                if (allExercises.isNotEmpty()) {
-                                    refreshSuggestions(allExercises, latestSetLogs, latestSessions)
-                                }
+                                suggestionsTriggers.tryEmit(Unit)
                             }
                         }
                     }
@@ -823,14 +848,17 @@ class LogViewModel(
 
     private suspend fun refreshDisplayedExercises() {
         val routineId = _selectedRoutineId.value
-        val filteredExercises = if (routineId == null) {
-            allExercises
+        val exercisesSnapshot = allExercises
+        val usageSnapshot = exerciseUsageCounts
+        val routineExerciseIds = if (routineId == null) {
+            null
         } else {
-            val exerciseIds = repository.exercisesForRoutine(routineId).map { it.exerciseId }.toSet()
-            allExercises.filter { it.id in exerciseIds }
+            repository.exercisesForRoutine(routineId).mapTo(hashSetOf()) { it.exerciseId }
         }
-        val rankedExercises = exercisesRankedByFrequency(filteredExercises, exerciseUsageCounts)
-        _displayedExercises.value = rankedExercises
+        _displayedExercises.value = withContext(Dispatchers.Default) {
+            val filtered = if (routineExerciseIds == null) exercisesSnapshot else exercisesSnapshot.filter { it.id in routineExerciseIds }
+            exercisesRankedByFrequency(filtered, usageSnapshot)
+        }
     }
 
     /** Splits suggestion computation by loggingType: WEIGHT_REPS exercises get a weight/reps
@@ -841,13 +869,20 @@ class LogViewModel(
      *  plus, separately, the active session's own working sets for that exercise so far -- see the
      *  2026-08-12 warmup-session-aware-suggester design for why suggestions no longer look at a flat
      *  raw-set history. */
+    private data class SuggestionsResult(
+        val suggestions: Map<Long, OverloadSuggestion>,
+        val holdSuggestions: Map<Long, HoldSuggestion>,
+        val bestOneRepMaxByExercise: Map<Long, Double>,
+        val systemicFatigue: com.lsing.timego.domain.SystemicFatigueSignal?,
+    )
+
     private suspend fun refreshSuggestions(
         exerciseList: List<Exercise>,
         allSets: List<SetLog>,
         sessions: List<com.lsing.timego.data.WorkoutSession>,
     ) {
         val activeSessionId = (_sessionState.value as? SessionUiState.Active)?.sessionId
-        val (suggestionMap, holdSuggestionMap, bestE1rmMap) = withContext(Dispatchers.Default) {
+        val result = withContext(Dispatchers.Default) {
             val sessionStartById = sessions.associate { it.id to it.startEpochMillis }
             val setsByExercise = allSets.groupBy { it.exerciseId }
             val map = mutableMapOf<Long, OverloadSuggestion>()
@@ -922,17 +957,18 @@ class LogViewModel(
                     }
                 }
             }
-            Triple(map, holdMap, e1rmMap)
+            val fatigue = com.lsing.timego.domain.detectSystemicFatigue(
+                suggestionsByExerciseId = map,
+                exercisesById = exerciseList.associateBy { it.id },
+                recentSets = allSets,
+                nowMillis = System.currentTimeMillis(),
+            )
+            SuggestionsResult(map, holdMap, e1rmMap, fatigue)
         }
-        _suggestions.value = suggestionMap
-        _holdSuggestions.value = holdSuggestionMap
-        _bestOneRepMaxByExercise.value = bestE1rmMap
-        _systemicFatigue.value = com.lsing.timego.domain.detectSystemicFatigue(
-            suggestionsByExerciseId = suggestionMap,
-            exercisesById = exerciseList.associateBy { it.id },
-            recentSets = allSets,
-            nowMillis = System.currentTimeMillis(),
-        )
+        _suggestions.value = result.suggestions
+        _holdSuggestions.value = result.holdSuggestions
+        _bestOneRepMaxByExercise.value = result.bestOneRepMaxByExercise
+        _systemicFatigue.value = result.systemicFatigue
     }
 
     private fun scheduleAutoCloseCheck(lastActivityTime: Long) {
@@ -998,7 +1034,7 @@ class LogViewModel(
         }
         // Publish the active-session UI first. The landing summary is derived in the background
         // so saving a set never waits for recommendation/history work before the row can update.
-        refreshLandingSummary(exercises, allSets, sessions, usageCounts)
+        landingSummaryTriggers.tryEmit(Unit)
     }
 
     private suspend fun refreshLandingSummary(
@@ -1130,7 +1166,7 @@ class LogViewModel(
         val current = _landingSummary.value.suggestedExercise?.id ?: return
         lastShownSuggestionId = current
         _suggestionExclusions.value = _suggestionExclusions.value + current
-        viewModelScope.launch { refreshLandingSummary(allExercises, latestSetLogs, latestSessions) }
+        landingSummaryTriggers.tryEmit(Unit)
     }
 
     /** Set when starting a routine that already has a session finished moments ago today; the UI asks
@@ -1184,17 +1220,24 @@ class LogViewModel(
 
     fun dismissContinuePrompt() { _continuePrompt.value = null }
 
-    private fun refreshRoutineLastCompleted() {
-        val exercisesById = allExercises.associateBy { it.id }
-        // Per program: a freeform session is compared only with routines it could have been recommended
-        // alongside, otherwise another program's near-identical routine would steal the credit.
-        val inferred = _routines.value.groupBy { it.programId to it.tier }.values.flatMap { group ->
-            val steps = _routineExercisesById.value.filterKeys { id -> group.any { it.id == id } }
-            inferredRoutineLastDone(latestSessions, latestSetLogs, steps, exercisesById).entries
-        }.associate { it.key to it.value }
-        _routineLastCompleted.value = (routineLastCompletedDates(latestSetLogs.mapTo(hashSetOf()) { it.sessionId }.let { logged -> latestSessions.filter { it.id in logged } }).entries + inferred.entries)
-            .groupBy({ it.key }, { it.value })
-            .mapValues { (_, dates) -> dates.max() }
+    private suspend fun refreshRoutineLastCompleted() {
+        val exercisesSnapshot = allExercises
+        val routinesSnapshot = _routines.value
+        val routineExercisesSnapshot = _routineExercisesById.value
+        val sessionsSnapshot = latestSessions
+        val setLogsSnapshot = latestSetLogs
+        _routineLastCompleted.value = withContext(Dispatchers.Default) {
+            val exercisesById = exercisesSnapshot.associateBy { it.id }
+            // Per program: a freeform session is compared only with routines it could have been recommended
+            // alongside, otherwise another program's near-identical routine would steal the credit.
+            val inferred = routinesSnapshot.groupBy { it.programId to it.tier }.values.flatMap { group ->
+                val steps = routineExercisesSnapshot.filterKeys { id -> group.any { it.id == id } }
+                inferredRoutineLastDone(sessionsSnapshot, setLogsSnapshot, steps, exercisesById).entries
+            }.associate { it.key to it.value }
+            (routineLastCompletedDates(setLogsSnapshot.mapTo(hashSetOf()) { it.sessionId }.let { logged -> sessionsSnapshot.filter { it.id in logged } }).entries + inferred.entries)
+                .groupBy({ it.key }, { it.value })
+                .mapValues { (_, dates) -> dates.max() }
+        }
     }
 
     fun endActiveSession() {
