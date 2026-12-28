@@ -80,7 +80,7 @@ fun PillSelector(
                         .width(optionWidth)
                         .height(44.dp)
                         .clip(shape)
-                        .tactilePress(source, pressedScale = 0.96f)
+                        .then(if (selected) Modifier else Modifier.tactilePress(source, pressedScale = 0.96f))
                         .clickable(interactionSource = source, indication = null) { onSelect(index) }
                         .semantics { role = Role.Tab; this.selected = selected },
                     contentAlignment = Alignment.Center,

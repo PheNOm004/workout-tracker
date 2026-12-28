@@ -24,8 +24,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -82,6 +86,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -469,13 +474,27 @@ private fun TimeGoBottomDock(
                         animationSpec = TimeGoMotion.colorFade,
                         label = "navColor",
                     )
+                    val iconScale = remember { Animatable(1f) }
+                    var wasSelected by remember { mutableStateOf(isSelected) }
+                    LaunchedEffect(isSelected) {
+                        if (isSelected && !wasSelected) {
+                            iconScale.animateTo(1.10f, tween(durationMillis = 70, easing = LinearOutSlowInEasing))
+                            iconScale.animateTo(1f, TimeGoMotion.rotate)
+                        }
+                        wasSelected = isSelected
+                    }
+                    val iconAlpha by animateFloatAsState(
+                        targetValue = if (isSelected) 1f else 0.80f,
+                        animationSpec = TimeGoMotion.fadeEnter,
+                        label = "navIconAlpha",
+                    )
                     val interactionSource = remember { MutableInteractionSource() }
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
                             .clip(pillShape)
-                            .tactilePress(pressedScale = 0.94f)
+                            .then(if (isSelected) Modifier else Modifier.tactilePress(pressedScale = 0.94f))
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = null,
@@ -493,7 +512,13 @@ private fun TimeGoBottomDock(
                             imageVector = destination.icon,
                             contentDescription = null,
                             tint = contentColor,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier
+                                .size(22.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale.value
+                                    scaleY = iconScale.value
+                                    alpha = iconAlpha
+                                },
                         )
                         Text(
                             text = destination.label,
