@@ -574,39 +574,50 @@ class LogViewModel(
     private val _setLoggedPulse = MutableStateFlow<SetLoggedPulse?>(null)
     val setLoggedPulse: StateFlow<SetLoggedPulse?> = _setLoggedPulse.asStateFlow()
 
+    @Volatile private var restPrefsRegistered = false
     private val restPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         syncRestFromPrefs()
     }
 
     init {
-        RestTimerPrefs.registerListener(getApplication(), restPrefsListener)
-        RestTimerPrefs.read(getApplication())?.let { saved ->
-            com.lsing.timego.domain.restorableRest(
-                saved.state.startedAtMillis,
-                saved.state.totalSeconds,
-                System.currentTimeMillis(),
-            )?.let { restored ->
-                restExerciseId = saved.exerciseId
-                _restHeadsUpSeconds.value = saved.headsUpSeconds
-                setRest(
-                    restored,
-                    fallbackExerciseName = saved.exerciseName,
-                    fallbackSetLabel = saved.setLabel,
-                )
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                RestTimerPrefs.registerListener(getApplication(), restPrefsListener)
+                restPrefsRegistered = true
+                RestTimerPrefs.read(getApplication())
+            }
+            saved?.let { restoredPref ->
+                com.lsing.timego.domain.restorableRest(
+                    restoredPref.state.startedAtMillis,
+                    restoredPref.state.totalSeconds,
+                    System.currentTimeMillis(),
+                )?.let { restored ->
+                    restExerciseId = restoredPref.exerciseId
+                    _restHeadsUpSeconds.value = restoredPref.headsUpSeconds
+                    setRest(
+                        restored,
+                        fallbackExerciseName = restoredPref.exerciseName,
+                        fallbackSetLabel = restoredPref.setLabel,
+                    )
+                }
             }
         }
-        viewModelScope.launch {
+        // Run idempotent startup seeding, duplicate merges, and block scheduling on IO in parallel
+        // with the UI's Room subscriptions so first content does not wait for 6 serial housekeeping steps.
+        viewModelScope.launch(Dispatchers.IO) {
             repository.seedMissingExercises(SEED_EXERCISES)
             catalogueRepository.ensureBundledImported()
             repository.seedMissingRoutines(ALL_SEED_ROUTINES)
             repository.mergeDuplicateSessions()
             // After the other seeding so a failed merge (one rolled-back transaction) can never block it.
             runCatching { settingsRepository.repointFavouriteExercises(repository.mergeDuplicateExercises()) }
-            // The first launch that knows about blocks starts one today; scheduling is replaced, never duplicated.
+            // The first launch that knows about blocks starts one today; KEEP avoids churning WorkManager on every start.
             runCatching {
                 settingsRepository.ensureBlockStarted(java.time.LocalDate.now().toEpochDay())
-                com.lsing.timego.data.BlockRotation.reschedule(getApplication())
+                com.lsing.timego.data.BlockRotation.ensureScheduled(getApplication())
             }
+        }
+        viewModelScope.launch {
             // This ViewModel is activity-scoped by the custom root-tab host. Its session state is
             // always collected while Log is STARTED, so subscriber presence is the lifecycle
             // signal that starts all Room/DataStore work and cancels it off-screen/backgrounded.
@@ -1529,7 +1540,9 @@ class LogViewModel(
     fun dismissRest() = setRest(null)
 
     override fun onCleared() {
-        RestTimerPrefs.unregisterListener(getApplication(), restPrefsListener)
+        if (restPrefsRegistered) {
+            RestTimerPrefs.unregisterListener(getApplication(), restPrefsListener)
+        }
         super.onCleared()
     }
 

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
@@ -177,6 +178,7 @@ class SettingsRepository(private val context: Context) {
 
     /** Starts the first block today if none exists; never moves an existing one. */
     suspend fun ensureBlockStarted(todayEpochDay: Long) {
+        if (blockStartEpochDay.first() != null) return
         context.settingsDataStore.edit { prefs -> if (prefs[BLOCK_START_KEY] == null) prefs[BLOCK_START_KEY] = todayEpochDay }
     }
 

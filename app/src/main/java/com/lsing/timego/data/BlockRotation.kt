@@ -30,7 +30,12 @@ object BlockRotation {
     private const val CHANNEL_ID = "block_rotation"
     private const val NOTIFICATION_ID = 4107
 
-    suspend fun reschedule(context: Context) {
+    /** Ensures a block-rotation reminder is scheduled without replacing an existing one on every cold launch. */
+    suspend fun ensureScheduled(context: Context) = schedule(context, ExistingWorkPolicy.KEEP)
+
+    suspend fun reschedule(context: Context) = schedule(context, ExistingWorkPolicy.REPLACE)
+
+    private suspend fun schedule(context: Context, policy: ExistingWorkPolicy) {
         val settings = SettingsRepository(context)
         val start = settings.blockStartEpochDay.first() ?: return
         val weeks = settings.blockLengthWeeks.first()
@@ -41,7 +46,7 @@ object BlockRotation {
             millisIntoDay = LocalTime.now().toNanoOfDay() / 1_000_000,
         )
         val request = OneTimeWorkRequestBuilder<BlockRotationWorker>().setInitialDelay(delay, TimeUnit.MILLISECONDS).build()
-        WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_WORK, policy, request)
     }
 
     internal fun notifyIfDue(context: Context) {
