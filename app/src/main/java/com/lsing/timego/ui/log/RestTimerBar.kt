@@ -1,8 +1,15 @@
 package com.lsing.timego.ui.log
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
@@ -61,7 +70,7 @@ import com.lsing.timego.ui.theme.PlateYellow
 import com.lsing.timego.ui.theme.TimeGoMotion
 import kotlinx.coroutines.delay
 
-private val RestBarShape = G2RoundedCornerShape(28.dp)
+internal val RestBarShape = G2RoundedCornerShape(28.dp)
 
 /** Whole seconds left, negative once over. Emits only when the second changes, so readers recompose once per
  *  second rather than on every poll tick. */
@@ -83,9 +92,35 @@ private fun RestRing(remaining: Int, totalSeconds: Int, size: Dp, fontSize: Int,
         animationSpec = TimeGoMotion.settle,
         label = "restRemaining",
     )
-    val ringColor = if (over) PlateYellow else PlateBlue
+    val ringColor by animateColorAsState(
+        targetValue = if (over) PlateYellow else PlateBlue,
+        animationSpec = TimeGoMotion.colorFade,
+        label = "restRingColor",
+    )
+    val clockColor by animateColorAsState(
+        targetValue = if (over) PlateYellow else MaterialTheme.colorScheme.onSurface,
+        animationSpec = TimeGoMotion.colorFade,
+        label = "restClockColor",
+    )
+    var wasOver by remember { mutableStateOf(over) }
+    val settleScale = remember { Animatable(1f) }
+    LaunchedEffect(over) {
+        if (over && !wasOver) {
+            settleScale.animateTo(1.06f, tween(durationMillis = 90, easing = LinearOutSlowInEasing))
+            settleScale.animateTo(1f, TimeGoMotion.settle)
+        }
+        wasOver = over
+    }
     val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
-    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = settleScale.value
+                scaleY = settleScale.value
+            },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(modifier = Modifier.size(size)) {
             val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
             val inset = stroke.width / 2f
@@ -96,7 +131,7 @@ private fun RestRing(remaining: Int, totalSeconds: Int, size: Dp, fontSize: Int,
         Text(
             formatRestClock(remaining),
             style = LedgerFigureEmphasis.copy(fontSize = fontSize.sp),
-            color = if (over) PlateYellow else MaterialTheme.colorScheme.onSurface,
+            color = clockColor,
             textAlign = TextAlign.Center,
         )
     }
@@ -120,6 +155,31 @@ fun RestTimerBar(
     /** When set, the bar asks how many reps were left and reports the matching RPE (10, 9, 8, or 7). */
     onRateEffort: ((rpe: Int) -> Unit)? = null,
 ) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .frosted(RestBarShape),
+    ) {
+        RestTimerBarContent(
+            state = state,
+            onAdjust = onAdjust,
+            onDismiss = onDismiss,
+            onMinimize = onMinimize,
+            onRateEffort = onRateEffort,
+        )
+    }
+}
+
+@Composable
+internal fun RestTimerBarContent(
+    state: RestTimerState,
+    onAdjust: (deltaSeconds: Int) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    onMinimize: (() -> Unit)? = null,
+    onRateEffort: ((rpe: Int) -> Unit)? = null,
+) {
     val remaining by rememberRestRemaining(state)
     val over = remaining <= 0
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -129,9 +189,6 @@ fun RestTimerBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .frosted(RestBarShape)
-            .animateContentSize(TimeGoMotion.expandEnter)
             .tactilePress(toggleSource, pressedScale = 0.985f)
             .clickable(
                 interactionSource = toggleSource,
@@ -167,7 +224,11 @@ fun RestTimerBar(
             Button(onClick = onDismiss, modifier = Modifier.height(44.dp)) { Text(if (over) "Done" else "Skip") }
         }
         if (onRateEffort != null) RepsLeftPrompt(onRateEffort)
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(TimeGoMotion.expandEnter) + fadeIn(TimeGoMotion.fadeEnter),
+            exit = shrinkVertically(TimeGoMotion.expandExit) + fadeOut(TimeGoMotion.fadeExit),
+        ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { onAdjust(-15) }, modifier = Modifier.weight(1f).height(44.dp)) { Text("-15s") }
                 FilledTonalButton(onClick = { onAdjust(15) }, modifier = Modifier.weight(1f).height(44.dp)) { Text("+15s") }
@@ -212,14 +273,25 @@ internal fun RepsLeftPrompt(onRate: (Int) -> Unit) {
 /** The rest timer shrunk to a frosted circle (ring + clock) for when you are away from the Log tab. Tap to expand. */
 @Composable
 fun RestTimerChip(state: RestTimerState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(72.dp)
+            .padding(8.dp)
+            .frosted(CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        RestTimerChipContent(state = state, onClick = onClick)
+    }
+}
+
+@Composable
+internal fun RestTimerChipContent(state: RestTimerState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val remaining by rememberRestRemaining(state)
     val source = remember { MutableInteractionSource() }
     val clock = formatRestClock(remaining)
     Box(
         modifier = modifier
-            .size(72.dp)
-            .padding(8.dp)
-            .frosted(CircleShape)
+            .size(56.dp)
             .tactilePress(source, pressedScale = 0.92f)
             .clickable(interactionSource = source, indication = null, onClickLabel = "Show rest timer", onClick = onClick)
             .semantics { contentDescription = if (remaining <= 0) "Rest over, $clock" else "Resting, $clock left" },

@@ -3,15 +3,19 @@ package com.lsing.timego.ui
 import com.lsing.timego.ui.common.ScreenOverlayHost
 import com.lsing.timego.ui.common.LocalScreenOverlayHost
 import com.lsing.timego.ui.common.LocalRestClearance
-import com.lsing.timego.ui.log.RestTimerChip
-import com.lsing.timego.ui.log.RestTimerBar
+import com.lsing.timego.ui.log.RestBarShape
+import com.lsing.timego.ui.log.RestTimerBarContent
+import com.lsing.timego.ui.log.RestTimerChipContent
 import com.lsing.timego.ui.log.LogViewModel
 import com.lsing.timego.domain.RestTimerState
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedContent
@@ -273,10 +277,15 @@ private fun EffortPromptCard(onRate: (Int) -> Unit, onSkip: () -> Unit, modifier
     }
 }
 
+private val RestMorphSpec = spring<androidx.compose.ui.unit.Dp>(
+    dampingRatio = 0.85f,
+    stiffness = Spring.StiffnessMediumLow,
+)
+
 private enum class RestOverlayMode { Hidden, Chip, Bar }
 
 /** Hosts the rest timer above the dock: the full bar on the Log tab (or when expanded), a circle at the lower
- *  left elsewhere. Morphs between the two with a spring scale from the bottom-left corner. */
+ *  left elsewhere. Uses context-aware entry/exit and a single frosted container that morphs width between chip and bar. */
 @Composable
 private fun RestTimerOverlay(
     timer: RestTimerState?,
@@ -289,7 +298,7 @@ private fun RestTimerOverlay(
     onRateEffort: ((Int) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    // Keep the last timer so the exit animation still has something to draw after the state clears.
+    // Keep the last timer and visible mode so exit animations still have content and direction after clearing.
     var lastTimer by remember { mutableStateOf<RestTimerState?>(null) }
     if (timer != null) lastTimer = timer
     val mode = when {
@@ -297,37 +306,79 @@ private fun RestTimerOverlay(
         onLogTab || expandedOffLog -> RestOverlayMode.Bar
         else -> RestOverlayMode.Chip
     }
-    val origin = TransformOrigin(0f, 1f)
+    var lastVisibleMode by remember { mutableStateOf(RestOverlayMode.Bar) }
+    if (mode != RestOverlayMode.Hidden) lastVisibleMode = mode
+
     LaunchedEffect(mode) { if (mode != RestOverlayMode.Bar) onBarHeightChange(0) }
-    AnimatedContent(
-        targetState = mode,
+
+    val isBar = lastVisibleMode == RestOverlayMode.Bar
+    AnimatedVisibility(
+        visible = mode != RestOverlayMode.Hidden && lastTimer != null,
         modifier = modifier,
-        contentAlignment = Alignment.BottomStart,
-        transitionSpec = {
-            (fadeIn(TimeGoMotion.fadeEnter) + scaleIn(TimeGoMotion.contentEnter, initialScale = 0.7f, transformOrigin = origin)) togetherWith
-                (fadeOut(TimeGoMotion.fadeExit) + scaleOut(TimeGoMotion.contentExit, targetScale = 0.7f, transformOrigin = origin)) using
-                SizeTransform(clip = false)
+        enter = if (isBar) {
+            slideInVertically(TimeGoMotion.navigationInOffset) { it / 2 } + fadeIn(TimeGoMotion.fadeEnter)
+        } else {
+            scaleIn(TimeGoMotion.contentEnter, initialScale = 0.82f, transformOrigin = TransformOrigin.Center) +
+                fadeIn(TimeGoMotion.fadeEnter)
         },
-        label = "restOverlay",
-    ) { current ->
-        val shown = lastTimer
-        when {
-            current == RestOverlayMode.Hidden || shown == null -> Spacer(Modifier.size(0.dp))
-            current == RestOverlayMode.Chip -> Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
-                RestTimerChip(
-                    state = shown,
-                    onClick = { onExpandedOffLogChange(true) },
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-            else -> RestTimerBar(
-                state = shown,
-                onAdjust = onAdjust,
-                onDismiss = onDismiss,
-                onMinimize = if (onLogTab) null else ({ onExpandedOffLogChange(false) }),
-                onRateEffort = onRateEffort,
-                modifier = Modifier.onSizeChanged { onBarHeightChange(it.height) },
+        exit = if (isBar) {
+            slideOutVertically(TimeGoMotion.navigationOutOffset) { it / 2 } + fadeOut(TimeGoMotion.fadeExit)
+        } else {
+            scaleOut(TimeGoMotion.contentExit, targetScale = 0.82f, transformOrigin = TransformOrigin.Center) +
+                fadeOut(TimeGoMotion.fadeExit)
+        },
+        label = "restOverlayVisibility",
+    ) {
+        val shown = lastTimer ?: return@AnimatedVisibility
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { if (isBar) onBarHeightChange(it.height) }
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.BottomStart,
+        ) {
+            val barWidth = (maxWidth - 24.dp).coerceAtLeast(56.dp)
+            val containerWidth by animateDpAsState(
+                targetValue = if (isBar) barWidth else 56.dp,
+                animationSpec = RestMorphSpec,
+                label = "restMorphWidth",
             )
+            val startPad by animateDpAsState(
+                targetValue = if (isBar) 12.dp else 16.dp,
+                animationSpec = RestMorphSpec,
+                label = "restMorphStartPad",
+            )
+            val shape = if (containerWidth <= 60.dp) CircleShape else RestBarShape
+            Box(
+                modifier = Modifier
+                    .padding(start = startPad)
+                    .width(containerWidth)
+                    .frosted(shape),
+            ) {
+                AnimatedContent(
+                    targetState = isBar,
+                    transitionSpec = {
+                        fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit) using
+                            SizeTransform(clip = false)
+                    },
+                    label = "restMorphContent",
+                ) { expandedBar ->
+                    if (expandedBar) {
+                        RestTimerBarContent(
+                            state = shown,
+                            onAdjust = onAdjust,
+                            onDismiss = onDismiss,
+                            onMinimize = if (onLogTab) null else ({ onExpandedOffLogChange(false) }),
+                            onRateEffort = onRateEffort,
+                        )
+                    } else {
+                        RestTimerChipContent(
+                            state = shown,
+                            onClick = { onExpandedOffLogChange(true) },
+                        )
+                    }
+                }
+            }
         }
     }
 }
