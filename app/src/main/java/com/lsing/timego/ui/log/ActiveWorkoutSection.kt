@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -33,7 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,11 +48,14 @@ import com.lsing.timego.domain.formatCalisthenicsWeight
 import com.lsing.timego.ui.common.SurfaceCard
 import com.lsing.timego.ui.common.categoryVisual
 import com.lsing.timego.ui.common.exerciseDisplayRegion
+import com.lsing.timego.ui.theme.G2RoundedCornerShape
 import com.lsing.timego.ui.theme.LedgerFigureEmphasis
 import com.lsing.timego.ui.theme.LedgerFigureValue
 import com.lsing.timego.ui.theme.PlateGreen
 import com.lsing.timego.ui.theme.Spacing
 import com.lsing.timego.ui.theme.TimeGoMotion
+
+private val ActiveRowShape = G2RoundedCornerShape(16.dp)
 
 /**
  * Pinned Active Workout Section that displays the list of exercises and completed sets
@@ -71,6 +75,18 @@ fun ActiveWorkoutSection(
         exit = androidx.compose.animation.shrinkVertically(TimeGoMotion.expandExit) + androidx.compose.animation.fadeOut(TimeGoMotion.fadeExit),
     ) {
         val totalSets = activeSetsByExercise.values.sumOf { it.size }
+        val allSetIds = remember(activeSetsByExercise) {
+            activeSetsByExercise.values.flatten().mapTo(HashSet()) { it.id }
+        }
+        var knownSetIds by remember { mutableStateOf<Set<Long>>(allSetIds) }
+        var latestNewSetId by remember { mutableStateOf<Long?>(null) }
+        LaunchedEffect(allSetIds) {
+            val newlyAdded = allSetIds - knownSetIds
+            if (newlyAdded.isNotEmpty()) {
+                latestNewSetId = newlyAdded.maxOrNull()
+            }
+            knownSetIds = allSetIds
+        }
 
         SurfaceCard(
             hero = true,
@@ -116,7 +132,7 @@ fun ActiveWorkoutSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(ActiveRowShape)
                         .background(rowColor)
                         .clickable { onSelectExercise(exerciseId) }
                         .padding(horizontal = Spacing.Medium, vertical = Spacing.Medium),
@@ -171,7 +187,13 @@ fun ActiveWorkoutSection(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         sets.forEachIndexed { index, set ->
-                            CompletedSetBadge(index = index + 1, set = set, exercise = exercise)
+                            val isNewlyLogged = set.id !in knownSetIds || set.id == latestNewSetId
+                            CompletedSetBadge(
+                                index = index + 1,
+                                set = set,
+                                exercise = exercise,
+                                animateIn = isNewlyLogged,
+                            )
                         }
                     }
                 }
@@ -186,16 +208,19 @@ private fun CompletedSetBadge(
     index: Int,
     set: SetLog,
     exercise: Exercise,
+    animateIn: Boolean,
 ) {
-    val badgeScale = remember { Animatable(0.4f) }
+    val badgeScale = remember(set.id) { Animatable(if (animateIn) 0.4f else 1f) }
     LaunchedEffect(set.id) {
-        badgeScale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium,
-            ),
-        )
+        if (badgeScale.value < 1f) {
+            badgeScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+        }
     }
 
     val setText = when (exercise.loggingType) {
