@@ -37,14 +37,16 @@ object TimeGoWidgets {
 
     fun refreshAll(context: Context) {
         val appContext = context.applicationContext
-        val manager = AppWidgetManager.getInstance(appContext) ?: return
-        val gymIds = manager.getAppWidgetIds(ComponentName(appContext, GymCompanionWidgetProvider::class.java))
-        val stripIds = manager.getAppWidgetIds(ComponentName(appContext, WeeklyStripWidgetProvider::class.java))
-        val bodyIds = manager.getAppWidgetIds(ComponentName(appContext, BodymapWidgetProvider::class.java))
-        val neglectedIds = manager.getAppWidgetIds(ComponentName(appContext, NeglectedMusclesWidgetProvider::class.java))
-        if (gymIds.isEmpty() && stripIds.isEmpty() && bodyIds.isEmpty() && neglectedIds.isEmpty()) return
-
+        // Querying AppWidgetManager makes 4 Binder IPC calls; keep them off the main thread
+        // (refreshAll is called from ON_START in LogViewModel.onAppForegrounded).
         scope.launch {
+            val manager = AppWidgetManager.getInstance(appContext) ?: return@launch
+            val gymIds = manager.getAppWidgetIds(ComponentName(appContext, GymCompanionWidgetProvider::class.java))
+            val stripIds = manager.getAppWidgetIds(ComponentName(appContext, WeeklyStripWidgetProvider::class.java))
+            val bodyIds = manager.getAppWidgetIds(ComponentName(appContext, BodymapWidgetProvider::class.java))
+            val neglectedIds = manager.getAppWidgetIds(ComponentName(appContext, NeglectedMusclesWidgetProvider::class.java))
+            if (gymIds.isEmpty() && stripIds.isEmpty() && bodyIds.isEmpty() && neglectedIds.isEmpty()) return@launch
+
             refreshMutex.withLock {
                 val snapshot = WidgetSnapshotLoader.load(appContext)
                 val dark = (appContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES

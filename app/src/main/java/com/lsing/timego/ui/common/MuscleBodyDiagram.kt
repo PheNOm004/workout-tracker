@@ -176,12 +176,12 @@ private val CACHED_BACK_PRIMARY_OUTLINE by lazy { CACHED_BACK_OUTLINES.firstOrNu
 private val CACHED_FRONT_REGIONS by lazy { buildGroupRegions(CACHED_FRONT_SHAPES, FRONT_BODY_VIEWBOX) }
 private val CACHED_BACK_REGIONS by lazy { buildGroupRegions(CACHED_BACK_SHAPES, BACK_BODY_VIEWBOX) }
 
-/** Warms the SVG path parse and hit-test region caches on a background thread during startup. */
+/** Warms the SVG path parse caches on a background thread during startup.
+ *  Hit-test [Region] masks are only needed by the full interactive Progress diagram, so they
+ *  stay lazy instead of competing for CPU during cold launch of the Log tab. */
 internal fun prewarmMuscleBodyGeometry() {
     CACHED_FRONT_SHAPES
     CACHED_BACK_SHAPES
-    CACHED_FRONT_REGIONS
-    CACHED_BACK_REGIONS
 }
 
 /** Front + back anatomy from the approved two-tone SVG in docs/design/bodymap, assigned to
@@ -560,11 +560,16 @@ fun CroppedMuscleDiagram(
     val drawableGroups = remember(muscleGroups) { diagramGroupsForHeatmap(muscleGroups) }
     val drawableHighlightGroups = remember(highlightGroups) { diagramGroupsForHeatmap(highlightGroups) }
     // With colorByRegion each highlighted muscle takes its region's plate colour, shaded by sub-group.
-    val hasBackMuscles = drawableHighlightGroups.any { it in BACK_REGION_GROUPS }
-    val regionColors = MuscleGroup.entries.associate { group ->
-        group.name to muscleGroupColor(group.name, hasBackMuscles)
+    val hasBackMuscles = remember(drawableHighlightGroups) {
+        drawableHighlightGroups.any { it in BACK_REGION_GROUPS }
     }
-    val groupColors = if (colorByRegion) regionColors else emptyMap()
+    val groupColors = if (colorByRegion) {
+        MuscleGroup.entries.associate { group ->
+            group.name to muscleGroupColor(group.name, hasBackMuscles)
+        }
+    } else {
+        emptyMap()
+    }
     val frontSpecs = remember(drawableGroups) {
         FRONT_BODY_PATHS.filter { it.muscleGroup != null && it.muscleGroup.name in drawableGroups }
     }
