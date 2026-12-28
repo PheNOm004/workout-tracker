@@ -1,24 +1,45 @@
 package com.lsing.timego.ui.common
 
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.statusBarsPadding
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
+import com.lsing.timego.ui.theme.EyebrowStyle
+import com.lsing.timego.ui.theme.G2RoundedCornerShape
 import com.lsing.timego.ui.theme.LocalTimeGoPalette
+import com.lsing.timego.ui.theme.Spacing
+
+private val SheetCornerRadius = 28.dp
+private val SheetShape = G2RoundedCornerShape(topStart = SheetCornerRadius, topEnd = SheetCornerRadius)
+// Matches G2RoundedCornerShape's P factor so the top rim stops where the corner meets the side edge.
+private const val SheetG2CornerSpanFactor = 1.528665f
 
 /**
  * Blurs the app behind the surrounding dialog or sheet window (Android 12+; the system ignores it where
@@ -48,19 +69,71 @@ fun BlurBehindWindow(radius: Dp = GlassBlurRadius) {
 fun TimeGoBottomSheet(
     onDismissRequest: () -> Unit,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    eyebrow: String? = null,
+    title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val palette = LocalTimeGoPalette.current
+    val hairline = palette.hairline
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        modifier = Modifier.statusBarsPadding(),
-        containerColor = LocalTimeGoPalette.current.raised,
+        modifier = Modifier
+            .statusBarsPadding()
+            .drawWithContent {
+                drawContent()
+                val outline = SheetShape.createOutline(size, layoutDirection, this)
+                if (outline is Outline.Generic) {
+                    val topRimBottom = SheetCornerRadius.toPx() * SheetG2CornerSpanFactor
+                    clipRect(left = 0f, top = 0f, right = size.width, bottom = topRimBottom) {
+                        drawPath(
+                            path = outline.path,
+                            color = hairline,
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                    }
+                }
+            },
+        containerColor = palette.raised,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        scrimColor = LocalTimeGoPalette.current.scrim,
-        shape = com.lsing.timego.ui.theme.G2RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outlineVariant) },
+        scrimColor = palette.scrim,
+        shape = SheetShape,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 8.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+        },
     ) {
         BlurBehindWindow()
+        if (eyebrow != null || title != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.Large)
+                    .padding(bottom = Spacing.Small),
+            ) {
+                if (eyebrow != null) {
+                    Text(
+                        text = eyebrow.uppercase(),
+                        style = EyebrowStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (title != null) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = if (eyebrow != null) 2.dp else 0.dp),
+                    )
+                }
+            }
+            HorizontalDivider(thickness = 0.5.dp, color = hairline)
+        }
         content()
     }
 }

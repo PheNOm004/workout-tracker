@@ -105,7 +105,7 @@ fun TimeGoDialog(
 
     val scrimAlphaState = animateFloatAsState(
         targetValue = if (transitionState.targetState) 1f else 0f,
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = if (transitionState.targetState) TimeGoMotion.fadeEnter else TimeGoMotion.fadeExit,
         label = "dialogScrimAlpha",
     )
 
@@ -204,7 +204,7 @@ fun TimeGoDialog(
                                 Spacer(modifier = Modifier.height(Spacing.Large))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small, Alignment.End),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     if (dismissButton != null) {
