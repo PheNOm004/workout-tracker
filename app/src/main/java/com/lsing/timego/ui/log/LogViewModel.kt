@@ -126,7 +126,12 @@ data class LandingSummary(
 )
 
 /** One-shot visual acknowledgement emitted only after the repository has saved a set. */
-data class SetLoggedPulse(val exerciseId: Long, val eventId: Long)
+data class SetLoggedPulse(
+    val exerciseId: Long,
+    val eventId: Long,
+    /** 0-based index of the set dot earned by this log, or null for warmup sets (glow only). */
+    val targetDotIndex: Int? = null,
+)
 
 data class ActiveTimer(val exerciseId: Long, val startedAtEpochMillis: Long)
 
@@ -1239,10 +1244,11 @@ class LogViewModel(
                 startRestNow = step.startRest
                 _nextSide.value = _nextSide.value + (exerciseId to com.lsing.timego.domain.Side.other(side))
             }
+            val targetDotIndex = if (isWarmup) null else _activeSessionSetsByExercise.value[exerciseId].orEmpty().count { !it.isWarmup }
             val setId = repository.logSet(sessionId, exerciseId, weightKg, reps, targetReps, isWarmup, addedWeightKg, rpe, targetProvenance.name, note, side)
             com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
             _draftSetNotes.value = _draftSetNotes.value - exerciseId
-            emitSetLoggedPulse(exerciseId)
+            emitSetLoggedPulse(exerciseId, targetDotIndex)
             // A warmup set means the rest is over and the next effort has started; do not leave the old timer counting.
             if (isWarmup) dismissRest() else if (startRestNow) startRest(exerciseId, rpe, justLoggedSetId = setId)
             if (shouldPromptForEffort(isWarmup, rpe, _rpeEntryMode.value)) _rpePromptSetId.value = setId
@@ -1254,9 +1260,10 @@ class LogViewModel(
         if (isDoubleTap()) return
         preferenceLearner.recordInteraction(ExerciseCategory.CARDIO)
         viewModelScope.launch {
+            val targetDotIndex = _activeSessionSetsByExercise.value[exerciseId].orEmpty().size
             repository.logCardioSet(sessionId, exerciseId, durationMinutes, distanceKm)
             com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
-            emitSetLoggedPulse(exerciseId)
+            emitSetLoggedPulse(exerciseId, targetDotIndex)
             dismissRest()
         }
     }
@@ -1270,10 +1277,11 @@ class LogViewModel(
     ) {
         val sessionId = (_sessionState.value as? SessionUiState.Active)?.sessionId ?: return
         viewModelScope.launch {
+            val targetDotIndex = if (isWarmup) null else _activeSessionSetsByExercise.value[exerciseId].orEmpty().count { !it.isWarmup }
             val modifier = if (isWarmup) null else _holdModifiers.value[exerciseId]
             val setId = repository.logHoldSet(sessionId, exerciseId, durationSeconds, targetDurationSeconds, isWarmup, targetProvenance.name, modifier?.kind, modifier?.value)
             com.lsing.timego.widget.TimeGoWidgets.refreshAll(getApplication())
-            emitSetLoggedPulse(exerciseId)
+            emitSetLoggedPulse(exerciseId, targetDotIndex)
             if (!isWarmup) startRest(exerciseId, justLoggedSetId = setId) else dismissRest()
         }
     }
@@ -1547,9 +1555,9 @@ class LogViewModel(
         )
     }
 
-    private fun emitSetLoggedPulse(exerciseId: Long) {
+    private fun emitSetLoggedPulse(exerciseId: Long, targetDotIndex: Int? = null) {
         nextPulseEventId += 1
-        _setLoggedPulse.value = SetLoggedPulse(exerciseId, nextPulseEventId)
+        _setLoggedPulse.value = SetLoggedPulse(exerciseId, nextPulseEventId, targetDotIndex)
     }
 
     /** [exerciseSets] must be the raw (unreduced) set list for this exercise -- repRangeAtWeight

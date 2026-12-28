@@ -153,12 +153,16 @@ import com.lsing.timego.ui.common.ExerciseSections
 import com.lsing.timego.ui.common.ExerciseListOrder
 import com.lsing.timego.ui.common.RadarChart
 import com.lsing.timego.ui.common.SectionHeader
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.lsing.timego.ui.common.LocalSetCompletionController
+import com.lsing.timego.ui.common.SetCompletionAnimationController
 import com.lsing.timego.ui.common.SurfaceCard
 import com.lsing.timego.ui.common.TimerControls
+import com.lsing.timego.ui.common.areSystemAnimationsEnabled
+import com.lsing.timego.ui.common.setCompletionOverlay
 import com.lsing.timego.ui.common.toFiniteDoubleOrNull
 import com.lsing.timego.ui.common.toPositiveFiniteDoubleOrNull
 import com.lsing.timego.ui.common.toPositiveIntOrNull
-import com.lsing.timego.ui.common.TrainingPulse
 import com.lsing.timego.ui.common.tactilePress
 import com.lsing.timego.ui.common.WorkoutHistoryDialog
 import com.lsing.timego.ui.common.ShimmerLine
@@ -167,9 +171,11 @@ import com.lsing.timego.ui.common.formatEnumLabel
 import com.lsing.timego.ui.common.formatMuscleGroupList
 import com.lsing.timego.ui.common.timeframeLabel
 import com.lsing.timego.ui.theme.LedgerFigureValue
+import com.lsing.timego.ui.theme.LocalTimeGoDark
 import com.lsing.timego.ui.theme.PlateBlue
 import com.lsing.timego.ui.theme.PlateGreen
 import com.lsing.timego.ui.theme.PlateYellow
+import com.lsing.timego.ui.theme.SetCompletionAccent
 import com.lsing.timego.ui.theme.Spacing
 import com.lsing.timego.ui.exercise.ExerciseDetailSheet
 import com.lsing.timego.ui.exercise.buildExerciseDetail
@@ -1621,7 +1627,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                             delaySeconds = holdDelaySeconds,
                             isFavorite = exercise.id in favoriteExerciseIds,
                             onToggleFavorite = { viewModel.toggleFavoriteExercise(exercise.id) },
-                            pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
+                            setPulse = setLoggedPulse?.takeIf { it.exerciseId == exercise.id },
                             activeTimer = activeTimer,
                             expanded = exercise.id in expandedExerciseIds,
                             onToggle = {
@@ -1641,7 +1647,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                             delaySeconds = holdDelaySeconds,
                             isFavorite = exercise.id in favoriteExerciseIds,
                             onToggleFavorite = { viewModel.toggleFavoriteExercise(exercise.id) },
-                            pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
+                            setPulse = setLoggedPulse?.takeIf { it.exerciseId == exercise.id },
                             activeTimer = activeTimer,
                             expanded = exercise.id in expandedExerciseIds,
                             onToggle = {
@@ -1719,7 +1725,7 @@ private fun LandingMetric(label: String, value: String, modifier: Modifier = Mod
                             isFavorite = exercise.id in favoriteExerciseIds,
                             onToggleFavorite = { viewModel.toggleFavoriteExercise(exercise.id) },
                             expanded = exercise.id in expandedExerciseIds,
-                            pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
+                            setPulse = setLoggedPulse?.takeIf { it.exerciseId == exercise.id },
                             onToggle = {
                                 onExpandedExerciseIdsChange(toggleExpandedExerciseIds(expandedExerciseIds, exercise.id))
                             },
@@ -2102,7 +2108,7 @@ private fun ExercisePickerContent(
                         holdDelaySeconds = holdDelaySeconds,
                         activeTimer = activeTimer,
                         isFavorite = exercise.id in favoriteExerciseIds,
-                        pulseId = setLoggedPulse?.takeIf { it.exerciseId == exercise.id }?.eventId ?: 0L,
+                        setPulse = setLoggedPulse?.takeIf { it.exerciseId == exercise.id },
                         onToggleFavorite = { onToggleFavorite(exercise.id) },
                         onToggle = {
                             // The search keyboard would leave only a sliver of the card visible.
@@ -2194,7 +2200,7 @@ private fun ExercisePickerRow(
     holdDelaySeconds: Int,
     activeTimer: ActiveTimer?,
     isFavorite: Boolean,
-    pulseId: Long,
+    setPulse: SetLoggedPulse?,
     onToggleFavorite: () -> Unit,
     onToggle: () -> Unit,
     onLogStrength: (Double, Int, Int, Boolean, Double?, Int?, TargetProvenance) -> Unit,
@@ -2214,7 +2220,7 @@ private fun ExercisePickerRow(
             isFavorite = isFavorite,
             onToggleFavorite = onToggleFavorite,
             expanded = expanded,
-            pulseId = pulseId,
+            setPulse = setPulse,
             activeTimer = activeTimer,
             onToggle = onToggle,
             onLog = onLogHold,
@@ -2232,7 +2238,7 @@ private fun ExercisePickerRow(
             isFavorite = isFavorite,
             onToggleFavorite = onToggleFavorite,
             expanded = expanded,
-            pulseId = pulseId,
+            setPulse = setPulse,
             activeTimer = activeTimer,
             onToggle = onToggle,
             onLog = onLogCardio,
@@ -2259,7 +2265,7 @@ private fun ExercisePickerRow(
             isFavorite = isFavorite,
             onToggleFavorite = onToggleFavorite,
             expanded = expanded,
-            pulseId = pulseId,
+            setPulse = setPulse,
             onToggle = onToggle,
             onLog = onLogStrength,
         )
@@ -2420,17 +2426,19 @@ private fun ExerciseRowHeader(
 }
 
 /**
- * Modern Engine-Room Gauge Panel card for active exercise logging:
- * Mounted console plate (SurfaceCard, 10.dp rounded corners, CardFill, hairline border)
- * when collapsed, elevating to an active glowing instrument panel (RaisedFill, hero brass
- * sheen) when expanded, with TrainingPulse on set log.
+ * Active exercise logging card: CardFill with a 1.dp Hairline border when collapsed, elevating to
+ * RaisedFill with a 1.5.dp neutral outline stroke on the exact 24.dp G2 shape when expanded.
  */
 /** True inside the exercise picker, where an opened card is scrolled to show its name first. */
 private val LocalKeepCardHeaderVisible = androidx.compose.runtime.compositionLocalOf { false }
 private val PICKER_VISIBLE_CARD_HEIGHT = 400.dp
 
 @Composable
-private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Composable () -> Unit) {
+private fun ExerciseCard(
+    expanded: Boolean,
+    setPulse: SetLoggedPulse? = null,
+    content: @Composable () -> Unit,
+) {
     val autoScroll = LocalAutoScrollExpandedCard.current
     val bringIntoViewModifier = if (autoScroll) {
         val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -2475,19 +2483,61 @@ private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Compos
         Modifier
     }
 
+    val controller = remember { SetCompletionAnimationController() }
+    val animationScope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var lastHandledPulseId by rememberSaveable { androidx.compose.runtime.mutableLongStateOf(0L) }
+
+    LaunchedEffect(expanded) {
+        if (!expanded) {
+            controller.cancelAndSnap(animationScope)
+        }
+    }
+    LaunchedEffect(setPulse?.eventId) {
+        val pulse = setPulse ?: return@LaunchedEffect
+        if (pulse.eventId > 0L && pulse.eventId != lastHandledPulseId) {
+            lastHandledPulseId = pulse.eventId
+            if (expanded) {
+                controller.trigger(
+                    targetDotIndex = pulse.targetDotIndex,
+                    animationsEnabled = areSystemAnimationsEnabled(context),
+                    scope = animationScope,
+                )
+            }
+        }
+    }
+
+    val borderColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (expanded) MaterialTheme.colorScheme.outline else Hairline,
+        animationSpec = TimeGoMotion.colorFade,
+        label = "exerciseCardBorder",
+    )
+
     SurfaceCard(
         hero = expanded,
+        borderWidth = if (expanded) 1.5.dp else 1.dp,
+        borderColor = borderColor,
         modifier = Modifier
             .fillMaxWidth()
             .then(bringIntoViewModifier)
             .padding(vertical = 4.dp),
     ) {
-        TrainingPulse(
-            active = expanded,
-            pulseId = pulseId,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { controller.updateCardCoordinates(it) }
+                .setCompletionOverlay(
+                    controller = controller,
+                    cornerRadius = 24.dp,
+                    accentColor = SetCompletionAccent,
+                    dotColor = PlateGreen,
+                    isDark = LocalTimeGoDark.current,
+                ),
         ) {
-            Column {
-                content()
+            CompositionLocalProvider(LocalSetCompletionController provides controller) {
+                Column {
+                    content()
+                }
             }
         }
     }
@@ -2531,7 +2581,7 @@ private fun StrengthLogRow(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     expanded: Boolean,
-    pulseId: Long,
+    setPulse: SetLoggedPulse?,
     onToggle: () -> Unit,
     onLog: (weightKg: Double, reps: Int, targetReps: Int, isWarmup: Boolean, addedWeightKg: Double?, rpe: Int?, targetProvenance: TargetProvenance) -> Unit,
     equipmentChoices: List<com.lsing.timego.domain.EquipmentChoice> = emptyList(),
@@ -2643,7 +2693,7 @@ private fun StrengthLogRow(
     LaunchedEffect(expanded) {
         if (!expanded) activeVariantPicker = VariantPicker.NONE
     }
-    ExerciseCard(expanded, pulseId) {
+    ExerciseCard(expanded, setPulse) {
         ExerciseRowHeader(
             exerciseName,
             visual.icon,
@@ -3012,7 +3062,7 @@ private fun CardioLogRow(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     expanded: Boolean,
-    pulseId: Long,
+    setPulse: SetLoggedPulse?,
     activeTimer: ActiveTimer?,
     onToggle: () -> Unit,
     onLog: (durationMinutes: Double, distanceKm: Double?) -> Unit,
@@ -3043,7 +3093,7 @@ private fun CardioLogRow(
     val timerOwnsExercise = activeTimer?.exerciseId == exerciseId
     val timerVisible = useTimer || timerOwnsExercise
 
-    ExerciseCard(expanded, pulseId) {
+    ExerciseCard(expanded, setPulse) {
         ExerciseRowHeader(exerciseName, visual.icon, visual.accent, null, expanded, isFavorite, onToggleFavorite, onToggle)
         AnimatedExpand(expanded) {
             HorizontalDivider(
@@ -3187,7 +3237,7 @@ private fun HoldLogRow(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     expanded: Boolean,
-    pulseId: Long,
+    setPulse: SetLoggedPulse?,
     activeTimer: ActiveTimer?,
     onToggle: () -> Unit,
     onLog: (durationSeconds: Int, targetDurationSeconds: Int, isWarmup: Boolean, targetProvenance: TargetProvenance) -> Unit,
@@ -3208,7 +3258,7 @@ private fun HoldLogRow(
     val timerOwnsExercise = activeTimer?.exerciseId == exerciseId
     val timerVisible = useTimer || timerOwnsExercise
 
-    ExerciseCard(expanded, pulseId) {
+    ExerciseCard(expanded, setPulse) {
         ExerciseRowHeader(
             exerciseName,
             visual.icon,

@@ -30,6 +30,8 @@ fun SurfaceCard(
     cornerRadius: Dp = 24.dp,
     /** Overrides the fill, e.g. with the glass tint for dialogs. */
     containerColor: Color? = null,
+    borderWidth: Dp = 1.dp,
+    borderColor: Color = Hairline,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = G2RoundedCornerShape(cornerRadius)
@@ -38,7 +40,7 @@ fun SurfaceCard(
             .clip(shape)
             .then(modifier)
             .background(containerColor ?: if (hero) RaisedFill else CardFill, shape)
-            .border(1.dp, Hairline, shape),
+            .border(borderWidth, borderColor, shape),
         content = content,
     )
 }
