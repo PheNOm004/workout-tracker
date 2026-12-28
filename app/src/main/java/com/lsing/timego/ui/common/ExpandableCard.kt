@@ -1,6 +1,7 @@
 package com.lsing.timego.ui.common
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.lsing.timego.ui.theme.CardFill
+import com.lsing.timego.ui.theme.RaisedFill
 import com.lsing.timego.ui.theme.Spacing
 import com.lsing.timego.ui.theme.TimeGoMotion
 
@@ -51,8 +54,13 @@ fun ExpandableCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val containerColor by animateColorAsState(
+        targetValue = if (expanded) RaisedFill else CardFill,
+        animationSpec = TimeGoMotion.colorFade,
+        label = "expandableCardContainer",
+    )
     SurfaceCard(
-        hero = expanded,
+        containerColor = containerColor,
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),

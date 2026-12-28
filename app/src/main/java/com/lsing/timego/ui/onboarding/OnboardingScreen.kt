@@ -92,9 +92,9 @@ fun OnboardingScreen(
                 transitionSpec = {
                     val forward = targetState.ordinal >= initialState.ordinal
                     val enter = androidx.compose.animation.slideInHorizontally(com.lsing.timego.ui.theme.TimeGoMotion.navigationInOffset) { w -> if (forward) w / 5 else -w / 5 } +
-                        androidx.compose.animation.fadeIn(com.lsing.timego.ui.theme.TimeGoMotion.contentEnter)
+                        androidx.compose.animation.fadeIn(com.lsing.timego.ui.theme.TimeGoMotion.fadeEnter)
                     val exit = androidx.compose.animation.slideOutHorizontally(com.lsing.timego.ui.theme.TimeGoMotion.navigationOutOffset) { w -> if (forward) -w / 5 else w / 5 } +
-                        androidx.compose.animation.fadeOut(com.lsing.timego.ui.theme.TimeGoMotion.contentExit)
+                        androidx.compose.animation.fadeOut(com.lsing.timego.ui.theme.TimeGoMotion.fadeExit)
                     enter togetherWith exit
                 },
                 label = "onboardingStep",

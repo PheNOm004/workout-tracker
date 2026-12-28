@@ -338,9 +338,9 @@ private fun RetainedNavContent(
         transitionSpec = {
             val movingForward = destinations.indexOfRoute(targetState) >= destinations.indexOfRoute(initialState)
             val enter = slideInHorizontally(TimeGoMotion.navigationInOffset) { width -> if (movingForward) width / 5 else -width / 5 } +
-                fadeIn(TimeGoMotion.contentEnter)
+                fadeIn(TimeGoMotion.fadeEnter)
             val exit = slideOutHorizontally(TimeGoMotion.navigationOutOffset) { width -> if (movingForward) -width / 5 else width / 5 } +
-                fadeOut(TimeGoMotion.contentExit)
+                fadeOut(TimeGoMotion.fadeExit)
             enter togetherWith exit
         },
         contentKey = { it },
@@ -410,6 +410,7 @@ private fun TimeGoBottomDock(
                     val isSelected = selectedRoute == destination.route
                     val contentColor by animateColorAsState(
                         targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = TimeGoMotion.colorFade,
                         label = "navColor",
                     )
                     val interactionSource = remember { MutableInteractionSource() }

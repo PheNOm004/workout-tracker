@@ -415,8 +415,8 @@ fun MuscleBodyDiagram(
             Popup(popupPositionProvider = positionProvider) {
                 AnimatedVisibility(
                     visibleState = popupVisible,
-                    enter = fadeIn(TimeGoMotion.contentEnter) + scaleIn(TimeGoMotion.contentEnter, initialScale = 0.9f),
-                    exit = fadeOut(TimeGoMotion.contentExit) + scaleOut(TimeGoMotion.contentExit, targetScale = 0.9f),
+                    enter = fadeIn(TimeGoMotion.fadeEnter) + scaleIn(TimeGoMotion.contentEnter, initialScale = 0.9f),
+                    exit = fadeOut(TimeGoMotion.fadeExit) + scaleOut(TimeGoMotion.contentExit, targetScale = 0.9f),
                 ) {
                     shownGroup?.let { group ->
                         MuscleSetSummaryCard(group, setSummaries[group.name], periodLabel)

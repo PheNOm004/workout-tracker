@@ -138,8 +138,8 @@ fun HeatmapGrid(ratios: Map<LocalDate, Float>, lightColor: Color, darkColor: Col
                     )
                     AnimatedVisibility(
                         visible = showFullYear,
-                        enter = fadeIn(glide) + expandVertically(sizeGlide),
-                        exit = fadeOut(glide) + shrinkVertically(sizeGlide),
+                        enter = fadeIn(TimeGoMotion.fadeEnter) + expandVertically(sizeGlide),
+                        exit = fadeOut(TimeGoMotion.fadeExit) + shrinkVertically(sizeGlide),
                     ) {
                         Column {
                             Spacer(modifier = Modifier.height(4.dp))

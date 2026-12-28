@@ -207,10 +207,10 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                 val movingForward = targetState.ordinal > initialState.ordinal
                 val enter = slideInHorizontally(TimeGoMotion.navigationInOffset) { width ->
                     if (movingForward) width / 5 else -width / 5
-                } + fadeIn(TimeGoMotion.contentEnter)
+                } + fadeIn(TimeGoMotion.fadeEnter)
                 val exit = slideOutHorizontally(TimeGoMotion.navigationOutOffset) { width ->
                     if (movingForward) -width / 5 else width / 5
-                } + fadeOut(TimeGoMotion.contentExit)
+                } + fadeOut(TimeGoMotion.fadeExit)
                 enter togetherWith exit
             },
             label = "progressSegmentTransition",
@@ -343,7 +343,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
             item {
                 AnimatedContent(
                     targetState = curveMode,
-                    transitionSpec = { fadeIn(TimeGoMotion.contentEnter) togetherWith fadeOut(TimeGoMotion.contentExit) },
+                    transitionSpec = { fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit) },
                     label = "curveModeTransition",
                 ) { mode ->
                     when (mode) {
@@ -370,7 +370,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
 
                                     AnimatedContent(
                                         targetState = exercises[selectedIndex].id,
-                                        transitionSpec = { fadeIn(TimeGoMotion.contentEnter) togetherWith fadeOut(TimeGoMotion.contentExit) },
+                                        transitionSpec = { fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit) },
                                         label = "exercisePerformanceTransition",
                                     ) { exerciseId ->
                                         val selectedExercise = exercisesById[exerciseId] ?: return@AnimatedContent
@@ -502,7 +502,7 @@ fun ProgressScreen(viewModel: ProgressViewModel = viewModel()) {
                                 )
                                 AnimatedContent(
                                     targetState = selectedMuscleGroup,
-                                    transitionSpec = { fadeIn(TimeGoMotion.contentEnter) togetherWith fadeOut(TimeGoMotion.contentExit) },
+                                    transitionSpec = { fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit) },
                                     label = "muscleGroupPerformanceTransition",
                                 ) { muscleGroup ->
                                     SurfaceCard(
@@ -771,7 +771,7 @@ private fun AnimatedStrengthCurve(
     AnimatedContent(
         targetState = strengthCurve,
         contentKey = { curve -> curve.map { point -> point.first to point.second } },
-        transitionSpec = { fadeIn(TimeGoMotion.contentEnter) togetherWith fadeOut(TimeGoMotion.contentExit) },
+        transitionSpec = { fadeIn(TimeGoMotion.fadeEnter) togetherWith fadeOut(TimeGoMotion.fadeExit) },
         label = label,
     ) { visibleCurve ->
         if (visibleCurve.isEmpty()) {

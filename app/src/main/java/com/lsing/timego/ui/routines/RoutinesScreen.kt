@@ -364,9 +364,9 @@ fun RoutinesScreen(viewModel: RoutinesViewModel = viewModel()) {
         transitionSpec = {
             val deeper = targetState
             val enter = androidx.compose.animation.slideInHorizontally(com.lsing.timego.ui.theme.TimeGoMotion.navigationInOffset) { width -> if (deeper) width / 4 else -width / 4 } +
-                androidx.compose.animation.fadeIn(com.lsing.timego.ui.theme.TimeGoMotion.contentEnter)
+                androidx.compose.animation.fadeIn(com.lsing.timego.ui.theme.TimeGoMotion.fadeEnter)
             val exit = androidx.compose.animation.slideOutHorizontally(com.lsing.timego.ui.theme.TimeGoMotion.navigationOutOffset) { width -> if (deeper) -width / 4 else width / 4 } +
-                androidx.compose.animation.fadeOut(com.lsing.timego.ui.theme.TimeGoMotion.contentExit)
+                androidx.compose.animation.fadeOut(com.lsing.timego.ui.theme.TimeGoMotion.fadeExit)
             enter togetherWith exit
         },
         label = "programsPageTransition",

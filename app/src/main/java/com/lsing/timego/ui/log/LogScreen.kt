@@ -439,8 +439,8 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
     AnimatedContent(
         targetState = sessionState,
         transitionSpec = {
-            val enter = slideInHorizontally(TimeGoMotion.navigationInOffset) { width -> width / 4 } + fadeIn(TimeGoMotion.contentEnter)
-            val exit = slideOutHorizontally(TimeGoMotion.navigationOutOffset) { width -> -width / 4 } + fadeOut(TimeGoMotion.contentExit)
+            val enter = slideInHorizontally(TimeGoMotion.navigationInOffset) { width -> width / 4 } + fadeIn(TimeGoMotion.fadeEnter)
+            val exit = slideOutHorizontally(TimeGoMotion.navigationOutOffset) { width -> -width / 4 } + fadeOut(TimeGoMotion.fadeExit)
             enter togetherWith exit
         },
         label = "logSessionTransition",
@@ -464,8 +464,8 @@ fun LogScreen(viewModel: LogViewModel = viewModel()) {
                     targetState = if (peekingLanding) "LANDING" else activeLogPageName,
                     transitionSpec = {
                         val enteringLanding = targetState == "LANDING"
-                        val enter = slideInHorizontally(TimeGoMotion.navigationInOffset) { width -> if (enteringLanding) -width / 4 else width / 4 } + fadeIn(TimeGoMotion.contentEnter)
-                        val exit = slideOutHorizontally(TimeGoMotion.navigationOutOffset) { width -> if (enteringLanding) width / 4 else -width / 4 } + fadeOut(TimeGoMotion.contentExit)
+                        val enter = slideInHorizontally(TimeGoMotion.navigationInOffset) { width -> if (enteringLanding) -width / 4 else width / 4 } + fadeIn(TimeGoMotion.fadeEnter)
+                        val exit = slideOutHorizontally(TimeGoMotion.navigationOutOffset) { width -> if (enteringLanding) width / 4 else -width / 4 } + fadeOut(TimeGoMotion.fadeExit)
                         enter togetherWith exit
                     },
                     label = "activeLogPageTransition",
@@ -2809,8 +2809,8 @@ private fun StrengthLogRow(
                 // Slider mode: the RPE strip is part of the card (it slides in with it). It stays optional.
                 androidx.compose.animation.AnimatedVisibility(
                     visible = rpeMode == com.lsing.timego.data.RpeEntryMode.SLIDER,
-                    enter = androidx.compose.animation.expandVertically(TimeGoMotion.expandEnter) + androidx.compose.animation.fadeIn(TimeGoMotion.contentEnter),
-                    exit = androidx.compose.animation.shrinkVertically(TimeGoMotion.expandExit) + androidx.compose.animation.fadeOut(TimeGoMotion.contentExit),
+                    enter = androidx.compose.animation.expandVertically(TimeGoMotion.expandEnter) + androidx.compose.animation.fadeIn(TimeGoMotion.fadeEnter),
+                    exit = androidx.compose.animation.shrinkVertically(TimeGoMotion.expandExit) + androidx.compose.animation.fadeOut(TimeGoMotion.fadeExit),
                 ) {
                     RpeSlider(
                         value = rpe,
@@ -2878,8 +2878,8 @@ private fun StrengthLogRow(
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = warmupRampOpen && warmupSteps.isNotEmpty(),
-                    enter = androidx.compose.animation.expandVertically(TimeGoMotion.expandEnter) + androidx.compose.animation.fadeIn(TimeGoMotion.contentEnter),
-                    exit = androidx.compose.animation.shrinkVertically(TimeGoMotion.expandExit) + androidx.compose.animation.fadeOut(TimeGoMotion.contentExit),
+                    enter = androidx.compose.animation.expandVertically(TimeGoMotion.expandEnter) + androidx.compose.animation.fadeIn(TimeGoMotion.fadeEnter),
+                    exit = androidx.compose.animation.shrinkVertically(TimeGoMotion.expandExit) + androidx.compose.animation.fadeOut(TimeGoMotion.fadeExit),
                 ) {
                     WarmupRampTray(
                         steps = warmupSteps,
