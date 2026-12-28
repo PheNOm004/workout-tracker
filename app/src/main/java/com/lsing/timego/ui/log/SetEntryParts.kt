@@ -41,6 +41,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.lsing.timego.ui.common.LocalSetCompletionController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -345,6 +348,7 @@ fun filterDecimal(raw: String): String {
 @Composable
 fun SetTimelineDots(done: Int, planned: Int?, modifier: Modifier = Modifier) {
     val total = maxOf(planned ?: (done + 1), done + 1)
+    val controller = LocalSetCompletionController.current
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         repeat(total) { index ->
             if (index > 0) {
@@ -355,17 +359,53 @@ fun SetTimelineDots(done: Int, planned: Int?, modifier: Modifier = Modifier) {
                         .background(if (index <= done) PlateGreen else Hairline),
                 )
             }
-            val dotModifier = Modifier.size(16.dp)
-            when {
-                index < done -> Box(
-                    modifier = dotModifier.clip(CircleShape).background(PlateGreen),
+            val positionModifier = if (controller != null) {
+                Modifier.onGloballyPositioned { controller.registerDot(index, it) }
+            } else {
+                Modifier
+            }
+            val dotModifier = positionModifier.size(16.dp)
+            if (controller != null && controller.animatingDotIndex == index) {
+                Box(
+                    modifier = dotModifier.graphicsLayer {
+                        val s = controller.dotScaleFor(index)
+                        scaleX = s
+                        scaleY = s
+                    },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(10.dp)) }
-                index == done -> Box(
-                    modifier = dotModifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface)) }
-                else -> Box(modifier = dotModifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .graphicsLayer { alpha = if (controller.isDotFilled(index)) 0f else 1f }
+                            .border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .graphicsLayer { alpha = if (controller.isDotFilled(index)) 1f else 0f }
+                            .clip(CircleShape)
+                            .background(PlateGreen),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(10.dp))
+                    }
+                }
+            } else {
+                when {
+                    index < done -> Box(
+                        modifier = dotModifier.clip(CircleShape).background(PlateGreen),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(10.dp)) }
+                    index == done -> Box(
+                        modifier = dotModifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface)) }
+                    else -> Box(modifier = dotModifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                }
             }
         }
     }
@@ -376,6 +416,7 @@ fun SetTimelineDots(done: Int, planned: Int?, modifier: Modifier = Modifier) {
 fun SetTimeline(done: Int, planned: Int?, modifier: Modifier = Modifier) {
     val total = maxOf(planned ?: (done + 1), done + 1)
     val label = if (planned != null) "Set ${done + 1} of $total" else "Set ${done + 1}"
+    val controller = LocalSetCompletionController.current
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             repeat(total) { index ->
@@ -387,17 +428,53 @@ fun SetTimeline(done: Int, planned: Int?, modifier: Modifier = Modifier) {
                             .background(if (index <= done) PlateGreen else Hairline),
                     )
                 }
-                val dotModifier = Modifier.size(24.dp)
-                when {
-                    index < done -> Box(
-                        modifier = dotModifier.clip(CircleShape).background(PlateGreen),
+                val positionModifier = if (controller != null) {
+                    Modifier.onGloballyPositioned { controller.registerDot(index, it) }
+                } else {
+                    Modifier
+                }
+                val dotModifier = positionModifier.size(24.dp)
+                if (controller != null && controller.animatingDotIndex == index) {
+                    Box(
+                        modifier = dotModifier.graphicsLayer {
+                            val s = controller.dotScaleFor(index)
+                            scaleX = s
+                            scaleY = s
+                        },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(15.dp)) }
-                    index == done -> Box(
-                        modifier = dotModifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface)) }
-                    else -> Box(modifier = dotModifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer { alpha = if (controller.isDotFilled(index)) 0f else 1f }
+                                .border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer { alpha = if (controller.isDotFilled(index)) 1f else 0f }
+                                .clip(CircleShape)
+                                .background(PlateGreen),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(15.dp))
+                        }
+                    }
+                } else {
+                    when {
+                        index < done -> Box(
+                            modifier = dotModifier.clip(CircleShape).background(PlateGreen),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(15.dp)) }
+                        index == done -> Box(
+                            modifier = dotModifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) { Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface)) }
+                        else -> Box(modifier = dotModifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                    }
                 }
             }
         }

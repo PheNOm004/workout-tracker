@@ -111,6 +111,8 @@ class TimeGoPalette(
     val glass: Color,
     val glassEdge: Color,
     val scrim: Color,
+    /** Accent for the active-card set-completion border glow and twin comets (green on dark, blue on light). */
+    val setCompletionAccent: Color,
 )
 
 internal val DarkPalette = TimeGoPalette(
@@ -132,6 +134,7 @@ internal val DarkPalette = TimeGoPalette(
     glass = Color(0x571A1C1F),
     glassEdge = Color(0x24F0F2F4),
     scrim = Color(0x59000000),
+    setCompletionAccent = DarkGreen,
 )
 
 internal val LightPalette = TimeGoPalette(
@@ -153,6 +156,7 @@ internal val LightPalette = TimeGoPalette(
     glass = Color(0x57F9FAFC),
     glassEdge = Color(0x1F14161A),
     scrim = Color(0x2E14161A),
+    setCompletionAccent = LightBlue,
 )
 
 /** The active palette; provided by [TimeGoTheme]. Static: it changes only on a light/dark switch. */
@@ -172,6 +176,7 @@ val PlateArms: Color @Composable @ReadOnlyComposable get() = LocalTimeGoPalette.
 val CardFill: Color @Composable @ReadOnlyComposable get() = LocalTimeGoPalette.current.card
 val RaisedFill: Color @Composable @ReadOnlyComposable get() = LocalTimeGoPalette.current.raised
 val Hairline: Color @Composable @ReadOnlyComposable get() = LocalTimeGoPalette.current.hairline
+val SetCompletionAccent: Color @Composable @ReadOnlyComposable get() = LocalTimeGoPalette.current.setCompletionAccent
 
 val StatusProgressing: Color @Composable @ReadOnlyComposable get() = PlateGreen
 val StatusPlateauing: Color @Composable @ReadOnlyComposable get() = PlateYellow
