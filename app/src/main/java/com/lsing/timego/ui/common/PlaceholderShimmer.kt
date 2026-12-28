@@ -1,6 +1,6 @@
 package com.lsing.timego.ui.common
 
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,9 +48,11 @@ import com.lsing.timego.ui.theme.Hairline
 import com.lsing.timego.ui.theme.PlateGreen
 import com.lsing.timego.ui.theme.Spacing
 
+/** Optional shared shimmer brush so all skeleton elements in a section sweep in phase from one clock. */
+val LocalShimmerBrush = compositionLocalOf<Brush?> { null }
+
 /**
- * High-contrast luminous radar sheen matching the Engine-Room Gauge Panel aesthetic.
- * Sweeps a wide, brilliant metallic brass-steel highlight beam across all skeleton elements.
+ * Plate-compliant neutral tonal shimmer sweep (no red accents on non-tappable placeholders).
  */
 @Composable
 fun rememberShimmerBrush(): Brush {
@@ -58,21 +61,18 @@ fun rememberShimmerBrush(): Brush {
         initialValue = -400f,
         targetValue = 2200f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = LinearEasing),
+            animation = tween(durationMillis = 1200, easing = LinearOutSlowInEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "timeGoShimmerTranslate",
     )
 
     val colors = MaterialTheme.colorScheme
-    val base = colors.surfaceContainerHigh
+    val base = colors.surfaceContainer
     val crest = colors.surfaceContainerHighest
-    val accent = colors.primary.copy(alpha = 0.35f)
     return Brush.linearGradient(
         colors = listOf(
             base,
-            crest,
-            accent,
             crest,
             base,
         ),
@@ -88,37 +88,39 @@ fun ShimmerLine(
     height: Dp = 12.dp,
     cornerRadius: Dp = 4.dp,
     modifier: Modifier = Modifier,
+    brush: Brush? = null,
 ) {
-    val brush = rememberShimmerBrush()
+    val resolvedBrush = brush ?: LocalShimmerBrush.current ?: rememberShimmerBrush()
     Box(
         modifier = modifier
             .width(width)
             .height(height)
             .clip(RoundedCornerShape(cornerRadius))
-            .background(brush)
+            .background(resolvedBrush)
             .border(0.5.dp, Hairline, RoundedCornerShape(cornerRadius)),
     )
 }
 
-/** Placeholder pill chip for loading filter rows with active border styling. */
+/** Placeholder pill chip for loading filter rows with neutral hairline/outline border styling. */
 @Composable
 fun ShimmerChip(
     modifier: Modifier = Modifier,
     width: Dp = 68.dp,
     height: Dp = 32.dp,
     highlighted: Boolean = false,
+    brush: Brush? = null,
 ) {
-    val brush = rememberShimmerBrush()
-    val accent = MaterialTheme.colorScheme.primary
+    val resolvedBrush = brush ?: LocalShimmerBrush.current ?: rememberShimmerBrush()
+    val borderColor = if (highlighted) MaterialTheme.colorScheme.outlineVariant else Hairline
     Box(
         modifier = modifier
             .width(width)
             .height(height)
             .clip(RoundedCornerShape(12.dp))
-            .background(brush)
+            .background(resolvedBrush)
             .border(
                 width = if (highlighted) 1.dp else 0.5.dp,
-                color = if (highlighted) accent.copy(alpha = 0.6f) else Hairline,
+                color = borderColor,
                 shape = RoundedCornerShape(12.dp),
             ),
     )
@@ -126,45 +128,54 @@ fun ShimmerChip(
 
 /**
  * Consistency Heatmap Skeleton:
- * Displays a realistic 18-week mock dot grid with month labels, simulating
- * the actual 126-dot canvas layout with a sweeping radar beam.
+ * Displays a realistic 18-week mock dot grid on a single Canvas, mirroring HeatmapDotsCanvas.
  */
 @Composable
 fun ConsistencyHeatmapSkeleton(modifier: Modifier = Modifier) {
-    val brush = rememberShimmerBrush()
+    val brush = LocalShimmerBrush.current ?: rememberShimmerBrush()
+    val hairline = Hairline
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader("Consistency", topPadding = Spacing.ExtraSmall)
         SurfaceCard(
             modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall),
         ) {
             Column(modifier = Modifier.padding(Spacing.Medium)) {
-                ShimmerLine(width = 160.dp, modifier = Modifier.padding(bottom = 8.dp))
+                ShimmerLine(width = 160.dp, modifier = Modifier.padding(bottom = 8.dp), brush = brush)
 
-                // 18-week by 7-row mock heatmap dot matrix matching HeatmapGrid exactly
+                // 18-week by 7-row mock heatmap dot matrix on a single Canvas
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val availableWidthPx = constraints.maxWidth
                     val density = LocalDensity.current
                     val spacing = 3.dp
                     val spacingPx = with(density) { spacing.roundToPx() }
-                    val dotPx = (availableWidthPx - spacingPx * 17) / 18
+                    val dotPx = ((availableWidthPx - spacingPx * 17) / 18).coerceAtLeast(1)
                     val dotSize = with(density) { dotPx.toDp() }
+                    val totalHeight = dotSize * 7 + spacing * 6
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(totalHeight),
                     ) {
-                        repeat(18) { col ->
-                            Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                                repeat(7) { row ->
-                                    val cellAlpha = 0.35f + ((row * 3 + col * 5) % 5) * 0.13f
-                                    Box(
-                                        modifier = Modifier
-                                            .size(dotSize)
-                                            .clip(CircleShape)
-                                            .background(brush)
-                                            .border(0.75.dp, Hairline.copy(alpha = cellAlpha), CircleShape),
-                                    )
-                                }
+                        val dotF = dotPx.toFloat()
+                        val spaceF = spacingPx.toFloat()
+                        val step = dotF + spaceF
+                        val radius = dotF / 2f
+                        val stroke = Stroke(width = 0.75.dp.toPx())
+                        val totalW = dotF * 18f + spaceF * 17f
+                        val startX = ((size.width - totalW) / 2f).coerceAtLeast(0f)
+                        for (col in 0 until 18) {
+                            val cx = startX + col * step + radius
+                            for (row in 0 until 7) {
+                                val cy = row * step + radius
+                                val cellAlpha = 0.35f + ((row * 3 + col * 5) % 5) * 0.13f
+                                drawCircle(brush = brush, radius = radius, center = Offset(cx, cy))
+                                drawCircle(
+                                    color = hairline.copy(alpha = cellAlpha),
+                                    radius = radius,
+                                    center = Offset(cx, cy),
+                                    style = stroke,
+                                )
                             }
                         }
                     }
@@ -211,8 +222,7 @@ fun ConsistencyHeatmapSkeleton(modifier: Modifier = Modifier) {
 @Composable
 fun MuscleDistributionSkeleton(modifier: Modifier = Modifier) {
     val edgeHairline = Hairline
-    val mint = PlateGreen
-    val brush = rememberShimmerBrush()
+    val brush = LocalShimmerBrush.current ?: rememberShimmerBrush()
     val frontShapes = remember { buildShapes(FRONT_BODY_PATHS, FRONT_BODY_VIEWBOX) }
     val backShapes = remember { buildShapes(BACK_BODY_PATHS, BACK_BODY_VIEWBOX) }
     val frontAspect = (FRONT_BODY_VIEWBOX[2] - FRONT_BODY_VIEWBOX[0]) / (FRONT_BODY_VIEWBOX[3] - FRONT_BODY_VIEWBOX[1])
@@ -226,10 +236,10 @@ fun MuscleDistributionSkeleton(modifier: Modifier = Modifier) {
                 .padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
         ) {
-            ShimmerChip(width = 64.dp, highlighted = true)
-            ShimmerChip(width = 72.dp)
-            ShimmerChip(width = 68.dp)
-            ShimmerChip(width = 56.dp)
+            ShimmerChip(width = 64.dp, highlighted = true, brush = brush)
+            ShimmerChip(width = 72.dp, brush = brush)
+            ShimmerChip(width = 68.dp, brush = brush)
+            ShimmerChip(width = 56.dp, brush = brush)
         }
 
         // Anatomical wireframe blueprint card
@@ -389,7 +399,7 @@ private fun StatTileSkeleton(
 fun ExercisePerformanceSkeleton(modifier: Modifier = Modifier) {
     val edgeHairline = Hairline
     val mint = PlateGreen
-    val brush = rememberShimmerBrush()
+    val brush = LocalShimmerBrush.current ?: rememberShimmerBrush()
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader("Exercise Performance", topPadding = Spacing.Small)
         Row(
@@ -398,8 +408,8 @@ fun ExercisePerformanceSkeleton(modifier: Modifier = Modifier) {
                 .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
         ) {
-            ShimmerChip(width = 96.dp, highlighted = true)
-            ShimmerChip(width = 120.dp)
+            ShimmerChip(width = 96.dp, highlighted = true, brush = brush)
+            ShimmerChip(width = 120.dp, brush = brush)
         }
 
         // Exercise wheel selector mockup
@@ -407,7 +417,7 @@ fun ExercisePerformanceSkeleton(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
         ) {
-            ShimmerChip(width = 160.dp, height = 34.dp, highlighted = true)
+            ShimmerChip(width = 160.dp, height = 34.dp, highlighted = true, brush = brush)
         }
 
         // Chart with glowing progression curve
@@ -416,7 +426,7 @@ fun ExercisePerformanceSkeleton(modifier: Modifier = Modifier) {
             hero = true,
         ) {
             Column(modifier = Modifier.padding(Spacing.Medium)) {
-                ShimmerLine(width = 130.dp, height = 12.dp)
+                ShimmerLine(width = 130.dp, height = 12.dp, brush = brush)
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Canvas showing datum grid lines and glowing wave
@@ -493,7 +503,7 @@ fun ExercisePerformanceSkeleton(modifier: Modifier = Modifier) {
  */
 @Composable
 fun RoutineCardSkeleton(modifier: Modifier = Modifier) {
-    val brush = rememberShimmerBrush()
+    val brush = LocalShimmerBrush.current ?: rememberShimmerBrush()
     SurfaceCard(
         modifier = modifier
             .fillMaxWidth()
@@ -507,9 +517,9 @@ fun RoutineCardSkeleton(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                ShimmerLine(width = 140.dp, height = 15.dp, cornerRadius = 4.dp)
+                ShimmerLine(width = 140.dp, height = 15.dp, cornerRadius = 4.dp, brush = brush)
                 Spacer(modifier = Modifier.height(8.dp))
-                ShimmerLine(width = 85.dp, height = 11.dp, cornerRadius = 3.dp)
+                ShimmerLine(width = 85.dp, height = 11.dp, cornerRadius = 3.dp, brush = brush)
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // 7 circular day pills (Mon - Sun)
@@ -524,7 +534,7 @@ fun RoutineCardSkeleton(modifier: Modifier = Modifier) {
                                 .background(brush)
                                 .border(
                                     width = if (active) 1.dp else 0.5.dp,
-                                    color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else Hairline,
+                                    color = if (active) MaterialTheme.colorScheme.outlineVariant else Hairline,
                                     shape = CircleShape,
                                 ),
                             contentAlignment = Alignment.Center,
@@ -535,7 +545,7 @@ fun RoutineCardSkeleton(modifier: Modifier = Modifier) {
                                     fontSize = 11.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 ),
-                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (active) 0.8f else 0.5f),
                             )
                         }
                     }
