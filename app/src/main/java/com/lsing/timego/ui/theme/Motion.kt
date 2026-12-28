@@ -47,7 +47,6 @@ object TimeGoMotion {
         stiffness = Spring.StiffnessMedium,
         visibilityThreshold = IntOffset.VisibilityThreshold,
     )
-    val pulseWidth: FiniteAnimationSpec<Dp> = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)
 
     /** Small state changes: chevron turns, row emphasis. Light bounce, quick. */
     val rotate: FiniteAnimationSpec<Float> = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)

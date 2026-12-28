@@ -158,7 +158,6 @@ import com.lsing.timego.ui.common.TimerControls
 import com.lsing.timego.ui.common.toFiniteDoubleOrNull
 import com.lsing.timego.ui.common.toPositiveFiniteDoubleOrNull
 import com.lsing.timego.ui.common.toPositiveIntOrNull
-import com.lsing.timego.ui.common.TrainingPulse
 import com.lsing.timego.ui.common.tactilePress
 import com.lsing.timego.ui.common.WorkoutHistoryDialog
 import com.lsing.timego.ui.common.ShimmerLine
@@ -2420,10 +2419,8 @@ private fun ExerciseRowHeader(
 }
 
 /**
- * Modern Engine-Room Gauge Panel card for active exercise logging:
- * Mounted console plate (SurfaceCard, 10.dp rounded corners, CardFill, hairline border)
- * when collapsed, elevating to an active glowing instrument panel (RaisedFill, hero brass
- * sheen) when expanded, with TrainingPulse on set log.
+ * Active exercise logging card: CardFill with a 1.dp Hairline border when collapsed, elevating to
+ * RaisedFill with a 1.5.dp neutral outline stroke on the exact 24.dp G2 shape when expanded.
  */
 /** True inside the exercise picker, where an opened card is scrolled to show its name first. */
 private val LocalKeepCardHeaderVisible = androidx.compose.runtime.compositionLocalOf { false }
@@ -2475,20 +2472,23 @@ private fun ExerciseCard(expanded: Boolean, pulseId: Long = 0L, content: @Compos
         Modifier
     }
 
+    val borderColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (expanded) MaterialTheme.colorScheme.outline else Hairline,
+        animationSpec = TimeGoMotion.colorFade,
+        label = "exerciseCardBorder",
+    )
+
     SurfaceCard(
         hero = expanded,
+        borderWidth = if (expanded) 1.5.dp else 1.dp,
+        borderColor = borderColor,
         modifier = Modifier
             .fillMaxWidth()
             .then(bringIntoViewModifier)
             .padding(vertical = 4.dp),
     ) {
-        TrainingPulse(
-            active = expanded,
-            pulseId = pulseId,
-        ) {
-            Column {
-                content()
-            }
+        Column {
+            content()
         }
     }
 }
