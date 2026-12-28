@@ -27,6 +27,36 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val PulseCardShape = G2RoundedCornerShape(24.dp)
+// G2RoundedCornerShape(24.dp) curves span 24 * 1.528665 ≈ 36.7dp from each end; 38dp clears both corners.
+private val StraightEdgeInset = 38.dp
+private val LeftEdgeGap = 5.dp
+private val MinBarHeight = 24.dp
+private val MinShortCardInset = 12.dp
+
+/**
+ * Computes `(topPx, heightPx)` for the left active-edge pill so that on normal cards it stays
+ * strictly along the straight segment past the G2 corner curves ([straightInsetPx] from top and
+ * bottom), while short cards still get a centred pill of up to [minBarHeightPx] with at least
+ * [minFallbackInsetPx] breathing room from top and bottom.
+ */
+internal fun activeEdgeBarBounds(
+    cardHeightPx: Float,
+    straightInsetPx: Float,
+    minBarHeightPx: Float,
+    minFallbackInsetPx: Float,
+): Pair<Float, Float>? {
+    if (cardHeightPx <= 0f) return null
+    val inset = straightInsetPx.coerceAtLeast(0f)
+    val straightHeight = cardHeightPx - inset * 2f
+    if (straightHeight >= minBarHeightPx) {
+        return inset to straightHeight
+    }
+    val fallbackInset = minFallbackInsetPx.coerceAtLeast(0f)
+    val available = (cardHeightPx - fallbackInset * 2f).coerceAtLeast(0f)
+    val barHeight = minOf(minBarHeightPx.coerceAtLeast(0f), available)
+    if (barHeight <= 0f) return null
+    return ((cardHeightPx - barHeight) / 2f) to barHeight
+}
 
 /** An inset active-exercise edge pill that briefly expands alongside a PlateGreen rim pulse when a set is saved. */
 @Composable
@@ -73,14 +103,19 @@ fun TrainingPulse(
             }
             val barWidthPx = pulseWidthState.value.toPx()
             if (barWidthPx > 0f) {
-                val verticalInsetPx = 14.dp.toPx()
-                val leftInsetPx = 4.dp.toPx()
-                val barHeight = (size.height - verticalInsetPx * 2f).coerceAtLeast(0f)
-                if (barHeight > 0f) {
+                val leftInsetPx = LeftEdgeGap.toPx()
+                val bounds = activeEdgeBarBounds(
+                    cardHeightPx = size.height,
+                    straightInsetPx = StraightEdgeInset.toPx(),
+                    minBarHeightPx = MinBarHeight.toPx(),
+                    minFallbackInsetPx = MinShortCardInset.toPx(),
+                )
+                if (bounds != null) {
+                    val (topPx, barHeight) = bounds
                     val radius = barWidthPx / 2f
                     drawRoundRect(
                         color = primaryColor,
-                        topLeft = Offset(leftInsetPx, verticalInsetPx),
+                        topLeft = Offset(leftInsetPx, topPx),
                         size = Size(barWidthPx, barHeight),
                         cornerRadius = CornerRadius(radius, radius),
                     )
