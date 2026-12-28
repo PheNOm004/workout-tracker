@@ -134,4 +134,80 @@ class MusclePopupPlacementTest {
         assertFalse("must not overlap dock: $rect vs $dockKeepOut", rect.overlaps(dockKeepOut))
         assertTrue("must stay on screen: top=${rect.top}", rect.top >= 0)
     }
+
+    @Test
+    fun `anchor stays visible when tapped point is inside clipped bounds and below status bar`() {
+        assertTrue(
+            isMusclePopupAnchorVisible(
+                diagramPositionInWindow = IntOffset(40, 200),
+                diagramSize = IntSize(1000, 1200),
+                clippedBoundsInWindow = IntRect(40, 200, 1040, 1400),
+                tapOffsetInDiagram = IntOffset(300, 250),
+                topInsetPx = 100,
+                bottomInsetPx = 200,
+                windowHeightPx = 2400,
+            ),
+        )
+    }
+
+    @Test
+    fun `anchor becomes invisible once tapped point scrolls above clipped top`() {
+        // Diagram scrolled up so top is at -200, clipped bounds start at 0; tapped point is at -200 + 150 = -50
+        assertFalse(
+            isMusclePopupAnchorVisible(
+                diagramPositionInWindow = IntOffset(40, -200),
+                diagramSize = IntSize(1000, 1200),
+                clippedBoundsInWindow = IntRect(40, 0, 1040, 1000),
+                tapOffsetInDiagram = IntOffset(300, 150),
+                topInsetPx = 100,
+                bottomInsetPx = 200,
+                windowHeightPx = 2400,
+            ),
+        )
+    }
+
+    @Test
+    fun `anchor becomes invisible when tapped point scrolls under status bar`() {
+        // Tapped point is at y = 80, inside clipped bounds [0..1000], but under statusBarTop = 100
+        assertFalse(
+            isMusclePopupAnchorVisible(
+                diagramPositionInWindow = IntOffset(40, -70),
+                diagramSize = IntSize(1000, 1200),
+                clippedBoundsInWindow = IntRect(40, 0, 1040, 1130),
+                tapOffsetInDiagram = IntOffset(300, 150),
+                topInsetPx = 100,
+                bottomInsetPx = 200,
+                windowHeightPx = 2400,
+            ),
+        )
+    }
+
+    @Test
+    fun `anchor becomes invisible when tapped point scrolls behind bottom dock`() {
+        // Window height 2400, bottom inset 200 -> visibleBottom = 2200; tapped point at 2250
+        assertFalse(
+            isMusclePopupAnchorVisible(
+                diagramPositionInWindow = IntOffset(40, 1800),
+                diagramSize = IntSize(1000, 1200),
+                clippedBoundsInWindow = IntRect(40, 1800, 1040, 2400),
+                tapOffsetInDiagram = IntOffset(300, 450),
+                topInsetPx = 100,
+                bottomInsetPx = 200,
+                windowHeightPx = 2400,
+            ),
+        )
+    }
+
+    @Test
+    fun `anchor becomes invisible when clipped bounds are empty`() {
+        assertFalse(
+            isMusclePopupAnchorVisible(
+                diagramPositionInWindow = IntOffset(40, -1400),
+                diagramSize = IntSize(1000, 1200),
+                clippedBoundsInWindow = IntRect(40, 0, 1040, 0),
+                tapOffsetInDiagram = IntOffset(300, 450),
+                topInsetPx = 100,
+            ),
+        )
+    }
 }

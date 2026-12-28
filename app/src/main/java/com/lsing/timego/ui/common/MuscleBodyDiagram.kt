@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -55,15 +57,20 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
@@ -243,7 +250,32 @@ fun MuscleBodyDiagram(
         else -> detailColor
     }
 
-    Box(modifier = modifier) {
+    val density = LocalDensity.current
+    val statusBarTopPx = WindowInsets.statusBars.getTop(density)
+    val bottomKeepOutPx = with(density) { (LocalDockHeight.current + LocalRestClearance.current).roundToPx() }
+    val rootView = LocalView.current
+
+    Box(
+        modifier = modifier.onGloballyPositioned { coords ->
+            if (tappedGroup != null || heldGroup != null) {
+                val windowHeight = rootView.height.takeIf { it > 0 } ?: Int.MAX_VALUE
+                val visible = isMusclePopupAnchorVisible(
+                    diagramPositionInWindow = coords.positionInWindow().round(),
+                    diagramSize = coords.size,
+                    clippedBoundsInWindow = coords.boundsInWindow().roundToIntRect(),
+                    tapOffsetInDiagram = tapOffsetInDiagram,
+                    topInsetPx = statusBarTopPx,
+                    bottomInsetPx = bottomKeepOutPx,
+                    windowHeightPx = windowHeight,
+                )
+                if (!visible) {
+                    tappedGroup = null
+                    heldGroup = null
+                    tapOffsetInDiagram = null
+                }
+            }
+        },
+    ) {
         Column {
             Row(
                 modifier = Modifier
@@ -369,8 +401,6 @@ fun MuscleBodyDiagram(
         var shownGroup by remember { mutableStateOf<MuscleGroup?>(null) }
         selectedGroup?.let { shownGroup = it }
 
-        val density = LocalDensity.current
-        val bottomKeepOutPx = with(density) { (LocalDockHeight.current + LocalRestClearance.current).roundToPx() }
         val anchorGapPx = with(density) { 12.dp.roundToPx() }
         val edgePaddingPx = with(density) { Spacing.Small.roundToPx() }
         var placedAbove by remember { mutableStateOf(true) }
@@ -722,5 +752,29 @@ fun MuscleHeatLegend(detailColor: Color, periodLabel: String, modifier: Modifier
 }
 
 private val MUSCLE_SEAM_STROKE = Stroke(width = 1.4f, join = StrokeJoin.Round)
+
+/**
+ * Returns whether the tapped muscle anchor is still visible within the diagram's clipped window bounds
+ * and clear of the status bar / bottom keep-out band. When [tapOffsetInDiagram] is null (accessibility
+ * action), checks the diagram's center point.
+ */
+internal fun isMusclePopupAnchorVisible(
+    diagramPositionInWindow: IntOffset,
+    diagramSize: IntSize,
+    clippedBoundsInWindow: IntRect,
+    tapOffsetInDiagram: IntOffset?,
+    topInsetPx: Int = 0,
+    bottomInsetPx: Int = 0,
+    windowHeightPx: Int = Int.MAX_VALUE,
+): Boolean {
+    if (clippedBoundsInWindow.width <= 0 || clippedBoundsInWindow.height <= 0) return false
+    val anchorX = diagramPositionInWindow.x + (tapOffsetInDiagram?.x ?: (diagramSize.width / 2))
+    val anchorY = diagramPositionInWindow.y + (tapOffsetInDiagram?.y ?: (diagramSize.height / 2))
+    val visibleTop = maxOf(clippedBoundsInWindow.top, topInsetPx)
+    val visibleBottom = minOf(clippedBoundsInWindow.bottom, windowHeightPx - bottomInsetPx)
+    if (visibleBottom <= visibleTop) return false
+    return anchorX in clippedBoundsInWindow.left..clippedBoundsInWindow.right &&
+        anchorY in visibleTop..visibleBottom
+}
 
 private val BACK_REGION_GROUPS = setOf(MuscleGroup.LATS.name, MuscleGroup.UPPER_BACK.name, MuscleGroup.LOWER_BACK.name, MuscleGroup.TRAPS.name)
