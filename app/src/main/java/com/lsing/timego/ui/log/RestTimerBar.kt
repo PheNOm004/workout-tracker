@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -63,6 +64,8 @@ import com.lsing.timego.ui.common.frosted
 import com.lsing.timego.ui.common.tactilePress
 import com.lsing.timego.ui.theme.G2RoundedCornerShape
 import com.lsing.timego.ui.theme.LedgerFigureEmphasis
+import com.lsing.timego.ui.theme.LocalTimeGoPalette
+import com.lsing.timego.ui.theme.OnPlateGreen
 import com.lsing.timego.ui.theme.PlateBlue
 import com.lsing.timego.ui.theme.PlateGreen
 import com.lsing.timego.ui.theme.PlateRed
@@ -71,6 +74,63 @@ import com.lsing.timego.ui.theme.TimeGoMotion
 import kotlinx.coroutines.delay
 
 internal val RestBarShape = G2RoundedCornerShape(28.dp)
+
+internal const val EFFORT_CONFIRM_HOLD_MILLIS = 600L
+
+/**
+ * Presentation state for the "How many reps were left?" prompt.
+ *
+ * The ViewModel clears its prompt set ID as soon as a tile is tapped so the rating is written
+ * immediately; this state holds the prompt open for [EFFORT_CONFIRM_HOLD_MILLIS] with the tapped
+ * tile selected, then hides it while keeping [displaySelectedRpe] intact during the collapse.
+ */
+internal data class EffortPromptPresentation(
+    val activeSetId: Long? = null,
+    val confirmingSetId: Long? = null,
+    val confirmedRpe: Int? = null,
+    val displaySelectedRpe: Int? = null,
+    val confirmingInRestBar: Boolean = false,
+) {
+    val isConfirming: Boolean get() = confirmingSetId != null && confirmedRpe != null
+
+    fun isVisibleForRestBar(hasRestTimer: Boolean): Boolean =
+        hasRestTimer && (activeSetId != null || (isConfirming && confirmingInRestBar))
+
+    fun isVisibleForStandalone(hasRestTimer: Boolean, onLogTab: Boolean): Boolean =
+        !hasRestTimer && onLogTab && (activeSetId != null || (isConfirming && !confirmingInRestBar))
+
+    fun onPromptSourceChanged(promptSetId: Long?, hasRestTimer: Boolean): EffortPromptPresentation {
+        if (promptSetId != null) {
+            return if (promptSetId == activeSetId) this else EffortPromptPresentation(activeSetId = promptSetId)
+        }
+        if (isConfirming) {
+            return if (confirmingInRestBar != hasRestTimer) {
+                copy(activeSetId = null, confirmingSetId = null, confirmedRpe = null)
+            } else {
+                copy(activeSetId = null)
+            }
+        }
+        return if (activeSetId == null) this else copy(activeSetId = null)
+    }
+
+    fun onRateTapped(rpe: Int, inRestBar: Boolean): Pair<EffortPromptPresentation, Boolean> {
+        val setId = activeSetId
+        if (isConfirming || setId == null) return this to false
+        return EffortPromptPresentation(
+            activeSetId = null,
+            confirmingSetId = setId,
+            confirmedRpe = rpe,
+            displaySelectedRpe = rpe,
+            confirmingInRestBar = inRestBar,
+        ) to true
+    }
+
+    fun onConfirmHoldFinished(forSetId: Long): EffortPromptPresentation =
+        if (confirmingSetId == forSetId) copy(confirmingSetId = null, confirmedRpe = null) else this
+
+    fun onSkipTapped(): EffortPromptPresentation =
+        copy(activeSetId = null, confirmingSetId = null, confirmedRpe = null)
+}
 
 /** Whole seconds left, negative once over. Emits only when the second changes, so readers recompose once per
  *  second rather than on every poll tick. */
@@ -166,6 +226,7 @@ fun RestTimerBar(
             onAdjust = onAdjust,
             onDismiss = onDismiss,
             onMinimize = onMinimize,
+            showEffortPrompt = onRateEffort != null,
             onRateEffort = onRateEffort,
         )
     }
@@ -178,6 +239,8 @@ internal fun RestTimerBarContent(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onMinimize: (() -> Unit)? = null,
+    showEffortPrompt: Boolean = false,
+    selectedEffortRpe: Int? = null,
     onRateEffort: ((rpe: Int) -> Unit)? = null,
 ) {
     val remaining by rememberRestRemaining(state)
@@ -222,7 +285,18 @@ internal fun RestTimerBarContent(
             }
             Button(onClick = onDismiss, modifier = Modifier.height(44.dp)) { Text(if (over) "Done" else "Skip") }
         }
-        if (onRateEffort != null) RepsLeftPrompt(onRateEffort, modifier = Modifier.padding(top = 12.dp))
+        AnimatedVisibility(
+            visible = showEffortPrompt,
+            enter = expandVertically(TimeGoMotion.expandEnter) + fadeIn(TimeGoMotion.fadeEnter),
+            exit = shrinkVertically(TimeGoMotion.expandExit) + fadeOut(TimeGoMotion.fadeExit),
+            label = "repsLeftPromptVisibility",
+        ) {
+            RepsLeftPrompt(
+                onRate = { rpe -> onRateEffort?.invoke(rpe) },
+                selectedRpe = selectedEffortRpe,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(TimeGoMotion.expandEnter) + fadeIn(TimeGoMotion.fadeEnter),
@@ -239,33 +313,90 @@ internal fun RestTimerBarContent(
     }
 }
 
+private data class RepsLeftOption(
+    val label: String,
+    val rpe: Int,
+    val mark: androidx.compose.ui.graphics.Color,
+    val fill: androidx.compose.ui.graphics.Color,
+    val onFill: androidx.compose.ui.graphics.Color,
+)
+
 /** "How many reps were left?" as four big buttons; each carries a small effort-coloured mark. One tap records the RPE. */
 @Composable
-internal fun RepsLeftPrompt(onRate: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun RepsLeftPrompt(
+    onRate: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    selectedRpe: Int? = null,
+) {
+    val palette = LocalTimeGoPalette.current
+    val onRedFill = MaterialTheme.colorScheme.onPrimary
+    val oneLeftColor = lerp(PlateRed, PlateYellow, 0.5f)
     val repsLeftOptions = listOf(
-        Triple("0", 10, PlateRed),
-        Triple("1", 9, lerp(PlateRed, PlateYellow, 0.5f)),
-        Triple("2", 8, PlateYellow),
-        Triple("3+", 7, PlateGreen),
+        RepsLeftOption("0", 10, PlateRed, PlateRed, onRedFill),
+        RepsLeftOption("1", 9, oneLeftColor, oneLeftColor, onRedFill),
+        RepsLeftOption("2", 8, PlateYellow, palette.yellowFill, palette.onYellow),
+        RepsLeftOption("3+", 7, PlateGreen, PlateGreen, OnPlateGreen),
     )
+    val interactive = selectedRpe == null
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("How many reps were left?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repsLeftOptions.forEach { (label, rpe, mark) ->
+            repsLeftOptions.forEach { option ->
+                val isSelected = selectedRpe == option.rpe
+                val isDimmed = selectedRpe != null && !isSelected
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) option.fill else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    animationSpec = TimeGoMotion.colorFade,
+                    label = "repsTileBg",
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) option.onFill else MaterialTheme.colorScheme.onSurface,
+                    animationSpec = TimeGoMotion.colorFade,
+                    label = "repsTileText",
+                )
+                val markColor by animateColorAsState(
+                    targetValue = if (isSelected) option.onFill.copy(alpha = 0.65f) else option.mark,
+                    animationSpec = TimeGoMotion.colorFade,
+                    label = "repsTileMark",
+                )
+                val tileAlpha by animateFloatAsState(
+                    targetValue = if (isDimmed) 0.35f else 1f,
+                    animationSpec = TimeGoMotion.fadeEnter,
+                    label = "repsTileAlpha",
+                )
+                val settleScale = remember { Animatable(1f) }
+                LaunchedEffect(isSelected) {
+                    if (isSelected) {
+                        settleScale.animateTo(1.05f, tween(durationMillis = 80, easing = LinearOutSlowInEasing))
+                        settleScale.animateTo(1f, TimeGoMotion.settle)
+                    } else {
+                        settleScale.snapTo(1f)
+                    }
+                }
                 val source = remember { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp)
-                        .tactilePress(source, pressedScale = 0.95f)
+                        .graphicsLayer {
+                            scaleX = settleScale.value
+                            scaleY = settleScale.value
+                            alpha = tileAlpha
+                        }
+                        .then(if (interactive) Modifier.tactilePress(source, pressedScale = 0.95f) else Modifier)
                         .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(interactionSource = source, indication = null, onClickLabel = "$label reps left, RPE $rpe") { onRate(rpe) },
+                        .background(bgColor)
+                        .clickable(
+                            interactionSource = source,
+                            indication = null,
+                            onClickLabel = "${option.label} reps left, RPE ${option.rpe}",
+                        ) { if (interactive) onRate(option.rpe) }
+                        .semantics { selected = isSelected },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(label, style = LedgerFigureEmphasis.copy(fontSize = 20.sp), color = MaterialTheme.colorScheme.onSurface)
-                    Box(modifier = Modifier.padding(top = 4.dp).size(width = 16.dp, height = 3.dp).clip(CircleShape).background(mark))
+                    Text(option.label, style = LedgerFigureEmphasis.copy(fontSize = 20.sp), color = textColor)
+                    Box(modifier = Modifier.padding(top = 4.dp).size(width = 16.dp, height = 3.dp).clip(CircleShape).background(markColor))
                 }
             }
         }

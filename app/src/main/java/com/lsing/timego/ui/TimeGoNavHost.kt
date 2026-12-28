@@ -76,7 +76,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
+import com.lsing.timego.ui.log.EFFORT_CONFIRM_HOLD_MILLIS
+import com.lsing.timego.ui.log.EffortPromptPresentation
 import com.lsing.timego.ui.log.RepsLeftPrompt
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -205,12 +208,26 @@ fun TimeGoNavHost(
     val restTimer by logViewModel.restTimer.collectAsStateWithLifecycle()
     val rpePromptSetId by logViewModel.rpePromptSetId.collectAsStateWithLifecycle()
     var restExpandedOffLog by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(selectedRoute, restTimer == null) { restExpandedOffLog = false }
-    val standalonePromptShowing = rpePromptSetId != null && restTimer == null && selectedRoute == "log"
-    val restBarShowing = standalonePromptShowing || (restTimer != null && (selectedRoute == "log" || restExpandedOffLog))
+    val hasRestTimer = restTimer != null
+    LaunchedEffect(selectedRoute, !hasRestTimer) { restExpandedOffLog = false }
+    var effortPrompt by remember { mutableStateOf(EffortPromptPresentation()) }
+    LaunchedEffect(rpePromptSetId, hasRestTimer) {
+        effortPrompt = effortPrompt.onPromptSourceChanged(rpePromptSetId, hasRestTimer)
+    }
+    LaunchedEffect(effortPrompt.confirmingSetId) {
+        val setId = effortPrompt.confirmingSetId ?: return@LaunchedEffect
+        delay(EFFORT_CONFIRM_HOLD_MILLIS)
+        effortPrompt = effortPrompt.onConfirmHoldFinished(setId)
+    }
+    val showRestBarEffortPrompt = effortPrompt.isVisibleForRestBar(hasRestTimer = hasRestTimer)
+    val standalonePromptShowing = effortPrompt.isVisibleForStandalone(hasRestTimer = hasRestTimer, onLogTab = selectedRoute == "log")
+    val restBarShowing = standalonePromptShowing || (hasRestTimer && (selectedRoute == "log" || restExpandedOffLog))
     val overlayHost = remember { ScreenOverlayHost() }
     var restBarHeightPx by remember { mutableIntStateOf(0) }
     val restBarHeight = with(LocalDensity.current) { restBarHeightPx.toDp() }
+    LaunchedEffect(standalonePromptShowing, hasRestTimer) {
+        if (!standalonePromptShowing && !hasRestTimer) restBarHeightPx = 0
+    }
     Scaffold(contentWindowInsets = WindowInsets.statusBars) { innerPadding ->
         CompositionLocalProvider(
             LocalHazeState provides hazeState,
@@ -234,23 +251,42 @@ fun TimeGoNavHost(
                     onAdjust = logViewModel::adjustRest,
                     onDismiss = {
                         // Skipping or finishing a rest means you are about to log: take them to the logging page.
+                        effortPrompt = effortPrompt.onSkipTapped()
                         logViewModel.finishRest()
                         selectedRoute = "log"
                     },
                     onBarHeightChange = { restBarHeightPx = it },
-                    onRateEffort = if (rpePromptSetId != null) logViewModel::rateLastSet else null,
+                    showEffortPrompt = showRestBarEffortPrompt,
+                    selectedEffortRpe = effortPrompt.displaySelectedRpe,
+                    onRateEffort = { rpe ->
+                        val (next, accepted) = effortPrompt.onRateTapped(rpe, inRestBar = true)
+                        effortPrompt = next
+                        if (accepted) logViewModel.rateLastSet(rpe)
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = dockHeight),
                 )
-                if (standalonePromptShowing) {
-                    DisposableEffect(Unit) { onDispose { restBarHeightPx = 0 } }
+                AnimatedVisibility(
+                    visible = standalonePromptShowing,
+                    enter = slideInVertically(TimeGoMotion.navigationInOffset) { it / 2 } + fadeIn(TimeGoMotion.fadeEnter),
+                    exit = slideOutVertically(TimeGoMotion.navigationOutOffset) { it / 2 } + fadeOut(TimeGoMotion.fadeExit),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(bottom = dockHeight),
+                    label = "effortPromptCardVisibility",
+                ) {
                     EffortPromptCard(
-                        onRate = logViewModel::rateLastSet,
-                        onSkip = logViewModel::dismissRpePrompt,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(bottom = dockHeight)
-                            .onSizeChanged { restBarHeightPx = it.height },
+                        onRate = { rpe ->
+                            val (next, accepted) = effortPrompt.onRateTapped(rpe, inRestBar = false)
+                            effortPrompt = next
+                            if (accepted) logViewModel.rateLastSet(rpe)
+                        },
+                        onSkip = {
+                            effortPrompt = effortPrompt.onSkipTapped()
+                            logViewModel.dismissRpePrompt()
+                        },
+                        selectedRpe = effortPrompt.displaySelectedRpe,
+                        modifier = Modifier.onSizeChanged { if (standalonePromptShowing) restBarHeightPx = it.height },
                     )
                 }
                 TimeGoBottomDock(
@@ -271,7 +307,12 @@ private val DockPillShape = G2RoundedCornerShape(24.dp)
 
 /** The "reps left" prompt on its own, for when no rest bar is showing (rest timer off or deferred). */
 @Composable
-private fun EffortPromptCard(onRate: (Int) -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
+private fun EffortPromptCard(
+    onRate: (Int) -> Unit,
+    onSkip: () -> Unit,
+    modifier: Modifier = Modifier,
+    selectedRpe: Int? = null,
+) {
     Column(
         modifier = modifier
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -279,7 +320,7 @@ private fun EffortPromptCard(onRate: (Int) -> Unit, onSkip: () -> Unit, modifier
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RepsLeftPrompt(onRate)
+        RepsLeftPrompt(onRate = onRate, selectedRpe = selectedRpe)
         TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.End)) { Text("Skip") }
     }
 }
@@ -311,6 +352,8 @@ private fun RestTimerOverlay(
     onAdjust: (Int) -> Unit,
     onDismiss: () -> Unit,
     onBarHeightChange: (Int) -> Unit,
+    showEffortPrompt: Boolean,
+    selectedEffortRpe: Int?,
     onRateEffort: ((Int) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -385,6 +428,8 @@ private fun RestTimerOverlay(
                             onAdjust = onAdjust,
                             onDismiss = onDismiss,
                             onMinimize = if (onLogTab) null else ({ onExpandedOffLogChange(false) }),
+                            showEffortPrompt = showEffortPrompt,
+                            selectedEffortRpe = selectedEffortRpe,
                             onRateEffort = onRateEffort,
                             modifier = Modifier
                                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
