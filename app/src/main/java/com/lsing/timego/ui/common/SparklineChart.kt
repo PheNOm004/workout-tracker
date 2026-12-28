@@ -44,6 +44,67 @@ import kotlin.math.min
 
 private val AxisDate = DateTimeFormatter.ofPattern("d MMM")
 
+internal data class AvgLabelPlacement(
+    val x: Float,
+    val baselineY: Float,
+    val alignLeft: Boolean,
+)
+
+/**
+ * Places the dashed average line's `"avg NN"` label at the right end of the plot by default,
+ * moving it to the left end (inside [plotLeft]) whenever it would overlap the latest-point value
+ * tag or halo. Flips below [averageY] if placing above would clip past y = 0.
+ */
+internal fun resolveAvgLabelPlacement(
+    plotLeft: Float,
+    plotRight: Float,
+    averageY: Float,
+    labelWidth: Float,
+    labelHeight: Float,
+    labelGap: Float,
+    tagLeft: Float,
+    tagTop: Float,
+    tagRight: Float,
+    tagBottom: Float,
+    haloCenterX: Float,
+    haloCenterY: Float,
+    haloRadius: Float,
+    clearancePx: Float = 4f,
+): AvgLabelPlacement {
+    val aboveBaseline = averageY - labelGap
+    val baselineY = if (aboveBaseline - labelHeight >= 0f) {
+        aboveBaseline
+    } else {
+        averageY + labelGap + labelHeight
+    }
+    val labelTop = baselineY - labelHeight
+    val labelBottom = baselineY
+
+    val rightLeft = plotRight - labelWidth
+    val rightRight = plotRight
+
+    fun overlaps(aLeft: Float, aTop: Float, aRight: Float, aBottom: Float, bLeft: Float, bTop: Float, bRight: Float, bBottom: Float): Boolean =
+        aLeft < bRight && aRight > bLeft && aTop < bBottom && aBottom > bTop
+
+    val hitsTag = overlaps(
+        rightLeft, labelTop, rightRight, labelBottom,
+        tagLeft - clearancePx, tagTop - clearancePx, tagRight + clearancePx, tagBottom + clearancePx,
+    )
+    val hitsHalo = overlaps(
+        rightLeft, labelTop, rightRight, labelBottom,
+        haloCenterX - haloRadius - clearancePx,
+        haloCenterY - haloRadius - clearancePx,
+        haloCenterX + haloRadius + clearancePx,
+        haloCenterY + haloRadius + clearancePx,
+    )
+
+    return if (hitsTag || hitsHalo) {
+        AvgLabelPlacement(x = plotLeft, baselineY = baselineY, alignLeft = true)
+    } else {
+        AvgLabelPlacement(x = plotRight, baselineY = baselineY, alignLeft = false)
+    }
+}
+
 /**
  * Plain Canvas line chart (no charting dependency). Smooth curve with a soft gradient fill, three light
  * gridlines with value labels on the left, a dashed average line, first and last dates underneath, and the
@@ -157,6 +218,7 @@ fun SparklineChart(points: List<Pair<LocalDate, Double>>, modifier: Modifier = M
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
             val avgLabel = "avg " + fmt.format(average)
             val avgLabelGap = 6.dp.toPx()
+            val avgLabelWidth = paint.measureText(avgLabel)
 
             val peakIndex = points.indices.maxBy { points[it].second }
             val peakCenter = Offset(xFor(peakIndex), yFor(maxValue))
@@ -182,6 +244,22 @@ fun SparklineChart(points: List<Pair<LocalDate, Double>>, modifier: Modifier = M
             val lastDateLabel = points.last().first.format(AxisDate)
             val dateY = size.height - 6.dp.toPx()
             val plotRight = size.width - rightPx
+            val avgPlacement = resolveAvgLabelPlacement(
+                plotLeft = leftPx,
+                plotRight = plotRight,
+                averageY = averageY,
+                labelWidth = avgLabelWidth,
+                labelHeight = labelTextSizePx,
+                labelGap = avgLabelGap,
+                tagLeft = tagX,
+                tagTop = tagY,
+                tagRight = tagX + tagWidth,
+                tagBottom = tagY + tagHeight,
+                haloCenterX = lastCenter.x,
+                haloCenterY = lastCenter.y,
+                haloRadius = lastHaloRadius,
+                clearancePx = 4.dp.toPx(),
+            )
 
             onDrawBehind {
                 val revealValue = reveal.value
@@ -198,7 +276,7 @@ fun SparklineChart(points: List<Pair<LocalDate, Double>>, modifier: Modifier = M
                     drawPath(curve, lineColor, style = curveStroke)
                 }
 
-                // Dashed average line with a small tag at the right end.
+                // Dashed average line with a small tag positioned clear of the latest-point callout.
                 drawLine(
                     averageColor,
                     Offset(leftPx, averageY),
@@ -206,8 +284,12 @@ fun SparklineChart(points: List<Pair<LocalDate, Double>>, modifier: Modifier = M
                     strokeWidth = gridStrokeWidth,
                     pathEffect = dashEffect,
                 )
-                paint.textAlign = android.graphics.Paint.Align.RIGHT
-                drawContext.canvas.nativeCanvas.drawText(avgLabel, plotRight, averageY - avgLabelGap, paint)
+                paint.textAlign = if (avgPlacement.alignLeft) {
+                    android.graphics.Paint.Align.LEFT
+                } else {
+                    android.graphics.Paint.Align.RIGHT
+                }
+                drawContext.canvas.nativeCanvas.drawText(avgLabel, avgPlacement.x, avgPlacement.baselineY, paint)
 
                 // Peak: a hollow marker (no label; the axis carries the scale).
                 if (peakIndex != points.lastIndex && revealValue > peakThreshold) {
