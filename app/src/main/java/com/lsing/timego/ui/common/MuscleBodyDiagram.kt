@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlin.math.roundToInt
@@ -75,6 +77,8 @@ import com.lsing.timego.domain.heatColor
 import com.lsing.timego.domain.heatColorRgb
 import com.lsing.timego.domain.heatStopHexes
 import com.lsing.timego.domain.recolorByLightness
+import com.lsing.timego.ui.theme.EyebrowStyle
+import com.lsing.timego.ui.theme.LedgerFigureValue
 import com.lsing.timego.ui.theme.Spacing
 
 internal data class BuiltMuscleShape(
@@ -369,6 +373,7 @@ fun MuscleBodyDiagram(
         val bottomKeepOutPx = with(density) { (LocalDockHeight.current + LocalRestClearance.current).roundToPx() }
         val anchorGapPx = with(density) { 12.dp.roundToPx() }
         val edgePaddingPx = with(density) { Spacing.Small.roundToPx() }
+        var placedAbove by remember { mutableStateOf(true) }
         val positionProvider = remember(tapOffsetInDiagram, keepOutRects, bottomKeepOutPx, anchorGapPx, edgePaddingPx) {
             object : PopupPositionProvider {
                 override fun calculatePosition(
@@ -399,7 +404,7 @@ fun MuscleBodyDiagram(
                     val tapInWindow = tapOffsetInDiagram?.let {
                         IntOffset(anchorBounds.left + it.x, anchorBounds.top + it.y)
                     } ?: visibleContainer.center
-                    return computeMusclePopupOffset(
+                    val offset = computeMusclePopupOffset(
                         tapPosition = tapInWindow,
                         popupSize = popupContentSize,
                         containerBounds = visibleContainer,
@@ -407,16 +412,27 @@ fun MuscleBodyDiagram(
                         anchorGapPx = anchorGapPx,
                         edgePaddingPx = edgePaddingPx,
                     )
+                    placedAbove = offset.y + popupContentSize.height / 2 < tapInWindow.y
+                    return offset
                 }
             }
         }
 
         if (popupVisible.currentState || popupVisible.targetState) {
+            val popupOrigin = if (placedAbove) TransformOrigin(0.5f, 1f) else TransformOrigin(0.5f, 0f)
             Popup(popupPositionProvider = positionProvider) {
                 AnimatedVisibility(
                     visibleState = popupVisible,
-                    enter = fadeIn(TimeGoMotion.fadeEnter) + scaleIn(TimeGoMotion.contentEnter, initialScale = 0.9f),
-                    exit = fadeOut(TimeGoMotion.fadeExit) + scaleOut(TimeGoMotion.contentExit, targetScale = 0.9f),
+                    enter = fadeIn(TimeGoMotion.fadeEnter) + scaleIn(
+                        TimeGoMotion.contentEnter,
+                        initialScale = 0.92f,
+                        transformOrigin = popupOrigin,
+                    ),
+                    exit = fadeOut(TimeGoMotion.fadeExit) + scaleOut(
+                        TimeGoMotion.contentExit,
+                        targetScale = 0.96f,
+                        transformOrigin = popupOrigin,
+                    ),
                 ) {
                     shownGroup?.let { group ->
                         MuscleSetSummaryCard(group, setSummaries[group.name], periodLabel)
@@ -431,12 +447,30 @@ fun MuscleBodyDiagram(
  *  (weight and reps as logged) plus how many sets did. */
 @Composable
 private fun MuscleSetSummaryCard(group: MuscleGroup, summary: MuscleSetSummary?, periodLabel: String) {
-    SurfaceCard(modifier = Modifier.widthIn(max = 240.dp), hero = true) {
+    val groupColor = muscleGroupColor(group.name)
+    SurfaceCard(modifier = Modifier.widthIn(max = 240.dp), hero = true, cornerRadius = 16.dp) {
         Column(modifier = Modifier.padding(Spacing.Medium)) {
-            Text(formatEnumLabel(group.name), style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = periodLabel.uppercase(),
+                style = EyebrowStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(groupColor),
+                )
+                Text(formatEnumLabel(group.name), style = MaterialTheme.typography.labelLarge)
+            }
             if (summary == null) {
                 Text(
-                    "No sets · $periodLabel",
+                    "No sets logged",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = Spacing.ExtraSmall),
@@ -458,7 +492,13 @@ private fun MuscleSetSummaryCard(group: MuscleGroup, summary: MuscleSetSummary?,
 @Composable
 private fun MiniStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            value,
+            style = LedgerFigureValue.copy(fontSize = 16.sp),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+        )
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
