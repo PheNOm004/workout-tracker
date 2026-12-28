@@ -144,7 +144,8 @@ fun TimeGoNavHost(
     val profileRepository = remember { ProfileRepository(context.applicationContext) }
     // null until the saved profile has actually loaded. Defaulting to an empty TrainingProfile here made
     // every launch look like a first run, flashing the questions page until DataStore answered.
-    val loadedProfile by profileRepository.profile.collectAsStateWithLifecycle<TrainingProfile?>(initialValue = null)
+    // Read storedProfile (DataStore-only) so the root shell does not wait for Room to open body_metrics.
+    val loadedProfile by profileRepository.storedProfile.collectAsStateWithLifecycle<TrainingProfile?>(initialValue = null)
     var onboardingDismissedForSession by rememberSaveable { mutableStateOf(false) }
     val profile = loadedProfile
     if (profile == null) {

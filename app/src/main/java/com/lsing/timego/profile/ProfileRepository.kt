@@ -27,17 +27,22 @@ import kotlinx.coroutines.flow.map
 private val Context.trainingProfileDataStore by preferencesDataStore(name = "training_profile")
 
 class ProfileRepository(private val context: Context) {
-    private val body = TimeGoDatabase.getInstance(context)
+    private val body by lazy { TimeGoDatabase.getInstance(context) }
+
+    /** Preferences-only profile without opening Room; used by the startup onboarding gate. */
+    val storedProfile: Flow<TrainingProfile> = context.trainingProfileDataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map(::decode)
 
     /** Height and weight here are the latest Body page values (see [profileWithBody]), so there is one source of truth. */
-    val profile: Flow<TrainingProfile> = combine(
-        context.trainingProfileDataStore.data
-            .catch { error ->
-                if (error is IOException) emit(emptyPreferences()) else throw error
-            }
-            .map(::decode),
-        body.bodyMetricDao().observeAll(),
-    ) { stored, metrics -> profileWithBody(stored, metrics) }
+    val profile: Flow<TrainingProfile> by lazy {
+        combine(
+            storedProfile,
+            body.bodyMetricDao().observeAll(),
+        ) { stored, metrics -> profileWithBody(stored, metrics) }
+    }
 
     suspend fun save(profile: TrainingProfile) {
         require(profile.hasValidPhysicalValues) { "Physical values are outside supported bounds" }

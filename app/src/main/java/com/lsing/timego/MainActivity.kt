@@ -10,16 +10,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lsing.timego.data.SettingsRepository
 import com.lsing.timego.data.ThemeMode
 import androidx.lifecycle.lifecycleScope
 import com.lsing.timego.ui.TimeGoNavHost
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import com.lsing.timego.ui.theme.TimeGoTheme
 
 class MainActivity : ComponentActivity() {
@@ -42,11 +40,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.Default) {
             com.lsing.timego.ui.common.prewarmMuscleBodyGeometry()
         }
-        // Read once up front (a few bytes from DataStore) so a light-mode user never sees a dark flash.
-        val initialMode = runBlocking { settings.themeMode.first() }
         setContent {
-            val mode by settings.themeMode.collectAsState(initial = initialMode)
-            val darkTheme = when (mode) {
+            // Wait for DataStore asynchronously instead of runBlocking on the main thread, so onCreate
+            // finishes immediately and a light-mode user still never sees a dark Surface flash.
+            val mode by settings.themeMode.collectAsStateWithLifecycle(initialValue = null)
+            val resolvedMode = mode ?: return@setContent
+            val darkTheme = when (resolvedMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
